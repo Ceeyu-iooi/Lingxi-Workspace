@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { Icon } from "./papilot-settings-icons";
+import { ChipSelect } from "./papilot-chip-select";
 import { presetPalette } from "../../src/shared/theme-presets";
 
 interface SettingsEntry { page: string; label: string; icon: string; keywords: string }
@@ -66,6 +67,24 @@ function SettingsDialog({ groups, page, title, showIndex, english, goTo, close }
 }
 
 const roots = new WeakMap<HTMLElement, Root>();
+export function mountPapilotSelects(form: HTMLFormElement) {
+  const controls = Array.from(form.querySelectorAll<HTMLSelectElement>("select[data-papilot-control]")).map(select => {
+    const host = document.createElement("span");
+    host.style.display = "contents";
+    select.after(host);
+    const root = createRoot(host);
+    const label = select.getAttribute("aria-label") || select.labels?.[0]?.querySelector("span")?.textContent || "设置选项";
+    const update = () => root.render(<ChipSelect label={label} value={select.value} disabled={select.disabled}
+      options={Array.from(select.options, option => ({ value: option.value, label: option.text, disabled: option.disabled }))}
+      onChange={value => {
+        select.value = value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        update();
+      }}/>);
+    return { update, dispose: () => queueMicrotask(() => root.unmount()) };
+  });
+  return { update: () => controls.forEach(control => control.update()), dispose: () => controls.forEach(control => control.dispose()) };
+}
 type ColorMode = "light" | "dark";
 function MiniWorkspace({ preset, mode }: { preset: string; mode: ColorMode }) {
   const palette = presetPalette(preset, mode);

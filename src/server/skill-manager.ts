@@ -2,7 +2,7 @@
 // 安全边界（AGENTS.md 第 7、8 节）：
 // - 只扫描已登记本机目录，不扫整盘；路径一律经 realpath 校验在登记根内。
 // - 绝不执行 SKILL.md 或任何脚本：这里没有 shell、没有 eval、没有命令字符串拼接。
-// - 只读 git 命令通过 execFileSync 传入字面量参数；不读取技能正文以外的内容上传。
+// - 只读 Git 命令通过 execFileSync 传入参数；上游更新比较只查询仓库标识和版本。
 // - 活动日志不记录技能正文、凭据或完整个人路径细节。
 import {
   existsSync,
@@ -1459,86 +1459,90 @@ export class SkillManager {
   }
 
   // ---------------------------------------------------------------- 上游更新检查
-  private git(cwd: string, args: string[]): { ok: boolean; out: string } {
-    try {
-      const out = execFileSync("git", args, {
-        cwd,
-        encoding: "utf8",
-        windowsHide: true,
-        timeout: 20000,
-        maxBuffer: 4 * 1024 * 1024,
-        stdio: ["ignore", "pipe", "ignore"],
-        env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "" },
-      });
-      return { ok: true, out };
-    } catch {
-      return { ok: false, out: "" };
-    }
-  }
-  private gitStatus(repo: string) {
-    const head = this.git(repo, ["rev-parse", "HEAD"]);
-    if (!head.ok) return null;
-    const dirty = this.git(repo, ["status", "--porcelain", "--untracked-files=no"]);
-    return { head: head.out.trim(), dirty: dirty.out.trim().length > 0 };
-  }
-  /**
-   * 检查 Git 来源技能的上游更新：仅在本地仓库内执行只读 git 命令，
-   * 不 fetch、不修改工作区、不执行钩子（-c core.hooksPath= 置空）。
-   */
-  checkUpdates(body: JsonObject) {
-    const ids: string[] = Array.isArray(body.ids) ? body.ids : [],
-      rows = ids.length
-        ? ids.map((id) => this.librarySkill(id))
-        : this.libraryRows(),
-      result: JsonObject[] = [],
-      started = Date.now();
-    for (const row of rows) {
-      const source = JSON.parse(String(row.source || "{}")) as SkillSourceRef,
-        dir = String(row.display || ""),
-        repoRoot = (() => {
-          const found = this.git(dir, ["-c", "core.hooksPath=", "rev-parse", "--show-toplevel"]);
-          return found.ok ? found.out.trim() : "";
-        })();
-      if (source.type !== "git" && !repoRoot) {
-        result.push({ id: String(row.id), status: "unavailable", error: "本地来源无法比对上游，可重新导入" });
-        continue;
+  /** Check registered, versioned GitHub sources. Only the status in the profile changes. */
+  async checkUpdates(body: JsonObject) {
+    const ids: string[] = Array.isArray(body.ids) ? body.ids.slice(0, 32) : [];
+    const started = Date.now();
+    const rows = ids.length ? ids.map(id => this.librarySkill(id)) : this.libraryRows();
+    const result: JsonObject[] = [];
+    const compared = new Map<string, Promise<{ ahead_by: number; behind_by: number; commits?: { sha?: string }[] }>>();
+    const detected = new Map<string, { source: SkillSourceRef; paths: Set<string> } | null>();
+    const sources = new Map<string, SkillSourceRef>();
+    const readableRoots = this.canonicalRoots().concat(safeRealpath(this.libraryRoot) || []);
+    const pending = rows.filter(row => {
+      if (!body.force && started - Date.parse(JSON.parse(String(row.upstream || "{}")).checkedAt || "1970-01-01") < 86400000) return false;
+      let source = JSON.parse(String(row.source || "{}")) as SkillSourceRef;
+      if (["local", "adopted"].includes(source.type)) {
+        const real = safeRealpath(source.url);
+        if (!real || !readableRoots.some(root => rootInside(real, root))) return false;
+        let repo = real;
+        while (!existsSync(join(repo, ".git"))) {
+          const parent = dirname(repo);
+          if (parent === repo) return false;
+          repo = parent;
+        }
+        const manifest = relative(repo, join(real, "SKILL.md")).split(sep).join("/");
+        if (!detected.has(repo)) {
+          if (detected.size >= 4) return false;
+          const git = (args: string[]) => execFileSync("git", ["-c", "core.hooksPath=", ...args], {
+            cwd: repo, encoding: "utf8", windowsHide: true, timeout: 2000, stdio: ["ignore", "pipe", "ignore"],
+          }).trim();
+          try {
+            const url = git(["config", "--local", "--get", "remote.origin.url"]).replace(/^git@github\.com:/, "https://github.com/");
+            const paths = new Set(git(["ls-tree", "-r", "--name-only", "-z", "HEAD"]).split("\0"));
+            detected.set(repo, { paths, source: { ...source, type: "git", url, ref: git(["symbolic-ref", "--short", "HEAD"]), revision: git(["rev-parse", "HEAD"]) } });
+          } catch { detected.set(repo, null); }
+        }
+        const existing = detected.get(repo);
+        if (!existing?.paths.has(manifest)) return false;
+        source = existing.source;
       }
-      const repo = repoRoot || dir,
-        state = this.gitStatus(repo);
-      if (!state) {
-        result.push({ id: String(row.id), status: "unavailable", error: "不是可读的 Git 仓库" });
-        continue;
-      }
-      const branch = this.git(repo, ["-c", "core.hooksPath=", "rev-parse", "--abbrev-ref", "HEAD"]),
-        base = source.revision && /^[0-9a-f]{7,40}$/i.test(source.revision) ? source.revision : "",
-        ahead = base ? this.git(repo, ["-c", "core.hooksPath=", "rev-list", "--count", base + "..HEAD"]) : null,
-        behind =
-          base && this.git(repo, ["-c", "core.hooksPath=", "cat-file", "-e", base + "^{commit}"]).ok
-            ? this.git(repo, ["-c", "core.hooksPath=", "rev-list", "--count", "HEAD.." + base])
-            : null;
-      const upstream: SkillUpstream = {
-        kind: "git",
-        repository: source.url,
-        ref: branch.ok ? branch.out.trim() : "",
-        localRevision: state.head,
-        remoteRevision: base,
-        status: "unknown",
-        checkedAt: now(),
-        error: "",
+      if (source.type !== "git") return false;
+      sources.set(String(row.id), source);
+      return true;
+    }).sort((left, right) => {
+      const checkedAt = (row: JsonObject) => JSON.parse(String(row.upstream || "{}")).checkedAt || "";
+      return checkedAt(left).localeCompare(checkedAt(right));
+    }).slice(0, 32);
+    for (const row of pending) {
+      const source = sources.get(String(row.id))!;
+      const match = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(source.url);
+      const repository = match && match.slice(1).join("/");
+      const ref = source.ref || "HEAD";
+      const state: SkillUpstream = {
+        kind: "git", repository: repository ? "https://github.com/" + repository : "",
+        ref, localRevision: source.revision, remoteRevision: "", status: "unavailable",
+        checkedAt: now(), error: "",
       };
-      if (!base) upstream.status = "behind";
-      else {
-        const forward = ahead && ahead.ok ? Number(ahead.out.trim()) || 0 : 0,
-          back = behind && behind.ok ? Number(behind.out.trim()) || 0 : 0;
-        if (forward > 0 && state.dirty) upstream.status = "diverged";
-        else if (state.dirty) upstream.status = "local-changes";
-        else if (forward > 0) upstream.status = "behind";
-        else if (back > 0) upstream.status = "unknown";
-        else upstream.status = "current";
+      if (!repository || !/^[0-9a-f]{7,40}$/i.test(source.revision) || !/^[\w./-]{1,160}$/.test(ref)) {
+        state.error = "缺少可核对的 GitHub 来源与已安装提交。";
+      } else {
+        const base = source.revision;
+        const url = "https://api.github.com/repos/" + repository + "/compare/" + base + "..." + encodeURIComponent(ref);
+        let lookup = compared.get(url);
+        if (!lookup) {
+          if (compared.size === 4) break;
+          lookup = fetch(url, {headers:{Accept:"application/vnd.github+json"}, redirect:"error", signal:AbortSignal.timeout(4000)})
+            .then(response => {
+              if (!response.ok) throw new Error("GitHub 返回 HTTP " + response.status);
+              return response.json();
+            });
+          compared.set(url, lookup);
+        }
+        try {
+          const comparison = await lookup;
+          state.remoteRevision = comparison.commits?.at(-1)?.sha || (comparison.behind_by === 0 && comparison.ahead_by === 0 ? base : "");
+          state.status = comparison.ahead_by > 0
+            ? comparison.behind_by > 0 ? "diverged" : "behind"
+            : comparison.behind_by > 0 ? "local-changes" : "current";
+        } catch (error) {
+          state.error = error instanceof Error ? error.message : "来源暂时不可读取。";
+        }
       }
-      upstream.remoteRevision = state.head;
-      this.patchLibrary(String(row.id), { upstream: JSON.stringify(upstream) });
-      result.push({ id: String(row.id), name: String(row.name), ...upstream });
+      const current = this.profile.db.prepare("SELECT source FROM skill_manager_library WHERE id=?").get(String(row.id));
+      if (current?.source === row.source)
+        this.patchLibrary(String(row.id), { upstream: JSON.stringify(state) });
+      result.push({ id: String(row.id), name: String(row.name), ...state });
     }
     return { items: result, elapsedMs: Date.now() - started, checkedAt: now() };
   }

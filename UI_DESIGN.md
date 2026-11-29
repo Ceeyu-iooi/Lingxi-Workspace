@@ -19,7 +19,7 @@
 
 ## 工作区与供应商层级
 
-用量监测保持成熟结构，不采用其他工作区的布局重构。总览将关键数量置于轻量统计带，项目与趋势作为辅助，待办队列作为主操作区；项目页左侧项目目录、右侧任务工作区，待办支持搜索与完成状态筛选；总结左侧历史月份，右侧长文本编辑和保存。热点采用来源栏、搜索和内容列表；记账复用用量日期、JellyRadio、图表及表格，趋势与分布各占一行，日期、分类、收支、金额和关键词共同控制当前分析与明细，默认时间最新在前。提示词与技能共用一级页签、低对比工具栏和资源卡。提示词的低频筛选按需展开；技能预设在库内切换。
+用量监测保持成熟结构，不采用其他工作区的布局重构。总览将关键数量置于轻量统计带，项目与趋势作为辅助，待办队列作为主操作区；项目页左侧项目目录、右侧任务工作区，待办支持搜索与完成状态筛选；总结左侧历史月份，右侧长文本编辑和保存。热点采用来源栏、搜索和内容列表；记账复用用量日期、JellyRadio、图表及表格，趋势与分布各占一行，日期、分类、收支、金额和关键词共同控制当前分析与明细，默认时间最新在前。提示词与技能共用一级页签、低对比工具栏和资源卡。提示词的低频筛选按需展开；技能按 Agent 与功能分类浏览。
 
 ## 一致性的实现归属
 
@@ -33,7 +33,7 @@
 | Git 时间轴 | `/api/git/timeline` 只读 `git log`／`branch`／`tag`；`src/shared/git-timeline.ts` 契约 | 服务端 `src/server/git-timeline.ts`；页面 `frontend/app/GitTimeline.vue`；样式 `static/git-timeline.css` | Semanote-Agent 原组件布局和差异视图、实时 API 与公开发布记录、源与离线时间、浅深与窄屏 |
 | 图表交互 | 数据宿主维护结果，usageCharts维护绘图和提示 | `frontend/compat/usage-charts.ts`；沿用图表令牌 | 鼠标／键盘提示、空数据、缩放、离页观察器与监听释放 |
 | 技能资源 | 登记目录的只读索引；本地中文词目与Profile展示覆盖 | library-views、skillIdentity、ui-system及workspace-layout | 原名主标题、英文下方中文副标题、中文搜索、Agent 导航和 README 功能表、分页与来源隔离、详情保存不改原文件 |
-| 提示词原文 | `/api/prompts/item` 与模板详情；编辑仍按账号和版本保存 | `frontend/compat/prompts-module.ts`、`static/skill-manager.css` | 右侧 Markdown 字面值、窄屏阅读、快速切换、失败后重选、编辑及焦点恢复 |
+| 提示词原文 | `/api/prompts/item` 与模板详情；编辑仍按账号和版本保存 | `frontend/compat/prompts-module.ts`、`static/skill-manager.css` | 右侧 Markdown 预览与原位编辑、窄屏阅读、快速切换、失败后重选、编辑及焦点恢复 |
 | 设置框架 | Profile 设置与现有草稿控制器 | `frontend/app/papilot-settings.tsx`、`static/settings-workspace.css` | 分类、搜索、双栏和窄屏返回、独立滚动、关闭确认 |
 | 任务栏配置 | 主进程带修订号配置为权威；设置持有未保存草稿 | frontend/app/taskbar-settings.tsx与taskbar-settings.css；两入口共用严格类型组件及轻量样式预览 | 双窗口修改、保存失败和放弃、旧响应不覆盖新编辑 |
 

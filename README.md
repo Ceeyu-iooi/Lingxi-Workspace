@@ -18,7 +18,7 @@
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/workbench/overview-compact-dark.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/overview-dark.webp">
   <source media="(max-width: 600px)" srcset="docs/images/workbench/overview-compact.webp">
-  <img src="docs/images/workbench/overview.webp" width="900" alt="灵犀工作坊总览，显示待办、用量、记账、提示词和技能库">
+  <img src="docs/images/workbench/overview.webp" width="900" alt="灵犀工作坊功能图，展示项目与待办、提示词、技能和用量监测">
 </picture>
 </a>
 </p>
@@ -44,7 +44,7 @@
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/skills-dark.webp"><img src="docs/images/workbench/skills.webp" alt="技能列表中的 Agent 导航与功能表" width="100%"></picture><br>
 <b>查看每个技能的用途</b><br>
-按 Agent 筛选索引，在 README 表格查看技能说明与部署位置，按需打开原文。
+按 Agent 查看可用技能和功能，打开原文或检查来源仓库更新。
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/workbench/usage.webp" alt="用量监测的来源筛选、趋势和明细" width="100%"><br>
@@ -90,7 +90,7 @@ npm start
 | 本机用量 | 在用量设置中登记 Codex、ZCode、DeepSeek Harness 等来源，查看可读取的日志历史 |
 | 供应商账户 | 按需配置 API Key，查询供应商实际提供的余额、费用或用量 |
 | 技能索引 | 查看共享 Agent、Codex、Claude Code、Cursor、Gemini CLI 等已登记目录，按 Agent 浏览功能 |
-| 提示词 | 点击记录在右侧阅读 Markdown 原文，按需编辑、收藏或使用已配置模型评估与优化 |
+| 提示词 | 在右侧预览并编辑 Markdown，复制可直接使用的内容 |
 
 <a id="how-it-works"></a>
 

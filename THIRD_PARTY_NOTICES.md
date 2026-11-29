@@ -145,7 +145,7 @@ SOFTWARE.
 
 ## Papilot 设置与 README
 
-设置框架、相关图标和样式来自 Papilot 的 src/web/settings.tsx、icons.tsx、settings.css 与 style.css。README 使用同仓库的 HTML 展示结构（32f176e）。
+设置框架、相关图标和样式来自 Papilot 的 src/web/settings.tsx、icons.tsx、settings.css 与 style.css（32f176e）。ChipSelect、窗口定位和开关样式来自后续上游版本（0cadda4）。README 使用同仓库的 HTML 展示结构。
 
 MIT License
 

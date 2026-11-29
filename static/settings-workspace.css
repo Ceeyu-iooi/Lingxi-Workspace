@@ -167,6 +167,46 @@
 .appearance-range input { min-width:0; }
 .settings-page .appearance-settings > .settings-row { border-top:1px solid var(--line); border-image:var(--settings-rule); }
 @media(max-width:540px){.settings-content .appearance-settings .appearance-mode-card .settings-row{flex-direction:column;align-items:stretch;gap:12px}.appearance-modes{justify-content:space-between;gap:12px}.appearance-mode{flex:1}.appearance-preview{width:100%;max-width:132px;height:78px}.settings-content .appearance-settings .settings-choice{align-items:flex-start;flex-direction:column}}
+  /* Papilot chip, menu and switch rules. Settings supplies the application tokens. */
+  --bg-active:var(--line); --menu-bg:var(--raised); --menu-text:var(--text);
+  --menu-text-3:var(--text-3); --menu-line:var(--line); --menu-hover:var(--bg-muted);
+  --menu-shadow:0 0 0 1px var(--line),0 7px 22px rgb(20 24 31 / .12);
+  --ease:cubic-bezier(.2,.7,.2,1);
+.chip-select{position:relative;display:inline-flex;align-items:center;gap:6px;height:24px;max-width:240px;min-width:0;padding:0 6px 0 8px;border:1px solid transparent;border-radius:var(--r);font-size:12px;font-weight:500;text-align:left;color:var(--text);background:var(--bg);cursor:pointer;transition:border-color .15s,background-color .15s}
+.chip-select:hover:not(:disabled),.chip-select[aria-expanded=true]{border-color:var(--line);background-color:var(--bg)}
+.chip-select:focus-visible{outline:none;border-color:var(--accent);box-shadow:none}
+.chip-select>svg{flex:none;color:var(--text-3)}
+.chip-select>svg:last-child{margin-left:auto;transition:transform .15s var(--ease)}
+.chip-select[aria-expanded=true]>svg:last-child{transform:rotate(180deg)}
+.chip-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip-select:disabled{opacity:.6}
+.chip-select.field-select{display:flex;width:100%;max-width:none;height:28px;margin-top:4px;padding:0 8px;border-color:transparent;border-radius:var(--r);font-size:12px;font-weight:400;background:var(--bg-muted)}
+.select-anchor{display:contents}
+.chip-select.zoom-chip{min-width:calc(5ch + 32px);justify-content:space-between;font-variant-numeric:tabular-nums;height:24px;padding:0 6px 0 8px;border-radius:var(--r);border-color:transparent;font-size:12px;color:var(--text);box-shadow:none;background:var(--bg-muted)}
+.chip-select.zoom-chip:hover:not(:disabled),.chip-select.zoom-chip[aria-expanded=true]{background:var(--bg-muted);border-color:var(--line)}
+.action-menu{position:fixed;inset:auto;margin:0;padding:6px;min-width:210px;max-width:min(380px,calc(100vw - 16px));border:0;border-radius:var(--r-lg);background:var(--menu-bg);color:var(--menu-text);box-shadow:var(--menu-shadow);font-size:12px}
+.action-menu:popover-open{display:flex;flex-direction:column;gap:1px;animation:none}
+.menu-check{display:inline-flex;width:16px;color:currentColor}
+.menu-label{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.menu-label,.menu-detail{white-space:nowrap;text-overflow:ellipsis}
+.select-list{min-width:160px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.select-group{display:flex;flex-direction:column;gap:1px}
+.select-group+.select-group{margin-top:4px;padding-top:4px;border-top:1px solid var(--menu-line)}
+.select-group-label{padding:6px 8px 3px 32px;font-size:11px;font-weight:500;letter-spacing:0;color:var(--menu-text-3)}
+.select-option{display:flex;flex:none;align-items:center;gap:8px;min-height:28px;padding:4px 8px;border-radius:var(--r);cursor:pointer;user-select:none}
+.select-option.active{background:var(--menu-hover);color:var(--menu-text)}
+.select-option[aria-selected=true] .menu-label{font-weight:500}
+.select-option[aria-disabled]{opacity:.45;cursor:default}
+.select-option .menu-label{white-space:nowrap}
+.select-detail{overflow:hidden;font-size:11px;font-weight:400;color:var(--menu-text-3);text-overflow:ellipsis;white-space:nowrap}
+.select-swatch{flex:none;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 18%,transparent)}
+.chip-select>.select-swatch{width:14px;height:14px}
+.settings-dialog input.switch,.citation-check-show input.switch,.import-sync input.switch{appearance:none;flex:none;position:relative;width:28px;height:16px;margin:2px 0 0;padding:0;border:0;border-radius:8px;background:var(--bg-active);box-shadow:none;cursor:pointer;transition:background-color .15s}
+.settings-dialog input.switch::before,.citation-check-show input.switch::before,.import-sync input.switch::before{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .15s var(--ease)}
+.settings-dialog input.switch:checked,.citation-check-show input.switch:checked,.import-sync input.switch:checked{background:var(--accent)}
+.settings-dialog input.switch:checked::before,.citation-check-show input.switch:checked::before,.import-sync input.switch:checked::before{transform:translateX(12px)}
+.settings-dialog input.switch:focus-visible,.citation-check-show input.switch:focus-visible,.import-sync input.switch:focus-visible{box-shadow:0 0 0 1px var(--raised),0 0 0 3px var(--accent)}
+.settings-dialog input.switch:disabled,.import-sync input.switch:disabled{opacity:.45;cursor:not-allowed}
   /* The native host handles scale and open/close motion. */
   .modal.settings-dialog { width:100%; height:100%; max-height:100%; position:relative; animation:none; }
   .settings-dialog .settings-search input{padding-inline-start:28px!important}

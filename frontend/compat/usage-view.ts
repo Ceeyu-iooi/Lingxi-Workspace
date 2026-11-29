@@ -803,35 +803,55 @@ import { formatCount, formatRate } from "../../src/shared/session-usage";
     tbody.replaceChildren();
     status.textContent="正在读取会话…";
     const params=new URLSearchParams(query);
-    params.set("limit","200");
+    params.set("project_tree","workbench");
     window.workbenchRequest("GET","/api/usage/sessions?"+params,undefined,{signal:controller.signal}).then(data=>{
       if(controller.signal.aborted||!root.isConnected)return;
-      const records=data.sessions||[];
-      const name=r=>r.title||(r.unknownIdentity?"未识别会话":r.session.slice(0,12));
-      const rate=r=>r.cacheCoverage<1&&r.cacheHitRate!=null?"已知 "+formatRate(r.cacheHitRate):formatRate(r.cacheHitRate);
+      const projects=data.projects||[];
+      const expanded=new Set();
+      const rate=row=>row.cacheCoverage<1&&row.cacheHitRate!=null?"已知 "+formatRate(row.cacheHitRate):formatRate(row.cacheHitRate);
       const date=value=>value?dateFormat.format(new Date(value)):"—";
-      let sort=[4,-1],open=null;
+      let sort=[1,-1];
+      const cells=row=>`<td title="${formatCount(row.total)}">${compactCount(row.total)}</td><td>${formatCount(row.requests)}</td><td>${rate(row)}</td><td>${date(row.lastAt)}</td>`;
+      const toggle=(id,title)=>`<button type="button" class="usage-session-toggle" data-session-toggle="${e(id)}" aria-expanded="${expanded.has(id)}" title="${e(title)}"><span aria-hidden="true">›</span><span>${e(title)}</span></button>`;
+      const models=rows=>{
+        const peak=Math.max(1,...rows.map(model=>Number(model.total)||0));
+        return rows.length?`<ul>${rows.map(model=>{
+          const brand=modelBrand(model.provider,model.model);
+          const width=Math.max(0,Math.min(100,(Number(model.total)||0)/peak*100));
+          return `<li><span>${e(model.model||"未识别模型")}</span><span class="usage-session-track" aria-hidden="true"><i style="inline-size:${width}%;background:${e(brand.color)}"></i></span><b title="${formatCount(model.total)}">${compactCount(model.total)}</b></li>`;
+        }).join("")}</ul>`:"暂无模型明细";
+      };
       const render=()=>{
         const [column,direction]=sort;
-        sortableHeaders(section,["会话","Token","请求","缓存命中","最近活动"],column,direction);
-        const get=r=>[name(r),r.total,r.requests,r.cacheHitRate,r.lastAt][column];
-        tbody.innerHTML=[...records].sort((a,b)=>compareTable(get(a),get(b),direction,column>=1&&column<=3)).map((r,index)=>{
-          const expanded=open===r;
-          return `<tr><th scope="row"><button type="button" data-session-toggle="${records.indexOf(r)}" aria-expanded="${expanded}" aria-controls="usage-session-detail-${index}">${e(name(r))}</button></th><td>${r.unknownFields.total&&r.total!=null?"已知 ":""}${formatCount(r.total)}</td><td>${formatCount(r.requests)}</td><td>${rate(r)}</td><td>${date(r.lastAt)}</td></tr><tr id="usage-session-detail-${index}" class="usage-session-detail" ${expanded?"":"hidden"}><td colspan="5">${r.modelTotals.length?`<ul>${r.modelTotals.map(m=>`<li><span>${e([m.provider,m.model].filter(Boolean).join(" / ")||"未知模型")}</span><b>${formatCount(m.total)} Token</b><small>${formatCount(m.requests)} 次请求</small></li>`).join("")}</ul>`:"暂无模型明细"}</td></tr>`;
+        sortableHeaders(section,["项目／会话","Token","请求数","缓存命中","时间"],column,direction);
+        const rank=(a,b)=>compareTable(a,b,direction,column>=1&&column<=3);
+        const metric=row=>[row.title||row.project,row.total,row.requests,row.cacheHitRate,row.lastAt][column];
+        tbody.innerHTML=projects.map((group,index)=>({group,index})).sort((a,b)=>rank(metric(a.group),metric(b.group))).map(({group,index})=>{
+          const project="project-"+index;
+          const name=group.project?.split(/[\\/]/).filter(Boolean).at(-1)||"未记录工作区";
+          const named=group.sessions.filter(isNamedUserSession);
+          const sessions=expanded.has(project)?named.map((row,number)=>({row,number})).sort((a,b)=>rank(metric(a.row),metric(b.row))).map(({row,number})=>{
+            const id=project+"-session-"+number;
+            return `<tr class="usage-session-row"><th scope="row">${toggle(id,row.title.trim())}</th>${cells(row)}</tr>${expanded.has(id)?`<tr class="usage-session-detail"><td colspan="5">${models(row.modelTotals)}</td></tr>`:""}`;
+          }).join(""):"";
+          return `<tr class="usage-session-project"><th scope="row">${named.length?toggle(project,name):e(name)}</th>${cells(group)}</tr>${sessions}`;
         }).join("");
       };
       q("thead",section).onclick=event=>{
         const button=event.target.closest("[data-sort-col]");if(!button)return;
         const column=Number(button.dataset.sortCol);
         sort=[column,sort[0]===column?-sort[1]:column===0?1:-1];render();
+        q(`[data-sort-col="${column}"]`,section)?.focus({preventScroll:true});
       };
       tbody.onclick=event=>{
         const button=event.target.closest("[data-session-toggle]");if(!button)return;
-        const index=button.dataset.sessionToggle,row=records[index];
-        open=open===row?null:row;render();
-        q(`[data-session-toggle="${index}"]`,tbody)?.focus({preventScroll:true});
+        const id=button.dataset.sessionToggle;
+        if(expanded.has(id))expanded.delete(id);else expanded.add(id);
+        render();
+        q(`[data-session-toggle="${id}"]`,tbody)?.focus({preventScroll:true});
       };
-      status.textContent=records.length?(data.truncated?`最近 ${records.length} 个会话 / 共 ${data.totalSessions} 个`:""):"所选范围暂无会话记录";
+      const unnamed=projects.reduce((count,group)=>count+group.sessions.filter(row=>!isNamedUserSession(row)).length,0);
+      status.textContent=projects.length?(unnamed?`${unnamed} 条未命名或内部会话已计入汇总。`:""):"所选范围暂无会话记录";
       render();
     }).catch(error=>{
       if(!controller.signal.aborted&&root.isConnected){section._sessionRequest=null;status.textContent="会话读取失败："+error.message;}

@@ -231,7 +231,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       scopes
         .map(
           ([scope, name]) =>
-            `<fieldset><legend>${name}</legend>${field(scope + "Path", extraAgentSources[scope]?.input || "日志目录", logPath(scope))}<div class="log-options"><label class="control-checkbox"><input name="${scope}Enabled" type="checkbox" ${data.config[scope + "Enabled"] ? "checked" : ""}>启用自动采集</label>${isExtraAgent(scope) ? `<label class="control-checkbox"><input name="${scope}Visible" type="checkbox" ${data.config[scope + "Visible"] !== false ? "checked" : ""}>在用量监测显示</label>` : ""}</div></fieldset>`,
+            `<fieldset><legend>${name}</legend>${field(scope + "Path", extraAgentSources[scope]?.input || "日志目录", logPath(scope))}<div class="log-options"><label class="settings-row settings-toggle"><span class="settings-name">自动采集</span><input class="switch" role="switch" aria-label="${name} 自动采集" name="${scope}Enabled" type="checkbox" ${data.config[scope + "Enabled"] ? "checked" : ""}></label>${isExtraAgent(scope) ? `<label class="settings-row settings-toggle"><span class="settings-name">在用量监测显示</span><input class="switch" role="switch" aria-label="${name} 在用量监测显示" name="${scope}Visible" type="checkbox" ${data.config[scope + "Visible"] !== false ? "checked" : ""}></label>` : ""}</div></fieldset>`,
         )
         .join("") +
       '<p class="control-form-error" role="alert"></p><div class="wb-save-state"><button type="submit" class="btn">保存采集设置</button></div></form><a href="#/usage" class="btn ghost">打开用量监测与 API供应商管理</a>';
@@ -253,7 +253,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     ]
       .map(
         ([name, label, desc]) =>
-          `<label class="wb-setting-switch"><span>${label}${desc?`<small>${desc}</small>`:""}</span><input type="checkbox" data-feature="${name}" ${data.config[name] ? "checked" : ""}></label>`,
+          `<label class="wb-setting-switch"><span>${label}${desc?`<small>${desc}</small>`:""}</span><input type="checkbox" class="switch" role="switch" data-feature="${name}" ${data.config[name] ? "checked" : ""}></label>`,
       )
       .join(
         "",
@@ -472,7 +472,18 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
 
   function appearance(root) {
     const body = viewHeader(root, "外观", "主题、字号、强调色与界面亮度。");
-    body.innerHTML = `<form class="settings-page appearance-settings" data-appearance-form><h3 class="settings-section-title">视觉样式</h3><div class="settings-card appearance-mode-card" data-papilot-theme></div><select id="appearance-theme" hidden aria-hidden="true" tabindex="-1"><option value="system">跟随系统</option><option value="zai-light">浅色</option><option value="zai-dark">深色</option></select><label class="settings-row settings-choice"><span>浅色主题预设</span><select id="appearance-preset">${window.workbenchAppearance.presets.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')}</select></label><div class="settings-row settings-choice"><div><label for="appearance-font">界面字号</label></div><div class="appearance-range"><input type="range" id="appearance-font" min="12" max="18" step="2" aria-label="界面字号"><output data-font-value></output></div></div><div class="settings-row settings-choice"><div><label for="page-zoom">页面缩放</label></div><div class="appearance-range"><input type="range" id="page-zoom" min="60" max="160" step="5" aria-label="页面缩放"><output id="page-zoom-value"></output><button type="button" class="btn ghost" data-zoom-reset>100%</button></div></div><label class="settings-row settings-choice"><span>强调色</span><select id="appearance-accent"><option value="preset">主题默认</option><option value="blue">蓝色</option><option value="violet">紫色</option><option value="teal">青绿色</option><option value="orange">橙色</option></select></label><label class="settings-row settings-choice"><span>界面亮度</span><div><input id="appearance-brightness" type="range" min="85" max="110" step="1" aria-label="界面亮度"><output data-brightness></output></div></label><label class="settings-row settings-choice"><span>减少动画</span><input type="checkbox" id="appearance-motion"></label><label class="settings-row settings-choice"><span>界面模式</span><select id="interface-mode"><option value="office">办公</option><option value="coding">编程</option></select></label><label class="settings-row settings-choice"><span>菜单语言</span><select id="menu-locale"><option value="zh-CN">简体中文</option><option value="en-US">English</option><option value="system">跟随系统</option></select></label><p class="meta dsh-preview-hint">修改即时预览，保存后保留。</p><button type="button" class="btn ghost" data-appearance-reset>恢复默认草稿</button><p class="control-form-error" role="alert"></p><div class="settings-unsaved-bar" hidden><span role="status" aria-live="polite">有未保存的修改</span><div><button type="button" class="btn ghost" data-appearance-discard>放弃修改</button><button type="submit" class="btn">保存修改</button></div></div></form>`;
+    const numericOptions = (start, end, step, suffix) =>
+      Array.from({length: (end-start)/step + 1}, (_, index) => {
+        const value = start + index*step;
+        return `<option value="${value}">${value}${suffix}</option>`;
+      }).join("");
+    const choose = (field, value, suffix = "") => {
+      const code = String(value);
+      if (!Array.from(field.options || []).some(option => option.value === code) && suffix && Number.isFinite(Number(value)))
+        field.add(new Option(code + suffix, code));
+      field.value = code;
+    };
+    body.innerHTML = `<form class="settings-page appearance-settings" data-appearance-form><h3 class="settings-section-title">视觉样式</h3><div class="settings-card appearance-mode-card" data-papilot-theme></div><select id="appearance-theme" hidden aria-hidden="true" tabindex="-1"><option value="system">跟随系统</option><option value="zai-light">浅色</option><option value="zai-dark">深色</option></select><label class="settings-row settings-choice"><span>浅色主题预设</span><select data-papilot-control hidden id="appearance-preset">${window.workbenchAppearance.presets.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')}</select></label><div class="settings-row settings-choice"><div><label for="appearance-font">界面字号</label></div><div class="appearance-range"><select data-papilot-control hidden id="appearance-font" aria-label="界面字号">${numericOptions(12, 18, 2, " px")}</select></div></div><div class="settings-row settings-choice"><div><label for="page-zoom">页面缩放</label></div><div class="appearance-range"><select data-papilot-control hidden id="page-zoom" aria-label="页面缩放">${numericOptions(60, 160, 5, "%")}</select><button type="button" class="btn ghost" data-zoom-reset>100%</button></div></div><label class="settings-row settings-choice"><span>强调色</span><select data-papilot-control hidden id="appearance-accent"><option value="preset">主题默认</option><option value="blue">蓝色</option><option value="violet">紫色</option><option value="teal">青绿色</option><option value="orange">橙色</option></select></label><label class="settings-row settings-choice"><span>界面亮度</span><div><select data-papilot-control hidden id="appearance-brightness" aria-label="界面亮度">${numericOptions(85, 110, 1, "%")}</select></div></label><label class="settings-row settings-choice"><span>减少动画</span><input type="checkbox" class="switch" role="switch" id="appearance-motion"></label><label class="settings-row settings-choice"><span>界面模式</span><select data-papilot-control hidden id="interface-mode"><option value="office">办公</option><option value="coding">编程</option></select></label><label class="settings-row settings-choice"><span>菜单语言</span><select data-papilot-control hidden id="menu-locale"><option value="zh-CN">简体中文</option><option value="en-US">English</option><option value="system">跟随系统</option></select></label><p class="meta dsh-preview-hint">修改即时预览，保存后保留。</p><button type="button" class="btn ghost" data-appearance-reset>恢复默认草稿</button><p class="control-form-error" role="alert"></p><div class="settings-unsaved-bar" hidden><span role="status" aria-live="polite">有未保存的修改</span><div><button type="button" class="btn ghost" data-appearance-discard>放弃修改</button><button type="submit" class="btn">保存修改</button></div></div></form>`;
     const form = q("form", body),
       appearance = window.workbenchAppearance,
       identity = user.username;
@@ -520,6 +531,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       appearance.previewFontSize(value.uiFontSize);
       appearance.details(value);
     };
+    const selects = window.WorkbenchPapilotSettings.mountSelects(form);
     const syncControls = () => {
       qa("[name=appearanceTheme]", form).forEach(
         (r) => (r.checked = r.value === fields.theme.value),
@@ -530,14 +542,12 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
             Number(fields.uiFontSize.value) + Number(b.dataset.fontStep) < 12 ||
             Number(fields.uiFontSize.value) + Number(b.dataset.fontStep) > 18),
       );
-      q("[data-font-value]",form).textContent=fields.uiFontSize.value+" px";
-      q("[data-brightness]", form).textContent = fields.brightness.value + "%";
-      window.WorkbenchUI.refreshControls?.(form);
+      selects.update();
     };
     const show = (value) => {
       Object.entries(fields).forEach(([key, field]) => {
         if (field.type === "checkbox") field.checked = value[key];
-        else field.value = value[key];
+        else choose(field, value[key], key === "uiFontSize" ? " px" : key === "brightness" ? "%" : "");
         delete field.dataset.wbDirty;
       });
       syncControls();
@@ -553,13 +563,13 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     const themeModes = q("[data-papilot-theme]", form);
     window.WorkbenchPapilotSettings.mountThemeModes(themeModes, saved.theme, saved.themePreset);
     show(saved);
-    const zoomInput=q('#page-zoom',form), zoomOutput=q('#page-zoom-value',form);
-    const paintZoom=()=>{zoomInput.value=String(window.WorkbenchPageZoom.get());zoomOutput.textContent=zoomInput.value+'%';};
-    zoomInput.oninput=()=>window.WorkbenchPageZoom.set(Number(zoomInput.value));
+    const zoomInput=q('#page-zoom',form);
+    const paintZoom=()=>{choose(zoomInput,window.WorkbenchPageZoom.get(),"%");selects.update();};
+    zoomInput.onchange=()=>window.WorkbenchPageZoom.set(Number(zoomInput.value));
     q('[data-zoom-reset]',form).onclick=()=>window.WorkbenchPageZoom.set(100);
     window.addEventListener('workbench:zoom',paintZoom,{signal:root._wbAbort?.signal});paintZoom();
     root._wbUnsaved = dirty;
-    root._wbDispose = () => {window.WorkbenchPapilotSettings.dispose(themeModes);window.removeEventListener('workbench:zoom',paintZoom);preview(saved);};
+    root._wbDispose = () => {window.WorkbenchPapilotSettings.dispose(themeModes);selects.dispose();window.removeEventListener('workbench:zoom',paintZoom);preview(saved);};
     const change = (event) => {
       if(event.target===fields.themePreset)fields.accent.value="preset";
       if (event.target.name === "appearanceTheme")

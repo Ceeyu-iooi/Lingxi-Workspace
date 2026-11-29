@@ -7,15 +7,14 @@ import "./surfaces";
 import "./overlay";
 import "./updates";
 import "./resources";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { DashboardSquare01Icon, Task01Icon, Wallet01Icon, Analytics01Icon, TextAlignLeftIcon, PuzzleIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "./papilot-settings-icons";
 import React, { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { installRuntime } from "virtual:lingxi-runtime";
-import { disposePapilotSettings, mountPapilotThemeModes, renderPapilotSettings } from "./papilot-settings";
+import { disposePapilotSettings, mountPapilotSelects, mountPapilotThemeModes, renderPapilotSettings } from "./papilot-settings";
 import type { ProfileSession, RuntimeInfo } from "../../src/shared/contracts";
 
-Object.assign(window, { WorkbenchPapilotSettings: { render: renderPapilotSettings, dispose: disposePapilotSettings, mountThemeModes: mountPapilotThemeModes } });
+Object.assign(window, { WorkbenchPapilotSettings: { render: renderPapilotSettings, dispose: disposePapilotSettings, mountThemeModes: mountPapilotThemeModes, mountSelects: mountPapilotSelects } });
 
 interface Runtime {
   render(): void;
@@ -35,14 +34,14 @@ declare global {
   }
 }
 const routes = [
-  ["overview", "总览", DashboardSquare01Icon],
-  ["projects", "项目与待办", Task01Icon],
+  ["overview", "总览", "layers"],
+  ["projects", "项目与待办", "calendar"],
 
 
-  ["finance", "记账", Wallet01Icon],
-  ["usage", "用量监测", Analytics01Icon],
-  ["prompts", "提示词管理", TextAlignLeftIcon],
-  ["skills", "技能管理", PuzzleIcon],
+  ["finance", "记账", "book"],
+  ["usage", "用量监测", "chart"],
+  ["prompts", "提示词管理", "paper"],
+  ["skills", "技能管理", "library"],
 ] as const;
 const subscribe = (notify: () => void) => {
   window.addEventListener("hashchange", notify);
@@ -278,7 +277,7 @@ function App() {
               className={"nav-item" + (route === view ? " on active" : "")}
               key={view}
             >
-              <HugeiconsIcon icon={icon} size={20} strokeWidth={1.7} aria-hidden="true" />
+              <Icon name={icon} size={20}/>
               <span className="nav-label">{label}</span>
             </a>
           ))}

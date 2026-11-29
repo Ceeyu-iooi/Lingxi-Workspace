@@ -10,6 +10,23 @@
     esc = (v) => e(String(v ?? ""));
   const modal = (title, body, { close } = {}) =>
     U().dialog(title, body, { beforeClose: close });
+  async function writePromptText(text) {
+    try {
+      if (navigator.clipboard?.writeText) return await navigator.clipboard.writeText(text);
+    } catch {}
+    const previous = document.activeElement;
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.style.cssText = "position:fixed;inset:0 auto auto 0;opacity:0;pointer-events:none";
+    (previous?.closest("dialog[open]") || document.body).append(field);
+    try {
+      field.select();
+      if (!document.execCommand("copy")) throw new Error("剪贴板不可用，请从提示词预览中选择并复制。");
+    } finally {
+      field.remove();
+      previous?.focus({ preventScroll: true });
+    }
+  }
   const current = (root, owner) =>
     root.isConnected && typeof user !== "undefined" && user?.username === owner;
   const fileData = async (file) => {
@@ -568,23 +585,23 @@
     async function copy(pid) {
       try {
         const r = await U().request("POST", "/api/prompts/render", { id: pid });
-        await navigator.clipboard.writeText(r.content);
+        await writePromptText(r.content);
+        U().notify("提示词已复制", { kind: "success" });
         await U().request("POST", "/api/prompts/event", {
           id: pid,
           action: "copy",
-        });
-        U().notify("提示词已复制", { kind: "success" });
+        }).catch(() => {});
         cache.clear();
       } catch (error) {
         U().notify(error.message, { kind: "error" });
       }
     }
-    async function editPrompt(pid, draft) {
+    async function editPrompt(pid, draft, panel) {
       if (editor) {
         if (editor.dirty && !confirm("放弃当前草稿？")) return;
         editor.forceClose();
       }
-      let item = pid
+      let item = pid && panel ? draft : pid
         ? await U().request("GET", "/api/prompts/item?id=" + pid)
         : draft || {
             title: "未命名提示词",
@@ -597,14 +614,32 @@
             pinned: false,
             origin: {},
           };
-      const draftKey = "wb-prompt-draft:" + owner + ":" + (pid || "new");
+      const draftIdentity = pid || (draft ? JSON.stringify([draft.origin?.source, draft.origin?.id]) : "new");
+      const draftKey = "wb-prompt-draft:" + owner + ":" + draftIdentity;
       let recovered;
       try {
         recovered = JSON.parse(localStorage.getItem(draftKey));
       } catch {}
       if (recovered && confirm("发现未完成的本地草稿，恢复吗？"))
         item = { ...item, ...recovered };
-      const m = modal(
+      const editorSurface = panel ? (_title, html, options) => {
+        const d = document.createElement("section");
+        d.className = "skm-inline-editor";
+        d.innerHTML = html + "<footer></footer>";
+        q("[data-reader-view]", panel).hidden = true;
+        panel.append(d);
+        const close = (force) => {
+          if (!d.isConnected || (!force && !options.close())) return;
+          d.dispatchEvent(new Event("close"));
+          d.remove();
+          const view = q("[data-reader-view]", panel);
+          if (view) view.hidden = false;
+          if (!force && reader?.id === pid) openReader(item, null);
+        };
+        d.addEventListener("click", event => { if (event.target.closest("[data-modal-close]")) close(false); });
+        return { d, close };
+      } : modal;
+      const m = editorSurface(
         pid ? "编辑提示词" : "新建提示词",
         `<div class="wb-conflict" hidden role="alert"></div><div class="wb-editor-fields"><label>标题<input name="title" maxlength="160" value="${e(item.title)}"></label><label>格式<select name="format">${[
           ["markdown", "Markdown"],
@@ -751,7 +786,7 @@
           );
           if (!alive()) return;
           item = { ...item, ...saved };
-          if (reader?.id === saved.id && mode === "library") {
+          if (!panel && reader?.id === saved.id && mode === "library") {
             const card = q(`[data-prompt-id="${CSS.escape(saved.id)}"]`, page);
             openReader(saved, card, false);
           }
@@ -792,7 +827,7 @@
                   );
                   localStorage.removeItem(draftKey);
                   editor.forceClose();
-                  editPrompt(ex.current.id);
+                  editPrompt(ex.current.id, ex.current, panel);
                 }
               };
               seat.append(copy, load);
@@ -896,7 +931,8 @@
           id: saved.id,
           variables: JSON.parse(q("[name=variables]", m.d).value || "{}"),
         });
-        await navigator.clipboard.writeText(value.content);
+        try { await writePromptText(value.content); }
+        catch (cause) { error.textContent = cause.message; return; }
         await U().request("POST", "/api/prompts/event", {
           id: saved.id,
           action: "apply",
@@ -1119,12 +1155,14 @@
       const card = qa("[aria-current=true]", q("[data-list-results]", page)).find(node => node.matches("[data-prompt-id],[data-market-id]"));
       card?.removeAttribute("aria-current");
       reader = null;
+      if (editor?.node?.closest(".skm-prompt-reader")) editor.forceClose();
       const panel = q(".skm-prompt-reader", page);
       panel.hidden = true;
       panel.replaceChildren();
       if (restoreFocus) (card || q("[data-act=page]:enabled", page))?.focus({ preventScroll: true });
     }
     async function openReader(item, card, moveFocus = true) {
+      if (editor?.node?.closest(".skm-prompt-reader") && editor.dirty && !confirm("保留草稿并切换提示词？")) return;
       closeReader();
       const market = mode === "market";
       const request = new AbortController();
@@ -1132,13 +1170,16 @@
       const panel = q(".skm-prompt-reader", page);
       const params = new URLSearchParams({ id: item.id });
       if (market) params.set("source", item.source);
+      if (!card && !market) card = q(`[data-prompt-id="${CSS.escape(item.id)}"]`, page);
       card?.setAttribute("aria-current", "true");
-      panel.innerHTML = `<header class="skm-reader-header"><h2 id="prompt-reader-title" tabindex="-1"></h2><div class="skm-card-actions"><button type="button" class="skm-btn skm-btn-secondary skm-btn-sm" data-reader-action hidden>${market ? "创建个人副本" : "编辑"}</button><button type="button" class="skm-icon-btn" data-reader-close aria-label="关闭提示词">${icon("x", 16)}</button></div></header><p data-reader-meta class="skm-card-source" hidden></p><p data-reader-status role="status">正在读取提示词…</p><pre tabindex="0" aria-label="提示词原文" hidden></pre>`;
+      panel.innerHTML = `<header class="skm-reader-header"><h2 id="prompt-reader-title" tabindex="-1"></h2><button type="button" class="skm-icon-btn" data-reader-close aria-label="关闭提示词">${icon("x", 16)}</button></header><div data-reader-view><p data-reader-meta class="skm-card-source" hidden></p><p data-reader-status role="status">正在读取提示词…</p><div data-reader-preview class="wb-editor-preview" hidden></div><button type="button" class="skm-btn skm-btn-secondary skm-btn-sm" data-reader-action hidden>${market ? "创建个人副本" : "编辑"}</button></div>`;
       panel.hidden = false;
       const title = q("h2", panel);
       const status = q("[data-reader-status]", panel);
       title.textContent = item.title;
-      q("[data-reader-close]", panel).onclick = () => closeReader(true);
+      q("[data-reader-close]", panel).onclick = () => {
+        if (!editor?.node?.closest(".skm-prompt-reader") || !editor.dirty || confirm("保留草稿并关闭提示词？")) closeReader(true);
+      };
       if (moveFocus) {
         title.focus({ preventScroll: true });
         if (matchMedia("(max-width:850px)").matches) panel.scrollIntoView({ block: "nearest" });
@@ -1155,13 +1196,13 @@
         const meta = q("[data-reader-meta]", panel);
         meta.textContent = [FORMAT_LABEL(value.format), ...(market ? [value.origin?.repo || item.source, value.origin?.license || "许可未知"] : [])].join(" · ");
         meta.hidden = false;
-        const source = q("pre", panel);
-        source.textContent = value.content;
+        const source = q("[data-reader-preview]", panel);
+        U().preview(source, value.content, value.format);
         source.hidden = false;
         status.hidden = true;
         const action = q("[data-reader-action]", panel);
         action.hidden = false;
-        action.onclick = () => market ? editPrompt(null, value) : editPrompt(item.id);
+        action.onclick = () => market ? editPrompt(null, value) : editPrompt(item.id, value, panel);
       } catch (error) {
         if (reader !== active || !current(root, owner) || error.name === "AbortError") return;
         status.textContent = error.message;

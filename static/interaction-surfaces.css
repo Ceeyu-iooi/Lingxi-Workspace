@@ -1,5 +1,5 @@
 /* Shared product roles. These own shell geometry and solid action contrast. */
-:root{--action-height:36px;--content-radius:16px;--dialog-elevation:0 18px 64px -24px #0005;--resource-color-0:#3976f6;--resource-color-1:#397666;--resource-color-2:#8157ad;--resource-color-3:#b36632;--resource-color-4:#477e90;--resource-color-5:#727d89;--resource-color-6:#886c5d;--resource-color-7:#a388ad}
+:root{--action-height:36px;--content-radius:16px;--dialog-elevation:0 16px 48px -18px rgb(19 25 35 / .28);--resource-color-0:#3976f6;--resource-color-1:#397666;--resource-color-2:#8157ad;--resource-color-3:#b36632;--resource-color-4:#477e90;--resource-color-5:#727d89;--resource-color-6:#886c5d;--resource-color-7:#a388ad}
  .layout{--sidebar-track:240px;grid-template-columns:var(--sidebar-track) minmax(0,1fr)!important;transition:grid-template-columns 320ms cubic-bezier(.22,1,.36,1)!important}
 .sidebar-collapsed .layout{--sidebar-track:64px;grid-template-columns:var(--sidebar-track) minmax(0,1fr)!important}
 .layout>.side,.sidebar-collapsed .layout>.side{padding:16px 10px!important;display:flex;flex-direction:column;overflow:hidden;min-width:0;transition:none!important}

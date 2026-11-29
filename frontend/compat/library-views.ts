@@ -73,14 +73,13 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       view: "library",
       overview: null,
       agents: [],
-      presets: [],
       tags: [],
       activity: [],
       scan: null,
       settings: null,
       library: {
-        items: [], total: 0, q: "", tag: "", agent: "", status: "all", source: "", category: "", view: "grid",
-        offset: 0, limit: 12, loading: false, loaded: false, error: "", preset: "",
+        items: [], total: 0, q: "", agent: "", category: "", view: "grid",
+        offset: 0, limit: 12, loading: false, loaded: false, error: "",
       },
       detail: null,
       error: "",
@@ -129,10 +128,10 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       custom: "当前 Profile 覆盖", catalog: "本地词目", source: "源文件提供", untranslated: "缺少中文资料",
     }[s] || "缺少中文资料");
     const deployText = (s) => ({
-      absent: "未部署", linked: "已链接", copied: "已复制", different: "内容不同", external: "外部目录", unreadable: "不可读",
-    }[s] || "未部署");
+      absent: "未放入目录", linked: "已链接", copied: "已复制", different: "内容不同", external: "外部目录", unreadable: "不可读",
+    }[s] || "未放入目录");
     const upstreamText = (s) => ({
-      unknown: "未检查", current: "已是最新", behind: "落后上游", "local-changes": "本地已修改",
+      unknown: "未检查", current: "来源提交相同", behind: "来源仓库有更新", "local-changes": "本地提交较新",
       diverged: "已分叉", unavailable: "上游不可用",
     }[s] || "未检查");
     const deployedAgents = (s) => (s?.agents || []).filter((a) => a.deployed);
@@ -167,7 +166,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       const title = String(skill.name || skill.displayName || "未命名技能");
       return `<article class="skm-card" data-skill-category="${esc(skill.category||"其他")}" data-open-skill="${esc(skill.id)}" role="button" tabindex="0" aria-label="打开技能 ${esc(title)}">
         <div class="skm-card-head">
-          <span class="skm-dot${agents.length ? " is-on" : ""}" title="${agents.length ? "已部署到 " + esc(agents.map((a) => a.name).join("、")) : "尚未部署到 Agent"}"></span>
+          <span class="skm-dot${agents.length ? " is-on" : ""}" title="${agents.length ? "已部署到 " + esc(agents.map((a) => a.name).join("、")) : "未放入 Agent 目录"}"></span>
           <div class="skm-card-titles">
             <h3 class="skm-card-title" title="${esc(title)}">${esc(title)}</h3>
             ${zh ? `<p class="skm-card-zh" title="${esc(zh)}">${esc(zh)}</p>` : ""}
@@ -181,7 +180,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
           <span class="skm-agent-dots">
             ${agents.slice(0, 6).map((a) => `<span class="skm-agent-dot" title="${esc(a.name)}">${agentTile(a, 20)}</span>`).join("")}
             ${agents.length > 6 ? `<span class="skm-agent-more">+${agents.length - 6}</span>` : ""}
-            ${agents.length ? "" : '<span class="skm-agent-none">未部署</span>'}
+            ${agents.length ? "" : '<span class="skm-agent-none">未放入目录</span>'}
           </span>
         </div>
       </article>`;
@@ -199,7 +198,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
         </div>
         <div class="skm-row-tags">${(skill.tags || []).slice(0, 3).map((t) => `<span class="skm-tag">${esc(t)}</span>`).join("")}</div>
         <div class="skm-row-source">${icon(sourceIcon(skill.source?.type), 14)}${esc(sourceType(skill.source?.type))}</div>
-        <div class="skm-agent-dots">${agents.slice(0, 4).map((a) => `<span class="skm-agent-dot" title="${esc(a.name)}">${agentTile(a, 20)}</span>`).join("")}${agents.length ? "" : '<span class="skm-agent-none">未部署</span>'}</div>
+        <div class="skm-agent-dots">${agents.slice(0, 4).map((a) => `<span class="skm-agent-dot" title="${esc(a.name)}">${agentTile(a, 20)}</span>`).join("")}${agents.length ? "" : '<span class="skm-agent-none">未放入目录</span>'}</div>
       </article>`;
     }
 
@@ -250,17 +249,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
     }
 
     function libraryFiltered() {
-      const l = state.library;
-      let items = (l.items || []).slice();
-      if (l.status === "deployed") items = items.filter((s) => deployedAgents(s).length > 0);
-      if (l.status === "available") items = items.filter((s) => deployedAgents(s).length === 0);
-      if (l.source) items = items.filter((s) => (s.source?.type || "local") === l.source);
-      if (l.preset) {
-        const preset = state.presets.find((p) => p.id === l.preset);
-        const ids = new Set((preset?.skillIds) || []);
-        items = items.filter((s) => ids.has(s.id));
-      }
-      return items;
+      return state.library.items;
     }
 
     function libraryResultsHTML() {
@@ -273,26 +262,26 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       const start = l.offset;
       const page = items.slice(start, start + l.limit);
       if (!items.length) {
-        const filtered = l.q || l.tag || l.agent || l.status !== "all" || l.source || l.preset || l.category;
+        const filtered = l.q || l.agent || l.category;
         const totalZero = !filtered && l.total === 0;
         return emptyState({
-          title: totalZero ? "技能库还没有技能" : "没有可显示的 Skills",
+          title: totalZero ? "技能库还没有技能" : "没有匹配的技能",
           hint: totalZero
             ? "中央技能库为空。扫描本机已登记的 Agent 目录以收录技能。"
             : "当前筛选条件下没有匹配的技能。可以清除筛选，或换一个关键词。",
           action: filtered
             ? '<button class="skm-btn skm-btn-secondary" data-act="clear-filters">清除筛选</button>'
-            : '<div class="skm-empty-actions"><button class="skm-btn skm-btn-primary" data-act="scan">扫描本机目录</button></div>',
+            : "",
         });
       }
       const table = () => `<div class="skm-table-wrap skm-readme-table" tabindex="0" role="region" aria-labelledby="skill-readme-caption"><table class="skm-table">
-        <caption id="skill-readme-caption">技能功能与部署位置</caption>
+        <caption id="skill-readme-caption">技能功能与可用目录</caption>
         <colgroup><col class="skm-readme-name"><col><col class="skm-readme-agent"></colgroup>
         <thead><tr><th scope="col">技能</th><th scope="col">功能</th><th scope="col">Agent</th></tr></thead>
         <tbody>${page.map(skill => `<tr>
           <th scope="row"><button type="button" class="skm-link" data-open-skill="${esc(skill.id)}">${esc(skill.name || skill.displayName || "未命名技能")}</button>${zhName(skill) ? `<small>${esc(zhName(skill))}</small>` : ""}</th>
           <td>${esc(zhDescription(skill) || skill.description || "暂无简介")}</td>
-          <td>${esc(deployedAgents(skill).map(agent => agent.name).join("、") || "未部署")}</td>
+          <td>${esc(deployedAgents(skill).map(agent => agent.name).join("、") || "未放入目录")}</td>
         </tr>`).join("")}</tbody>
       </table></div>`;
       const body = state.view === "readme" ? table() : l.view === "grid"
@@ -323,28 +312,15 @@ import { skillCategories } from "../../src/shared/skill-presentation";
     }
     function libraryHTML() {
       const l = state.library;
-      const sourceTypes = [...new Set((l.items || []).map((s) => s.source?.type || "local"))];
-      const tags = (state.overview?.tags || state.tags || []).slice(0, 10);
-      const seg = [["all", "全部"], ["deployed", "已部署"], ["available", "未部署"]]
-        .map(([v, label]) => `<button class="skm-seg${l.status === v ? " is-active" : ""}" data-act="lib-status" data-status="${v}" aria-pressed="${l.status === v}">${label}</button>`).join("");
-      const sources = [["", "全部来源"], ...sourceTypes.map((t) => [t, sourceType(t)])]
-        .map(([v, label]) => `<button class="skm-chip${l.source === v ? " is-active" : ""}" data-act="lib-source" data-source="${esc(v)}" aria-pressed="${l.source === v}">${esc(label)}</button>`).join("");
-      const tagChips = tags.map((t) => `<button class="skm-chip${l.tag === t.name ? " is-active" : ""}" data-act="tag" data-tag="${esc(t.name)}" aria-pressed="${l.tag === t.name}">${esc(t.name)}<span>${nf(t.count)}</span></button>`).join("");
-      const preset = l.preset ? state.presets.find((p) => p.id === l.preset) : null;
       return `<div class="skm-page">
-        ${pageHead(state.view === "readme" ? "技能 README" : "技能库", { badge: nf(l.total), actions: `<button class="skm-btn skm-btn-primary skm-btn-sm" data-act="scan">${icon("scan", 15)}扫描本机</button>` })}
+        ${pageHead(state.view === "readme" ? "技能 README" : "技能库", { badge: nf(l.total), actions: `<button class="skm-btn skm-btn-secondary skm-btn-sm" data-act="check-updates">检查更新</button><button class="skm-btn skm-btn-primary skm-btn-sm" data-act="scan">${icon("scan", 15)}扫描本机</button>` })}
         ${agentNavigation()}
         <div class="skm-toolbar-wrap">
         <div class="skm-toolbar">
           <div class="skm-toolbar-main">
             <label class="skm-search">${icon("search", 16)}<input class="skm-input" type="search" data-lib-search placeholder="搜索技能名称或简介" value="${esc(l.q)}" aria-label="搜索技能" autocomplete="off" spellcheck="false"></label>
-            <div class="skm-segmented" role="group" aria-label="按部署状态筛选">${seg}</div>
-            <label class="skm-field is-inline">预设<select class="skm-input skm-select" data-library-preset>
-              <option value="">全部预设</option>${state.presets.map(item => `<option value="${esc(item.id)}"${preset?.id === item.id ? " selected" : ""}>${esc(item.name)}</option>`).join("")}
-            </select></label>
           </div>
           <div class="skm-toolbar-actions">
-            <button class="skm-btn skm-btn-ghost skm-btn-sm" data-act="new-preset">${icon("plus", 14)}新建预设</button>
             <div class="skm-segmented is-icon" role="group" aria-label="视图"${state.view === "readme" ? " hidden" : ""}>
               <button class="skm-seg skm-seg-icon${l.view === "grid" ? " is-active" : ""}" data-act="lib-view" data-view="grid" aria-pressed="${l.view === "grid"}" title="网格视图">${icon("grid", 15)}</button>
               <button class="skm-seg skm-seg-icon${l.view === "list" ? " is-active" : ""}" data-act="lib-view" data-view="list" aria-pressed="${l.view === "list"}" title="列表视图">${icon("list", 15)}</button>
@@ -352,7 +328,6 @@ import { skillCategories } from "../../src/shared/skill-presentation";
           </div>
         </div>
         <div class="skm-chip-row skm-function-filters" role="group" aria-label="技能功能分类">${["",...skillCategories].map(category=>`<button class="skm-chip${l.category===category?" is-active":""}" data-act="lib-category" data-category="${esc(category)}" aria-pressed="${l.category===category}">${esc(category||"全部功能")}</button>`).join("")}</div>
-        <div class="skm-chip-row">${sources}${tags.length ? '<span class="skm-chip-sep" aria-hidden="true"></span>' : ""}${tagChips}</div>
         </div>
         <div data-lib-results>${libraryResultsHTML()}</div>
       </div>`;
@@ -441,7 +416,9 @@ import { skillCategories } from "../../src/shared/skill-presentation";
         ["文件数", d.files ? String(d.files) : ""],
         ["占用空间", d.bytes != null ? fmtBytes(d.bytes) : ""],
         ["更新时间", d.updatedAt ? new Date(d.updatedAt).toLocaleString("zh-CN") : ""],
-        ["上游状态", d.upstream ? upstreamText(d.upstream.status) : ""],
+        ["来源更新", d.upstream?.checkedAt ? upstreamText(d.upstream.status) : ""],
+        ["上次检查", d.upstream?.checkedAt ? fmtTime(d.upstream.checkedAt) : ""],
+        ["检查说明", d.upstream?.error],
         ["内容与快照", d.contentMatchesSnapshot == null ? "" : d.contentMatchesSnapshot ? "一致" : d.source?.revision ? "不一致" : "无修订记录"],
       ].filter(([, v]) => v);
       const entries = d.entries || [];
@@ -450,7 +427,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
         return `<div class="skm-deploy-row">
           ${agentTile(a, 28)}
           <div class="skm-deploy-main"><b>${esc(a.name)}</b><span class="skm-deploy-path">${badge ? esc(badge.path || "") : esc(a.globalPath || "")}</span></div>
-          ${badge ? `<span class="skm-mini-pill is-ok">${esc(deployText(badge.status))}</span><button class="skm-btn skm-btn-ghost skm-btn-sm" data-act="undeploy" data-skill="${esc(d.id)}" data-agent="${esc(a.id)}">移除</button>` : `<button class="skm-btn skm-btn-secondary skm-btn-sm" data-act="deploy" data-skill="${esc(d.id)}" data-agent="${esc(a.id)}" ${a.exists ? "" : "disabled title=" + JSON.stringify("Agent 目录未创建")}>部署</button>`}
+          ${badge ? `<span class="skm-mini-pill is-ok">${esc(deployText(badge.status))}</span><button class="skm-btn skm-btn-ghost skm-btn-sm" data-act="undeploy" data-skill="${esc(d.id)}" data-agent="${esc(a.id)}">移除</button>` : `<button class="skm-btn skm-btn-secondary skm-btn-sm" data-act="deploy" data-skill="${esc(d.id)}" data-agent="${esc(a.id)}" ${a.exists ? "" : "disabled title=" + JSON.stringify("Agent 目录未创建")}>放入目录</button>`}
         </div>`;
       }).join("");
       const content = stripFrontmatter(d.content || "");
@@ -475,9 +452,9 @@ import { skillCategories } from "../../src/shared/skill-presentation";
           <button class="skm-btn skm-btn-ghost skm-btn-sm" data-act="open-dir" data-path="${esc(d.path || "")}">${icon("folderOpen", 14)}复制目录路径</button>
         </div>
         <section class="skm-doc-section">
-          <h3 class="skm-section-title">部署到 Agent</h3>
+          <h3 class="skm-section-title">放入 Agent 目录</h3>
           <div class="skm-panel skm-deploy-list">${deployRows}</div>
-          <p class="skm-inline-note">部署只复制或链接当前技能目录，不会执行其中脚本。</p>
+          <p class="skm-inline-note">放入目录会复制或链接当前技能目录，不会执行其中脚本。</p>
         </section>
         ${metadata.length ? `<section class="skm-doc-section">
           <button class="skm-meta-toggle" data-act="toggle-meta" aria-expanded="false">${icon("chevronDown", 14, "skm-meta-chev")}<span>来源与索引元信息</span></button>
@@ -522,8 +499,9 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       if (!sheet || sheet.hidden) return;
       sheet.classList.remove("is-open");
       state.sheetTicket = (state.sheetTicket || 0) + 1;
+      const closeTicket = state.sheetTicket;
       const done = () => {
-        if (!sheet.isConnected) return;
+        if (!sheet.isConnected || closeTicket !== state.sheetTicket) return;
         sheet.hidden = true;
         q("[data-sheet-body]", sheet).innerHTML = "";
         state.detail = null;
@@ -579,7 +557,6 @@ import { skillCategories } from "../../src/shared/skill-presentation";
         if (signal?.aborted) return;
         state.overview = d;
         state.agents = d.agents || [];
-        state.presets = d.presets || [];
         state.tags = d.tags || [];
         state.activity = d.activity || [];
         state.scan = d.scan || null;
@@ -598,13 +575,35 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       }
     }
 
+    let updateCheck;
+    function checkSkillUpdates(force = false) {
+      if (updateCheck) return force ? updateCheck.then(() => checkSkillUpdates(true)) : updateCheck;
+      updateCheck = api("POST", "/updates", {force}).then(async response => {
+        if (signal?.aborted || !root.isConnected) return;
+        if (force) {
+          const changed = response.items.filter(item => ["behind","diverged"].includes(item.status)).length;
+          const unavailable = response.items.filter(item => item.status === "unavailable").length;
+          notify(response.items.length ? `已检查 ${response.items.length} 项技能，${changed} 项的来源有更新${unavailable ? `，${unavailable} 项无法核对` : ""}` : "暂无带来源版本的 GitHub 技能");
+        }
+        if (response.items.length) {
+          for (const item of state.library.items) {
+            const match = response.items.find(update => update.id === item.id);
+            if (match) item.upstream = match;
+          }
+          if (state.detail && response.items.some(item => item.id === state.detail.id)) await reloadDetail(state.detail.id);
+          paintLibraryResults();
+        }
+      }).catch(error => {
+        if (force && !signal?.aborted) notify(error.message || "检查更新失败", "error");
+      }).finally(() => { updateCheck = null; });
+      return updateCheck;
+    }
     let libraryRequest = 0, loadedQuery = "";
     async function loadLibrary() {
       const ticket = ++libraryRequest;
       const l = state.library;
       const params = new URLSearchParams({limit:"100"});
       if (l.q) params.set("q", l.q);
-      if (l.tag) params.set("tag", l.tag);
       if (l.category) params.set("category", l.category);
       if (l.agent) params.set("agent", l.agent);
       const scope = params.toString();
@@ -737,35 +736,6 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       };
     }
 
-    async function openPresetDialog() {
-      if (!state.library.loaded) await loadLibrary();
-      const items = (state.library.items || []).slice(0, 40);
-      const body = `<div class="skm-dialog">
-        ${dialogForm([
-          { name: "name", label: "预设名称", value: "", max: 80 },
-          { name: "description", label: "说明（可选）", value: "", max: 240, multiline: true },
-        ])}
-        <div class="skm-field"><span>选择技能（当前已载入 ${nf(items.length)} 项）</span><div class="skm-checks is-scroll">${items.map((s) => `<label class="skm-check"><input type="checkbox" name="skill" value="${esc(s.id)}"><span>${esc(s.name)}${zhName(s) ? ` <em>${esc(zhName(s))}</em>` : ""}</span></label>`).join("") || '<p class="skm-inline-note">技能库为空，尚不能创建预设。</p>'}</div></div>
-        <div class="skm-dialog-actions"><button class="skm-btn skm-btn-secondary" data-dlg-cancel>取消</button><button class="skm-btn skm-btn-primary" data-dlg-save>创建预设</button></div>
-      </div>`;
-      const dlg = U().dialog("新建预设", body);
-      q("[data-dlg-cancel]", dlg.body).onclick = () => dlg.close(true);
-      q("[data-dlg-save]", dlg.body).onclick = async () => {
-        const form = q("[data-form]", dlg.body);
-        const name = String(q('[name="name"]', form).value || "").trim();
-        const description = String(q('[name="description"]', form).value || "").trim();
-        const skillIds = [...form.querySelectorAll('[name="skill"]:checked')].map((x) => x.value);
-        if (!name) return notify("请填写预设名称", "error");
-        try {
-          await api("POST", "/preset", { name, description, skillIds });
-          dlg.close(true);
-          await loadOverview(true);
-          paint();
-          notify("预设已创建");
-        } catch (err) { notify(err.message || "创建失败", "error"); }
-      };
-    }
-
     function confirmDialog(title, message, onConfirm, confirmLabel) {
       const body = `<div class="skm-dialog"><p class="skm-confirm-text">${esc(message)}</p><div class="skm-dialog-actions"><button class="skm-btn skm-btn-secondary" data-dlg-cancel>取消</button><button class="skm-btn skm-btn-danger" data-dlg-save>${esc(confirmLabel || "确认")}</button></div></div>`;
       const dlg = U().dialog(title, body);
@@ -819,6 +789,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
 
     async function reloadDetail(id) {
       const d = await api("GET", "/skill?id=" + encodeURIComponent(id));
+      if (signal?.aborted || state.detail?.id !== id) return;
       state.detail = d;
       const host = q("[data-sheet-body]", root);
       if (host) {
@@ -833,7 +804,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
         const payload = { skillId, agentId };
         if (deploy) payload.mode = state.settings?.defaultMode || "symlink";
         await api("POST", deploy ? "/deploy" : "/undeploy", payload);
-        notify(deploy ? "已部署到 Agent" : "已从 Agent 移除");
+        notify(deploy ? "已放入 Agent 目录" : "已从 Agent 移除");
         await reloadDetail(skillId);
         await loadOverview(true);
         paintTop();
@@ -841,12 +812,6 @@ import { skillCategories } from "../../src/shared/skill-presentation";
     }
 
     function bindEvents(app) {
-      app.addEventListener("change", event => {
-        if (!event.target.matches("[data-library-preset]")) return;
-        state.library.preset = event.target.value;
-        state.library.offset = 0;
-        paintLibraryResults();
-      });
       app.addEventListener("click", async (ev) => {
         const card = ev.target.closest("[data-open-skill]");
         if (card && app.contains(card)) { await openSheet(card.dataset.openSkill); return; }
@@ -864,9 +829,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
           await loadLibrary();
           return;
         }
-        if (act === "lib-status") { state.library.status = target.dataset.status; state.library.offset = 0; paintPage(); return; }
         if (act === "lib-category") { state.library.category = target.dataset.category; state.library.offset = 0; await loadLibrary(); paintPage(); q(`[data-act=lib-category][data-category="${CSS.escape(state.library.category)}"]`,root)?.focus({preventScroll:true}); return; }
-        if (act === "lib-source") { state.library.source = target.dataset.source; state.library.offset = 0; paintPage(); return; }
         if (act === "lib-view") { state.library.view = target.dataset.view === "list" ? "list" : "grid"; paintPage(); return; }
         if (act === "lib-page") {
           const dir = Number(target.dataset.dir || 0);
@@ -877,16 +840,15 @@ import { skillCategories } from "../../src/shared/skill-presentation";
           q("[data-lib-results]", root)?.scrollIntoView({ block: "nearest" });
           return;
         }
-        if (act === "tag") { state.library.tag = state.library.tag === target.dataset.tag ? "" : target.dataset.tag; state.library.offset = 0; await loadLibrary(); paintPage(); return; }
         if (act === "clear-filters") {
-          Object.assign(state.library, { q: "", tag: "", agent: "", status: "all", source: "", category: "", preset: "", offset: 0 });
+          Object.assign(state.library, { q: "", agent: "", category: "", offset: 0 });
           await loadLibrary();
           paintPage();
           return;
         }
         if (act === "refresh") { await refreshAll(); return; }
+        if (act === "check-updates") { target.disabled = true; try { await checkSkillUpdates(true); } finally { target.disabled = false; } return; }
         if (act === "scan") { await scanLibrary(target); return; }
-        if (act === "new-preset") { await openPresetDialog(); return; }
         if (act === "new-agent") { openAgentEditor(null); return; }
         if (act === "edit-agent") { openAgentEditor(state.agents.find((a) => a.id === target.dataset.id)); return; }
         if (act === "agent-toggle") {
@@ -1034,6 +996,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
     if ((state.overview?.libraryTotal || 0) > 0) await loadLibrary();
     paint();
     if (state.view !== "settings" && !state.library.loaded) await loadLibrary();
+    if (!signal?.aborted) void checkSkillUpdates();
   }
 
   window.LibraryViews = { ...(window.LibraryViews || {}), skills };

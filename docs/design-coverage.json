@@ -1,5 +1,5 @@
 {
-  "version": "0.1.49",
+  "version": "0.1.50",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -158,8 +158,8 @@
     "overview": "metrics-support-tasks",
     "projects": "project-directory-gantt-list-editor",
     "finance": "summary-analysis-ledger",
-    "prompts": "module-top-nav-results-inline-markdown-reader",
-    "skills": "module-top-nav-sources-resources-actions",
+    "prompts": "module-top-nav-inline-markdown-preview-editor",
+    "skills": "agent-navigation-readme-dismissible-drawer",
     "usage": "preserved-0.1.5"
   },
   "providerBrandSources": "static/assets/providers/sources.json",

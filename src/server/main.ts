@@ -1332,11 +1332,15 @@ export async function startServer(
     const config = control.state().config;
     const pub = control.public();
     const root = config[scope + "Path"] || pub[scope === "codex" ? "defaultCodexPath" : scope === "dsh" ? "defaultDshPath" : "defaultZcodePath"];
-    const projectTree = params.project_tree === "1";
-    if (projectTree && !desktopBridge(request)) return reply.code(403).send({error:"会话标题仅供本机任务栏插件查看"});
-    const titles = projectTree && config[scope + "Enabled"] === true
+    const workbenchTree = params.project_tree === "workbench";
+    const projectTree = params.project_tree === "1" || workbenchTree;
+    const bridgeAccess = desktopBridge(request);
+    if (params.project_tree === "1" && !bridgeAccess)
+      return reply.code(403).send({error:"会话标题仅供本机任务栏插件查看"});
+    const titleAccess = bridgeAccess || (workbenchTree && local(request));
+    const titles = projectTree && titleAccess && config[scope + "Enabled"] === true
       ? sessionMetadata(profile, scope, root) : undefined;
-    return sessionUsage(monitor.dataset(scope, params), {
+    const result = sessionUsage(monitor.dataset(scope, params), {
       scope,
       params,
       limit: params.limit,
@@ -1345,6 +1349,10 @@ export async function startServer(
       days: Number(params.days) || 30,
       dataVersion: String(monitor.version()),
     });
+    if (!titleAccess && result.projects) {
+      for (const group of result.projects) group.project = group.project.split(/[\\/]/).filter(Boolean).at(-1) || "";
+    }
+    return result;
   });
   app.get("/api/git/timeline", async (request) => {
     const params = qs(request);

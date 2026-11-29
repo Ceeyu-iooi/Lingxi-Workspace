@@ -7,7 +7,7 @@ const bridge=()=>w.workbenchDesktop||{updateState:()=>request('GET','/api/update
 function paint(){
   const profile=document.getElementById('control-profile');if(!profile)return;
   let button=document.getElementById('sidebar-update') as HTMLButtonElement|null;
-  if(!button){button=document.createElement('button');button.id='sidebar-update';button.type='button';button.textContent='更新';button.title='查看新版本';button.setAttribute('aria-label','查看新版本');button.onclick=open;profile.parentElement!.append(button);}
+  if(!button){button=document.createElement('button');button.id='sidebar-update';button.type='button';button.innerHTML='<span>更新</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-4-4 4 4 4-4M5 16v3h14v-3"/></svg>';button.title='查看新版本';button.setAttribute('aria-label','查看新版本');button.onclick=open;profile.parentElement!.append(button);}
   button.hidden=!current.availableVersion;
   const about=document.querySelector<HTMLElement>('[data-about-update-status]');if(about)about.textContent=current.error||(current.status==='checking'?'正在检查更新…':current.availableVersion?'发现新版本 '+current.availableVersion:current.status==='latest'?'当前已是最新版本':'');
   window.dispatchEvent(new CustomEvent('workbench:update',{detail:{...current}}));

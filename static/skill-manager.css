@@ -2007,23 +2007,26 @@
   top: 0;
   right: 0;
   bottom: 0;
-  left: 220px;
+  left: 0;
   display: flex;
+  justify-content: flex-end;
 }
 
 .skm-sheet-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgb(21 25 31 / .2);
   animation: skm-fade 0.16s var(--skm-ease);
 }
 
 .skm-sheet-panel {
   position: relative;
   display: flex;
-  width: 100%;
+  width: min(680px, 100%);
   flex-direction: column;
   border-left: 1px solid var(--skm-border-soft);
+  border-radius: 12px 0 0 12px;
+  overflow: hidden;
   background: var(--skm-surface);
   animation: skm-slide-in 0.2s var(--skm-ease);
 }
@@ -3051,7 +3054,10 @@
 .skm-reader-header h2 { margin:0; min-width:0; font-size:var(--text-ui-lg); font-weight:500; line-height:1.5; overflow-wrap:anywhere; }
 .skm-reader-header .skm-card-actions { flex:none; }
 .skm-prompt-reader p { margin:4px 0 0; }
-.skm-prompt-reader pre { max-height:60dvh; overflow:auto; margin:12px 0 0; padding:12px 0 0; border-top:1px solid var(--line); color:var(--ink); font:var(--text-ui-base)/1.65 Consolas,"Microsoft YaHei UI",monospace; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4; }
+.skm-prompt-reader [data-reader-preview] { min-height:0; margin:12px 0; padding:12px 0; border-block-start:1px solid var(--line); background:transparent; }
+.skm-inline-editor { margin-block-start:12px; }
+.skm-inline-editor .wb-editor-fields, .skm-inline-editor .wb-editor-columns { grid-template-columns:minmax(0,1fr); }
+.skm-inline-editor footer { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
 .skm-catalog .skm-card[aria-current="true"] { border-color:var(--accent); background:var(--color-selected); }
 @media(max-width:850px) {
   .skm-prompt-layout:has(.skm-prompt-reader:not([hidden])) { grid-template-columns:minmax(0,1fr); }
@@ -3069,8 +3075,8 @@
 .skm-readme-table { overflow:auto; }
 .skm-readme-table .skm-table { width:100%; min-width:350px; table-layout:fixed; }
 .skm-readme-table:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
-.skm-readme-name { width:28%; }
-.skm-readme-agent { width:20%; }
+.skm-readme-name { width:25%; }
+.skm-readme-agent { width:23%; }
 .skm-readme-table caption { padding:8px 12px; text-align:left; color:var(--ink-2); }
 .skm-readme-table :is(th,td) { vertical-align:top; overflow-wrap:anywhere; line-height:1.55; }
 .skm-readme-table tbody th { text-align:left; }
