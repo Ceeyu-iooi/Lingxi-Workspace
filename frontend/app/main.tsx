@@ -12,7 +12,10 @@ import { DashboardSquare01Icon, Task01Icon, Wallet01Icon, Analytics01Icon, TextA
 import React, { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { installRuntime } from "virtual:lingxi-runtime";
+import { disposePapilotSettings, mountPapilotThemeModes, renderPapilotSettings } from "./papilot-settings";
 import type { ProfileSession, RuntimeInfo } from "../../src/shared/contracts";
+
+Object.assign(window, { WorkbenchPapilotSettings: { render: renderPapilotSettings, dispose: disposePapilotSettings, mountThemeModes: mountPapilotThemeModes } });
 
 interface Runtime {
   render(): void;

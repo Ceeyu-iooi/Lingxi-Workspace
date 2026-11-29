@@ -16,6 +16,7 @@
     const d = dialog;
     dialog = null;
     window.workbenchDesign?.dispose(contentFor(d));
+    window.WorkbenchPapilotSettings.dispose(contentFor(d));
     window.usageCharts?.dispose(d);
     d._settingsAbort?.abort();
     d.close();
@@ -57,7 +58,7 @@
       d.dataset.dialogSize="settings";
       d.setAttribute("aria-label", "设置中心");
       d.innerHTML =
-        '<button type="button" class="settings-window-close" data-settings-close aria-label="关闭设置中心"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div class="settings-center-content module-surface wb-redesign"></div>';
+        '<div class="settings-center-content module-surface wb-redesign"></div>';
       d._settingsAbort = new AbortController();
       contentFor(d)._wbAbort = d._settingsAbort;
       d.addEventListener("input", (e) => {
@@ -68,7 +69,6 @@
         if (e.target.matches("input,textarea,select"))
           e.target.dataset.wbDirty = "true";
       });
-      d.querySelector("[data-settings-close]").onclick = () => close();
       d.addEventListener("cancel", (e) => {
         e.preventDefault();
         close();
@@ -87,7 +87,6 @@
       document.body.append(d);
       dialog = d;
       d.showModal();
-      d.querySelector("[data-settings-close]").focus();
     }
     dialog.dataset.settingsRoute = location.hash;
     return Promise.resolve(renderer(content())).then(() => {

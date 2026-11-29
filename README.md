@@ -12,11 +12,18 @@
 
 </div>
 
-<p align="center"><picture>
-  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/workbench/overview-compact.webp">
+<p align="center">
+<a href="https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases">
+<picture>
+  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/workbench/overview-compact-dark.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/overview-dark.webp">
+  <source media="(max-width: 600px)" srcset="docs/images/workbench/overview-compact.webp">
   <img src="docs/images/workbench/overview.webp" width="900" alt="灵犀工作坊总览，显示待办、用量、记账、提示词和技能库">
-</picture></p>
+</picture>
+</a>
+</p>
+
+<a id="features"></a>
 
 ## 用灵犀工作坊做什么
 
@@ -28,14 +35,14 @@
 从总览查看近期待办，按项目和状态整理事项，在列表与甘特图之间切换。
 </td>
 <td width="50%" valign="top">
-<img src="docs/images/workbench/settings.webp" alt="设置中心的分类导航与外观面板" width="100%"><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/settings-dark.webp"><img src="docs/images/workbench/settings.webp" alt="设置中心的分类导航与外观面板" width="100%"></picture><br>
 <b>管理本机工作台</b><br>
 设置主题、字号、快捷键、用量来源和 AI 服务，在数据设置中备份或迁移 Profile。
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/images/workbench/skills.webp" alt="技能列表中的 Agent 导航与功能表" width="100%"><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/skills-dark.webp"><img src="docs/images/workbench/skills.webp" alt="技能列表中的 Agent 导航与功能表" width="100%"></picture><br>
 <b>查看每个技能的用途</b><br>
 按 Agent 筛选索引，在 README 表格查看技能说明与部署位置，按需打开原文。
 </td>
@@ -83,7 +90,7 @@ npm start
 | 本机用量 | 在用量设置中登记 Codex、ZCode、DeepSeek Harness 等来源，查看可读取的日志历史 |
 | 供应商账户 | 按需配置 API Key，查询供应商实际提供的余额、费用或用量 |
 | 技能索引 | 查看共享 Agent、Codex、Claude Code、Cursor、Gemini CLI 等已登记目录，按 Agent 浏览功能 |
-| 提示词 | 导入、编辑、收藏、管理版本和模板，按需使用已配置模型评估或优化 |
+| 提示词 | 点击记录在右侧阅读 Markdown 原文，按需编辑、收藏或使用已配置模型评估与优化 |
 
 <a id="how-it-works"></a>
 
@@ -100,5 +107,3 @@ npm start
 ## 贡献与许可
 
 [提交反馈](https://github.com/Ceeyu-iooi/Lingxi-Workspace/issues) · [设计规范](DESIGN.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [许可证](LICENSE)
-
-时间轴、设置界面和 README 结构参考了 [Semanote-Agent](https://github.com/Ceeyu-iooi/Semanote-Agent) 与 [Papilot](https://github.com/PapilotAI/papilot)。

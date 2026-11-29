@@ -40,8 +40,6 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     owner = "",
     usageTimer = null,
     loadSequence = 0;
-  const sectionIcon = (id) =>
-    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="${{ appearance: "M8 12h8m-4-4v8", modelProvider: "M8 9h8m-8 6h5", automations: "m10 8 5 4-5 4Z", memory: "M8 8v8h8V8Z", subagents: "M8 16v-3m4 3V8m4 8v-5", usage: "M8 16V9m4 7V6m4 10v-5" }[id] || "M8 9h8m-8 3h8m-8 3h5"}"/></svg>`;
   const label = (s) => (data?.config.locale === "en-US" ? s[2] : s[1]);
   const button = (text, id, ghost = true) =>
     `<button type="button" class="btn ${ghost ? "ghost" : ""}" id="${id}">${text}</button>`;
@@ -138,7 +136,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
   function viewHeader(root, text, desc, actions) {
     paint(
       root,
-      (root.closest(".settings-workspace")?.querySelector("#settings-title")?.textContent === text
+      (root.closest(".settings-dialog")?.querySelector("#settings-title")?.textContent === text
         ? `<div class="control-heading">${desc ? `<p>${e(desc)}</p>` : ""}${actions ? `<div class="control-actions">${actions}</div>` : ""}</div>`
         : title(text, desc, actions)) + '<div class="control-content"></div>',
     );
@@ -149,7 +147,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     const hash = location.hash,
       ticket = (root._settingsSequence || 0) + 1;
     root._settingsSequence = ticket;
-    if (!root.querySelector(".settings-workspace"))
+    if (!root.querySelector(".settings-dialog"))
       root.innerHTML = '<div class="control-loading">正在读取设置…</div>';
     let current;
     try {
@@ -174,75 +172,28 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     root
       .closest(".module-surface")
       ?.classList.toggle("wb-redesign", selected[0] !== "usage");
-    if (!root.querySelector(".settings-workspace")) {
-      // SettingsDialog frame, category groups, search and pane header adapted
-      // from PapilotAI/papilot src/web/settings.tsx (MIT).
-      root.innerHTML = `<section class="settings-workspace" data-browse="${!requestedSection}">
-        <aside class="settings-sidebar">
-          <h2 class="settings-sidebar-title">设置${root.closest("dialog") ? "" : ' <a class="settings-exit" href="#/overview">返回工作坊</a>'}</h2>
-          <label class="settings-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/></svg>
-            <input type="search" id="settings-search" placeholder="搜索设置" aria-label="搜索设置">
-          </label>
-          <nav class="settings-categories" aria-label="设置分类">${groups.map(([id, name]) =>
-            `<section class="settings-category-group"><h3>${name}</h3>${sections.filter(section => section[3] === id).map(section =>
-              `<a href="#/settings/${section[0]}" data-section="${section[0]}" class="settings-category">${sectionIcon(section[0])}<span>${e(label(section))}</span></a>`,
-            ).join("")}</section>`,
-          ).join("")}<p class="settings-search-empty" role="status" hidden>没有匹配的设置</p></nav>
-          <div class="settings-sidebar-bottom"><footer class="settings-footer"><span>灵犀工作坊 ${e(__LINGXI_VERSION__)}</span><a href="https://github.com/Ceeyu-iooi/Lingxi-Workspace" target="_blank" rel="noopener noreferrer">GitHub</a></footer></div>
-        </aside>
-        <section class="settings-pane" aria-labelledby="settings-title">
-          <header class="settings-content-header">
-            <button type="button" class="settings-back settings-mobile-back" aria-label="返回设置分类">‹ 设置</button>
-            <h2 id="settings-title" tabindex="-1"></h2>
-          </header>
-          <div id="settings-panel"></div>
-        </section>
-      </section>`;
-      const layout = q(".settings-workspace", root);
-      const search = q("#settings-search", root);
-      search.oninput = () => {
-        const term = search.value.trim().toLocaleLowerCase();
-        qa(".settings-category-group", root).forEach(group => {
-          const name = q("h3", group).textContent;
-          const entries = qa(".settings-category", group);
-          entries.forEach(entry => { entry.hidden = !`${name} ${entry.textContent}`.toLocaleLowerCase().includes(term); });
-          group.hidden = entries.every(entry => entry.hidden);
-        });
-        q(".settings-search-empty", root).hidden = qa(".settings-category-group", root).some(group => !group.hidden);
-      };
-      q(".settings-mobile-back", root).onclick = () => {
-        layout.dataset.browse = "true";
-        (q('.settings-category[aria-current="page"]:not([hidden])', root) || search).focus({preventScroll:true});
-      };
-      q(".settings-categories", root).addEventListener("click", event => {
-        if (!event.target.closest('.settings-category[aria-current="page"]')) return;
-        layout.dataset.browse = "false";
-        q("#settings-title", root).focus({preventScroll:true});
-      });
-    }
-    const holder = q("#settings-panel", root);
-    const layout = q(".settings-workspace", root);
-    const titleNode = q("#settings-title", root);
-    titleNode.textContent = label(selected);
-    qa(".settings-category", root).forEach(entry => {
-      const section = sections.find(item => item[0] === entry.dataset.section);
-      q("span", entry).textContent = label(section);
-      if (section === selected) entry.setAttribute("aria-current", "page");
-      else entry.removeAttribute("aria-current");
+    const settingsIcons = { general: "settings", appearance: "sun", modelProvider: "spark", usage: "chart", taskbar: "monitor", data: "database", shortcuts: "keyboard", about: "info" };
+    const holder = window.WorkbenchPapilotSettings.render(root, {
+      groups: groups.map(([id, name]) => ({
+        label: data.config.locale === "en-US" ? (id === "account" ? "Personal" : "Services and usage") : name,
+        entries: sections.filter(section => section[3] === id).map(section => ({
+          page: section[0], label: label(section), keywords: section[1] + " " + section[2],
+          icon: settingsIcons[section[0]],
+        })),
+      })),
+      page: selected[0],
+      title: label(selected),
+      showIndex: !requestedSection,
+      english: data.config.locale === "en-US",
+      goTo: id => { location.hash = "#/settings/" + id; },
+      close: () => window.settingsCenter?.isOpen() ? window.settingsCenter.close() : (location.hash = "#/overview"),
     });
-    q("#settings-search", root).oninput();
-    if (requestedSection) layout.dataset.browse = "false";
-    if (root.dataset.section && root.dataset.section !== selected[0]) {
-      q(".settings-pane", root).scrollTop = 0;
-      titleNode.focus({preventScroll:true});
-    }
     if (root.dataset.section === selected[0]) return;
     window.workbenchDesign?.dispose(holder);
     holder.replaceChildren();
     root.dataset.section = selected[0];
     const panel = document.createElement("div");
-    panel.className = "settings-content settings-page";
+    panel.className = "settings-card";
     holder.append(panel);
     holder._wbUnsaved = () =>
       panel._wbUnsaved
@@ -521,26 +472,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
 
   function appearance(root) {
     const body = viewHeader(root, "外观", "主题、字号、强调色与界面亮度。");
-    const icons = {
-      "zai-light":
-        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
-      "zai-dark":
-        '<path d="M20 14.2A8.5 8.5 0 0 1 9.8 4 8.5 8.5 0 1 0 20 14.2Z"/>',
-      system:
-        '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
-    };
-    body.innerHTML = `<form class="control-section dsh-appearance-form" data-appearance-form><fieldset class="dsh-theme-group"><legend>主题</legend><div class="dsh-theme-cubes">${[
-      ["zai-light", "浅色"],
-      ["zai-dark", "深色"],
-      ["system", "跟随系统"],
-    ]
-      .map(
-        ([value, label]) =>
-          `<label class="dsh-theme-cube"><input type="radio" name="appearanceTheme" value="${value}" aria-label="${label}"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${icons[value]}</svg><span>${label}</span></span></label>`,
-      )
-      .join(
-        "",
-      )}</div><select id="appearance-theme" hidden aria-hidden="true" tabindex="-1"><option value="system">跟随系统</option><option value="zai-light">浅色</option><option value="zai-dark">深色</option></select></fieldset><label class="dsh-setting-row"><span>浅色主题预设</span><select id="appearance-preset">${window.workbenchAppearance.presets.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')}</select></label><div class="dsh-setting-row"><div><label for="appearance-font">界面字号</label></div><div class="appearance-range"><input type="range" id="appearance-font" min="12" max="18" step="2" aria-label="界面字号"><output data-font-value></output></div></div><div class="dsh-setting-row"><div><label for="page-zoom">页面缩放</label></div><div class="appearance-range"><input type="range" id="page-zoom" min="60" max="160" step="5" aria-label="页面缩放"><output id="page-zoom-value"></output><button type="button" class="btn ghost" data-zoom-reset>100%</button></div></div><label class="dsh-setting-row"><span>强调色</span><select id="appearance-accent"><option value="preset">主题默认</option><option value="blue">蓝色</option><option value="violet">紫色</option><option value="teal">青绿色</option><option value="orange">橙色</option></select></label><label class="dsh-setting-row"><span>界面亮度</span><div><input id="appearance-brightness" type="range" min="85" max="110" step="1" aria-label="界面亮度"><output data-brightness></output></div></label><label class="wb-setting-switch"><span>减少动画</span><input type="checkbox" id="appearance-motion"></label><label class="dsh-setting-row"><span>界面模式</span><select id="interface-mode"><option value="office">办公</option><option value="coding">编程</option></select></label><label class="dsh-setting-row"><span>菜单语言</span><select id="menu-locale"><option value="zh-CN">简体中文</option><option value="en-US">English</option><option value="system">跟随系统</option></select></label><p class="meta dsh-preview-hint">修改即时预览，保存后保留；放弃会恢复原设置。</p><button type="button" class="btn ghost" data-appearance-reset>恢复默认草稿</button><p class="control-form-error" role="alert"></p><div class="settings-unsaved-bar" hidden><span role="status" aria-live="polite">有未保存的修改</span><div><button type="button" class="btn ghost" data-appearance-discard>放弃修改</button><button type="submit" class="btn">保存修改</button></div></div></form>`;
+    body.innerHTML = `<form class="settings-page appearance-settings" data-appearance-form><h3 class="settings-section-title">视觉样式</h3><div class="settings-card appearance-mode-card" data-papilot-theme></div><select id="appearance-theme" hidden aria-hidden="true" tabindex="-1"><option value="system">跟随系统</option><option value="zai-light">浅色</option><option value="zai-dark">深色</option></select><label class="settings-row settings-choice"><span>浅色主题预设</span><select id="appearance-preset">${window.workbenchAppearance.presets.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')}</select></label><div class="settings-row settings-choice"><div><label for="appearance-font">界面字号</label></div><div class="appearance-range"><input type="range" id="appearance-font" min="12" max="18" step="2" aria-label="界面字号"><output data-font-value></output></div></div><div class="settings-row settings-choice"><div><label for="page-zoom">页面缩放</label></div><div class="appearance-range"><input type="range" id="page-zoom" min="60" max="160" step="5" aria-label="页面缩放"><output id="page-zoom-value"></output><button type="button" class="btn ghost" data-zoom-reset>100%</button></div></div><label class="settings-row settings-choice"><span>强调色</span><select id="appearance-accent"><option value="preset">主题默认</option><option value="blue">蓝色</option><option value="violet">紫色</option><option value="teal">青绿色</option><option value="orange">橙色</option></select></label><label class="settings-row settings-choice"><span>界面亮度</span><div><input id="appearance-brightness" type="range" min="85" max="110" step="1" aria-label="界面亮度"><output data-brightness></output></div></label><label class="settings-row settings-choice"><span>减少动画</span><input type="checkbox" id="appearance-motion"></label><label class="settings-row settings-choice"><span>界面模式</span><select id="interface-mode"><option value="office">办公</option><option value="coding">编程</option></select></label><label class="settings-row settings-choice"><span>菜单语言</span><select id="menu-locale"><option value="zh-CN">简体中文</option><option value="en-US">English</option><option value="system">跟随系统</option></select></label><p class="meta dsh-preview-hint">修改即时预览，保存后保留。</p><button type="button" class="btn ghost" data-appearance-reset>恢复默认草稿</button><p class="control-form-error" role="alert"></p><div class="settings-unsaved-bar" hidden><span role="status" aria-live="polite">有未保存的修改</span><div><button type="button" class="btn ghost" data-appearance-discard>放弃修改</button><button type="submit" class="btn">保存修改</button></div></div></form>`;
     const form = q("form", body),
       appearance = window.workbenchAppearance,
       identity = user.username;
@@ -618,6 +550,8 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         ? "正在保存…"
         : "有未保存的修改";
     };
+    const themeModes = q("[data-papilot-theme]", form);
+    window.WorkbenchPapilotSettings.mountThemeModes(themeModes, saved.theme, saved.themePreset);
     show(saved);
     const zoomInput=q('#page-zoom',form), zoomOutput=q('#page-zoom-value',form);
     const paintZoom=()=>{zoomInput.value=String(window.WorkbenchPageZoom.get());zoomOutput.textContent=zoomInput.value+'%';};
@@ -625,7 +559,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     q('[data-zoom-reset]',form).onclick=()=>window.WorkbenchPageZoom.set(100);
     window.addEventListener('workbench:zoom',paintZoom,{signal:root._wbAbort?.signal});paintZoom();
     root._wbUnsaved = dirty;
-    root._wbDispose = () => {window.removeEventListener('workbench:zoom',paintZoom);preview(saved);};
+    root._wbDispose = () => {window.WorkbenchPapilotSettings.dispose(themeModes);window.removeEventListener('workbench:zoom',paintZoom);preview(saved);};
     const change = (event) => {
       if(event.target===fields.themePreset)fields.accent.value="preset";
       if (event.target.name === "appearanceTheme")
@@ -634,7 +568,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         Math.max(12, Math.min(18, Number(fields.uiFontSize.value) || 14)),
       );
       syncControls();
-      preview(read(), event.target.closest(".dsh-theme-cube"));
+      preview(read(), event.target.closest(".appearance-mode"));
       update();
     };
     form.onchange = change;
@@ -660,6 +594,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     q("[data-appearance-reset]", form).onclick = () => {
       show({
         theme: "zai-light",
+        themePreset: "mist",
         uiFontSize: 14,
         accent: "blue",
         brightness: 100,

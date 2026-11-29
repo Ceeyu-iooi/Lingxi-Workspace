@@ -33,6 +33,8 @@
 | Git 时间轴 | `/api/git/timeline` 只读 `git log`／`branch`／`tag`；`src/shared/git-timeline.ts` 契约 | 服务端 `src/server/git-timeline.ts`；页面 `frontend/app/GitTimeline.vue`；样式 `static/git-timeline.css` | Semanote-Agent 原组件布局和差异视图、实时 API 与公开发布记录、源与离线时间、浅深与窄屏 |
 | 图表交互 | 数据宿主维护结果，usageCharts维护绘图和提示 | `frontend/compat/usage-charts.ts`；沿用图表令牌 | 鼠标／键盘提示、空数据、缩放、离页观察器与监听释放 |
 | 技能资源 | 登记目录的只读索引；本地中文词目与Profile展示覆盖 | library-views、skillIdentity、ui-system及workspace-layout | 原名主标题、英文下方中文副标题、中文搜索、Agent 导航和 README 功能表、分页与来源隔离、详情保存不改原文件 |
+| 提示词原文 | `/api/prompts/item` 与模板详情；编辑仍按账号和版本保存 | `frontend/compat/prompts-module.ts`、`static/skill-manager.css` | 右侧 Markdown 字面值、窄屏阅读、快速切换、失败后重选、编辑及焦点恢复 |
+| 设置框架 | Profile 设置与现有草稿控制器 | `frontend/app/papilot-settings.tsx`、`static/settings-workspace.css` | 分类、搜索、双栏和窄屏返回、独立滚动、关闭确认 |
 | 任务栏配置 | 主进程带修订号配置为权威；设置持有未保存草稿 | frontend/app/taskbar-settings.tsx与taskbar-settings.css；两入口共用严格类型组件及轻量样式预览 | 双窗口修改、保存失败和放弃、旧响应不覆盖新编辑 |
 
 局部样式留在所属组件；共用数值进入现有Token，页面不得通过更高优先级重复覆盖实例。新增共享逻辑使用严格类型；保留的兼容DOM代码要通过实际入口操作验证。清理生命周期由创建该宿主的模块负责，外壳不提前释放仍留在页面中的实例；替换宿主内容前先释放其旧实例。

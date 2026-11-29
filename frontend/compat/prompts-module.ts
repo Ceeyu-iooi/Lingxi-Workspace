@@ -90,6 +90,7 @@
       params = { q: "", sort: "updated", offset: 0, limit: 40, tags: [] },
       selected = new Set(),
       editor = null,
+      reader = null,
       ticket = 0,
       timer,
       features = { promptAutosave: true, promptAIEnabled: true },
@@ -288,6 +289,7 @@
           <button class="skm-btn skm-btn-ghost skm-btn-sm" data-bulk="restore">恢复</button>
           <button class="skm-btn skm-btn-ghost skm-btn-sm" data-bulk="export">导出</button>
         </div>
+        <div class="skm-prompt-layout"><div class="skm-prompt-results">
         <div data-list-results>${emptyState("正在读取提示词…", "本地索引与全文搜索会在首次加载后可用。")}</div>
         <div class="skm-pager"><span class="skm-pager-meta" data-page-meta></span><span class="skm-pager-actions">
           <button class="skm-btn skm-btn-secondary skm-btn-sm" data-act="page" data-dir="-1">上一页</button>
@@ -295,6 +297,8 @@
           <button class="skm-btn skm-btn-secondary skm-btn-sm" data-act="page" data-dir="1">下一页</button>
         </span></div>
         <p class="skm-inline-error" data-list-error role="alert"></p>
+        </div>
+        <aside class="skm-prompt-reader" aria-labelledby="prompt-reader-title" hidden></aside></div>
       </div>`;
     }
     function draw() {
@@ -313,6 +317,7 @@
     function paintList(data) {
       const seat = q("[data-list-results]", page);
       if (!seat) return;
+      if (reader && !data.items.some(item => item.id === reader.id && (item.source || "") === reader.source)) closeReader();
       const focus = document.activeElement,
         focusId = focus?.closest("[data-prompt-id]")?.dataset.promptId;
       if (!data.items.length) {
@@ -341,7 +346,7 @@
       if (next) next.disabled = params.offset + data.items.length >= data.total;
       qa("[data-prompt-id],[data-market-id]", seat).forEach((card) => {
         const key = card.dataset.promptId || card.dataset.marketId;
-        const item = data.items.find((x) => x.id === key);
+        const item = data.items.find((x) => x.id === key && (!card.dataset.sourceId || card.dataset.sourceId === x.source));
         if (!item) return;
         const box = q("[data-select]", card);
         if (box)
@@ -351,8 +356,9 @@
             card.setAttribute("aria-selected", String(ev.target.checked));
             paintBulk();
           };
-        const activate = () =>
-          mode === "market" ? marketPreview(item) : editPrompt(item.id);
+        const activate = () => openReader(item, card);
+        if (reader?.id === item.id && reader.source === (item.source || ""))
+          card.setAttribute("aria-current", "true");
         card.onclick = (ev) => {
           if (ev.target.closest("[data-act],[data-select]")) return;
           activate();
@@ -393,12 +399,12 @@
           cache.clear();
           load();
         });
-        act("market-open", () => marketPreview(item));
         act("market-apply", () => applyMarket(item));
         card.addEventListener("contextmenu", () => {
           const actions = [{ label: "打开提示词", action: activate }];
           if (mode === "library")
             actions.push(
+              { label: "编辑", action: () => editPrompt(item.id) },
               { label: "复制内容", action: () => copy(item.id) },
               { label: "移入回收站", action: () => bulk("trash", [item.id]) },
             );
@@ -745,6 +751,10 @@
           );
           if (!alive()) return;
           item = { ...item, ...saved };
+          if (reader?.id === saved.id && mode === "library") {
+            const card = q(`[data-prompt-id="${CSS.escape(saved.id)}"]`, page);
+            openReader(saved, card, false);
+          }
           base = saved.revision;
           dirty = submitted !== sequence;
           if (!dirty) localStorage.removeItem(draftKey);
@@ -1103,33 +1113,58 @@
       q("[name=title]", m.d).focus();
     }
 
-    async function marketPreview(item) {
+    function closeReader(restoreFocus = false) {
+      if (!reader) return;
+      reader.request.abort();
+      const card = qa("[aria-current=true]", q("[data-list-results]", page)).find(node => node.matches("[data-prompt-id],[data-market-id]"));
+      card?.removeAttribute("aria-current");
+      reader = null;
+      const panel = q(".skm-prompt-reader", page);
+      panel.hidden = true;
+      panel.replaceChildren();
+      if (restoreFocus) (card || q("[data-act=page]:enabled", page))?.focus({ preventScroll: true });
+    }
+    async function openReader(item, card, moveFocus = true) {
+      closeReader();
+      const market = mode === "market";
+      const request = new AbortController();
+      const active = reader = { id: item.id, source: item.source || "", request };
+      const panel = q(".skm-prompt-reader", page);
+      const params = new URLSearchParams({ id: item.id });
+      if (market) params.set("source", item.source);
+      card?.setAttribute("aria-current", "true");
+      panel.innerHTML = `<header class="skm-reader-header"><h2 id="prompt-reader-title" tabindex="-1"></h2><div class="skm-card-actions"><button type="button" class="skm-btn skm-btn-secondary skm-btn-sm" data-reader-action hidden>${market ? "创建个人副本" : "编辑"}</button><button type="button" class="skm-icon-btn" data-reader-close aria-label="关闭提示词">${icon("x", 16)}</button></div></header><p data-reader-meta class="skm-card-source" hidden></p><p data-reader-status role="status">正在读取提示词…</p><pre tabindex="0" aria-label="提示词原文" hidden></pre>`;
+      panel.hidden = false;
+      const title = q("h2", panel);
+      const status = q("[data-reader-status]", panel);
+      title.textContent = item.title;
+      q("[data-reader-close]", panel).onclick = () => closeReader(true);
+      if (moveFocus) {
+        title.focus({ preventScroll: true });
+        if (matchMedia("(max-width:850px)").matches) panel.scrollIntoView({ block: "nearest" });
+      }
       try {
         const value = await U().request(
           "GET",
-          "/api/prompts/market/item?source=" +
-            encodeURIComponent(item.source) +
-            "&id=" +
-            encodeURIComponent(item.id),
+          (market ? "/api/prompts/market/item?" : "/api/prompts/item?") + params,
           undefined,
-          { signal },
+          { signal: signal ? AbortSignal.any([signal, request.signal]) : request.signal },
         );
-        const m = modal(
-          value.title,
-          '<div class="skm-doc-meta" data-market-meta></div><div class="skm-preview" data-market-body></div>',
-        );
-        q("[data-market-meta]", m.d).innerHTML =
-          `<span class="skm-mini-pill">${esc(value.origin?.license || "许可未知")}</span><span class="skm-mini-pill">${esc(value.origin?.repo || item.source)}</span>`;
-        U().preview(q("[data-market-body]", m.d), value.content, value.format);
-        q("footer", m.d).hidden = false;
-        q("footer", m.d).innerHTML =
-          '<button class="skm-btn skm-btn-ghost" data-modal-close>关闭</button><button class="skm-btn skm-btn-primary" data-apply>创建个人副本</button>';
-        q("[data-apply]", m.d).onclick = () => {
-          m.close(true);
-          editPrompt(null, value);
-        };
+        if (reader !== active || !current(root, owner)) return;
+        title.textContent = value.title;
+        const meta = q("[data-reader-meta]", panel);
+        meta.textContent = [FORMAT_LABEL(value.format), ...(market ? [value.origin?.repo || item.source, value.origin?.license || "许可未知"] : [])].join(" · ");
+        meta.hidden = false;
+        const source = q("pre", panel);
+        source.textContent = value.content;
+        source.hidden = false;
+        status.hidden = true;
+        const action = q("[data-reader-action]", panel);
+        action.hidden = false;
+        action.onclick = () => market ? editPrompt(null, value) : editPrompt(item.id);
       } catch (error) {
-        U().notify(error.message, { kind: "error" });
+        if (reader !== active || !current(root, owner) || error.name === "AbortError") return;
+        status.textContent = error.message;
       }
     }
     async function applyMarket(item) {
@@ -1433,6 +1468,7 @@
       if (mode === value) return;
       if (editor?.dirty && !confirm("提示词修改尚未保存，切换页面？")) return;
       editor?.forceClose();
+      closeReader();
       modeParams[mode] = { ...params, tags: [...params.tags] };
       mode = value;
       result = null;

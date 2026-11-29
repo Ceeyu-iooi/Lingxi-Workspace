@@ -22,6 +22,7 @@ export async function readTimeline(force: boolean) {
   const remote = history.remote && /^[\w.-]+\/[\w.-]+$/.test(history.remote) ? history.remote : null;
   return {
     branch: history.summary.branch,
+    stale: history.stale,
     source: `${history.sourceLabel} · ${status} ${date}`,
     commitUrl: remote ? `https://github.com/${remote}/commit/` : null,
     commits: history.commits.map(commit => ({

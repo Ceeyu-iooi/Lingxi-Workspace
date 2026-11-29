@@ -147,7 +147,13 @@ watch(() => selected.value?.id, async (id) => {
   await nextTick();
   if (selected.value?.id !== id) return;
   track.value?.querySelector(`[data-commit="${id}"]`)?.scrollIntoView({
-    block: "nearest", inline: "center", behavior: "instant",
+    block: "nearest",
+    inline: "center",
+    behavior:
+      document.documentElement.dataset.motion === "reduced" ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
   });
 });
 function selectCommit(id) {
@@ -170,18 +176,16 @@ onMounted(load);
   <section class="git-view git-explorer">
     <header class="panel-toolbar">
       <div>
-        <h1>Git 时间轴</h1>
-        <p class="caption muted">
-          {{ data?.branch || "仓库历史" }} · {{ rows.length }} 个提交
+        <p class="eyebrow">REPOSITORY IN MOTION</p>
+        <h1>每一次改变，都有来处。</h1>
+        <p class="caption muted" :title="data?.source">
+          {{ data?.branch }} · 当前仓库 · {{ rows.length }} 次真实提交
+          <template v-if="data?.stale"> · 离线记录</template>
         </p>
-        <small v-if="data" class="git-source muted" role="status">{{ data.source }}</small>
       </div>
-      <div class="git-toolbar-actions">
-        <button class="btn btn-outline-primary" :disabled="busy" @click="load(true)">
-          {{ busy ? "读取中…" : "刷新记录" }}
-        </button>
-        <a class="utility-button" href="/index.html">返回工作坊</a>
-      </div>
+      <button class="btn btn-outline-primary" :disabled="busy" @click="load(true)">
+        刷新记录
+      </button>
     </header>
     <p v-if="error" class="feedback error-feedback" role="alert">{{ error }}</p>
     <p v-if="!data && busy" class="empty-state" role="status">正在读取仓库历史…</p>

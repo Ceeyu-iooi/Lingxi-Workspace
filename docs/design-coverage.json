@@ -1,5 +1,5 @@
 {
-  "version": "0.1.44",
+  "version": "0.1.49",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -24,6 +24,7 @@
       "filter-contract",
       "sessions-usage",
       "skills-library",
+      "prompts-module",
       "plugin-settings",
       "pricing-trends"
     ],
@@ -157,7 +158,7 @@
     "overview": "metrics-support-tasks",
     "projects": "project-directory-gantt-list-editor",
     "finance": "summary-analysis-ledger",
-    "prompts": "module-top-nav-filters-resources-actions",
+    "prompts": "module-top-nav-results-inline-markdown-reader",
     "skills": "module-top-nav-sources-resources-actions",
     "usage": "preserved-0.1.5"
   },

@@ -285,8 +285,9 @@ import { skillCategories } from "../../src/shared/skill-presentation";
             : '<div class="skm-empty-actions"><button class="skm-btn skm-btn-primary" data-act="scan">扫描本机目录</button></div>',
         });
       }
-      const table = () => `<div class="skm-table-wrap skm-readme-table"><table class="skm-table">
-        <caption>技能功能与部署位置</caption>
+      const table = () => `<div class="skm-table-wrap skm-readme-table" tabindex="0" role="region" aria-labelledby="skill-readme-caption"><table class="skm-table">
+        <caption id="skill-readme-caption">技能功能与部署位置</caption>
+        <colgroup><col class="skm-readme-name"><col><col class="skm-readme-agent"></colgroup>
         <thead><tr><th scope="col">技能</th><th scope="col">功能</th><th scope="col">Agent</th></tr></thead>
         <tbody>${page.map(skill => `<tr>
           <th scope="row"><button type="button" class="skm-link" data-open-skill="${esc(skill.id)}">${esc(skill.name || skill.displayName || "未命名技能")}</button>${zhName(skill) ? `<small>${esc(zhName(skill))}</small>` : ""}</th>
