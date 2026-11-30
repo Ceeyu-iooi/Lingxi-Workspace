@@ -1,5 +1,5 @@
 {
-  "version": "0.1.50",
+  "version": "0.1.51",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -10,23 +10,26 @@
       "typography",
       "buttons",
       "brand",
+      "brand-suites",
+      "themes",
       "cards",
       "forms",
       "spacing",
       "radius",
-      "depth",
-      "responsive",
-      "brand-suites",
-      "themes",
       "resources",
-      "floating",
-      "floating-themes",
-      "filter-contract",
+      "planning",
+      "depth",
+      "finance",
       "sessions-usage",
+      "pricing-trends",
+      "filter-contract",
       "skills-library",
       "prompts-module",
       "plugin-settings",
-      "pricing-trends"
+      "floating",
+      "responsive",
+      "workbench-overview",
+      "interaction-states"
     ],
     "pages": [
       "/git-timeline.html"
@@ -65,7 +68,7 @@
   "native": "source-and-payload-only",
   "data": "synthetic-only",
   "contracts": {
-    "titlebar": 48,
+    "titlebar": 40,
     "sidebar": [
       240,
       64
@@ -77,7 +80,7 @@
       "prices",
       "design"
     ],
-    "motion": "420ms rows; 520ms rearming reveal; one wheel gesture triggers complete 620ms hero contraction/restoration",
+    "motion": "180ms whole-destination arrival; scroll content stays visible; no rearming row reveal",
     "loadingCandidates": [
       "breath",
       "trace",
@@ -86,12 +89,12 @@
     "loadingSelection": "orbit",
     "valuationRetry": "reuse original task type; refresh starts a new network job; preserve daily-update preference and cached values",
     "nativeAcceptance": "not-automatically-run",
-    "manualInstallerUi": "pending-maintainer-review",
-    "layoutReview": "card surfaces with restrained layers; approachable luxury; dynamic brand hero; fixed reader contents",
+    "manualInstallerUi": "cancelled-by-user-for-current-release;not-passed",
+    "layoutReview": "personal-workspace;tasks-main-analysis-support;semantic-components",
     "heroVariant": "trace",
     "installerActions": "centered primary; secondary to its right; no stock MUI chrome including separator 1036; native composition shadow",
-    "heroEntrance": "680ms opacity/18px separate inner layer",
-    "heroLayout": "normal document flow; no sticky scroll runway; initially scale 1.16 and inward shifts",
+    "heroEntrance": "normal-flow-content;no-row-stagger",
+    "heroLayout": "compact normal document flow; no wheel-intercepted contraction",
     "supplierManager": "right-aligned borderless action",
     "titlebarScrolling": "titlebar outside content scroller",
     "onboardingControls": "right-aligned full-width flex titlebar"
@@ -138,9 +141,10 @@
     "readiness-update-cleanup",
     "per-frame-sidebar-anchor-stability",
     "fixed-date-preset-width",
-    "preserved-usage-015-layout",
     "borderless-storage-legend",
-    "profile-backup-hierarchy"
+    "profile-backup-hierarchy",
+    "shared-semantic-design-palette",
+    "visible-scroll-content"
   ],
   "windowGeometry": {
     "titlebar": 40,
@@ -155,15 +159,15 @@
     ]
   },
   "workspaceHierarchy": {
-    "overview": "metrics-support-tasks",
+    "overview": "left-task-queue-right-usage-finance-analysis",
     "projects": "project-directory-gantt-list-editor",
     "finance": "summary-analysis-ledger",
     "prompts": "module-top-nav-inline-markdown-preview-editor",
     "skills": "agent-navigation-readme-dismissible-drawer",
-    "usage": "preserved-0.1.5"
+    "usage": "in-authorized-site-redesign;preserve-data-state-contracts"
   },
   "providerBrandSources": "static/assets/providers/sources.json",
-  "responsiveUsage": "原桌面排列保持，窄屏仅调整筛选换行、月份端点与图表边界",
+  "responsiveUsage": "共享控件随有效宽度换行，保留图表和表格可读性及数据口径；不锁定旧版布局",
   "taskPlanning": {
     "startEnd": true,
     "undated": true,
@@ -267,29 +271,6 @@
   ],
   "pluginCountMotion": "shared-usage-280ms-numeric-interpolation",
   "mainPluginSettings": "inline-draft-with-config-revision-check",
-  "hourlyUsage": {
-    "scopes": [
-      "codex",
-      "zcode",
-      "dsh"
-    ],
-    "metric": "tokens",
-    "timezone": "Asia/Shanghai",
-    "buckets": 24,
-    "controls": "shared-typed-controller",
-    "renderer": "usageCharts",
-    "states": [
-      "known",
-      "zero",
-      "partial",
-      "unknown",
-      "unobserved",
-      "future"
-    ],
-    "preview": "hourly-usage",
-    "unsupportedSources": "daily-only",
-    "money": "daily-only"
-  },
   "resourceLibrary": {
     "localization": "Chinese-display-catalog-and-profile-overrides-original-tooltip",
     "query": "latest-response-atomic-page-and-independent-kind-root",
@@ -309,10 +290,13 @@
     "timezone": "Asia/Shanghai",
     "dialog": "native-content-centered",
     "sources": [
+      "official pricing pages; see src/server/official-pricing.ts"
+    ],
+    "complex": "catalog-only",
+    "comparisonEvidence": [
       "Portkey Git",
       "CloudPrice current"
-    ],
-    "complex": "catalog-only"
+    ]
   },
   "overview": {
     "scope": "single-page",
@@ -324,7 +308,7 @@
       "skills"
     ],
     "focus": "next-task",
-    "responsive": "single-column-under-700"
+    "responsive": "single-column-at-760px-or-less"
   },
   "priceCatalog": {
     "sorting": "all-filtered-results-before-pagination",
@@ -377,5 +361,25 @@
     "scope": "module-internal; global sidebar keeps 240/64 states",
     "narrow": "under 860px labels collapse to icons, active item keeps its label",
     "detail": "shared full-screen sheet; skill detail and prompt template preview reuse the same surface"
+  },
+  "designSystem": {
+    "paletteSource": "src/shared/design-palette.ts",
+    "paletteBuild": "scripts/build_design_tokens.cjs",
+    "generatedPalette": "static/design-palette.css",
+    "semanticTokens": "static/design-tokens.css",
+    "sidecar": ".impeccable/design.json",
+    "sidecarSchemaVersion": 2,
+    "taskbarAdapter": "src/shared/taskbar-appearance.ts",
+    "remainingLimitations": [
+      "compat DOM controllers remain",
+      "business-specific CSS and historical aliases remain",
+      "some fixed dimensions remain",
+      "transparent-background contrast depends on desktop content"
+    ],
+    "verification": "scope-index-only;see-actual-run-receipt;no-pass-inferred"
+  },
+  "dailyUsage": {
+    "granularity": "day",
+    "hourly": "removed;unsupported-request-rejected"
   }
 }

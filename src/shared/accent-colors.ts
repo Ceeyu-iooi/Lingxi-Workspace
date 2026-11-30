@@ -1,3 +1,4 @@
+import {designPalette as palette} from "./design-palette.ts";
 type RGB = [number,number,number];
 const rgb=(hex:string):RGB=>{
   const value=hex.replace(/^#/,'');
@@ -14,8 +15,9 @@ const ratio=(a:RGB,b:RGB)=>{const x=luminance(a),y=luminance(b);return (Math.max
 export function accentColors(accent:string,mode:string){
   const original=rgb(accent),white=rgb('#ffffff');let strong=original;
   for(let step=1;ratio(white,strong)<4.5&&step<=20;step++)strong=mix(original,[0,0,0],1-step/20);
-  const ink=rgb(mode==='dark'?'#f0f4f8':'#151517');
-  const soft=mix(strong,rgb(mode==='dark'?'#151c22':'#ffffff'),mode==='dark'?.16:.10);
+  const colors=palette[mode==='dark'?'dark':'light'];
+  const ink=rgb(colors.ink);
+  const soft=mix(strong,rgb(colors.surface),mode==='dark'?.16:.10);
   let text=strong;
   for(let step=1;ratio(text,soft)<4.5&&step<=10;step++)text=mix(strong,ink,1-step/10);
   const foreground=white;

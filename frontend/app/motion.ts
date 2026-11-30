@@ -62,39 +62,21 @@ HTMLDialogElement.prototype.close = function (value?: string) {
   if (!pointerActivation || quiet() || (this as any)._skipMotion) finish();
   else void animateDialog(this, true).then(finish);
 };
-function rows(root: HTMLElement, scrolling = false, keepVisible = false) {
-  if (quiet()) return () => {};
-  const selector = '.lingxi-about-card,.usage-managed-key,.resource-summary,.resource-group,.lingxi-carousel,[data-motion-row],.preview-card,.preview-swatch,.wb-library-toolbar,.library-toolbar,.wb-library-head,.preview-type-row,.preview-section>h2,.preview-section>.preview-lead,.ob-panel,.ob-stats>article,.control-section,.sum-card,.resource-row,.workspace-browser,.workspace-files,.dsh-setting-row,.wb-setting-switch,.usage-summary>article,.usage-lifetime>article,.lingxi-account-details>section,.account-quota-window';
-  const selected = [...root.querySelectorAll<HTMLElement>(selector)].filter(node=>node.offsetHeight && !node.closest('.usage-toolbar,.skm-toolbar-wrap,.wb-library-toolbar,.library-toolbar,[data-overlay-portal]') && !node.parentElement?.closest('.lingxi-carousel') && !(node.matches('.control-section')&&node.querySelector('.dsh-setting-row,.wb-setting-switch')));
-  const ancestors=new Set(selected);
-  const candidates=selected.filter(node=>{for(let parent=node.parentElement;parent&&parent!==root;parent=parent.parentElement)if(ancestors.has(parent))return false;return true;});
-  const grouped = candidates.map(node => ({node, top:node.getBoundingClientRect().top})).sort((a,b) => a.top-b.top);
-  let row = -1, top = -Infinity;
-  const delays = new Map<HTMLElement, number>();
-    grouped.forEach(item => {if(item.top-top>4){row++;top=item.top;}delays.set(item.node,Math.min(row*70,280));});
-  const running = new Map<HTMLElement,Animation>();
-  const originalOpacity = new Map(candidates.map(node=>[node,node.style.opacity]));
-  const visible = new Set<HTMLElement>();
-  const play = (node: HTMLElement, delay = 0) => {
-    running.get(node)?.cancel();node.style.opacity='1';
-    const heroEntry=node.matches('.preview-hero-copy-inner,.brand-visual-inner');
-    const animation=node.animate([{opacity:keepVisible?1:0,transform:`translateY(${heroEntry?18:scrolling?28:20}px)`},{opacity:1,transform:'translateY(0)'}],{duration:heroEntry?680:scrolling?520:420,delay,easing:ease,fill:'backwards'});
-    running.set(node,animation);void animation.finished.catch(()=>{}).finally(()=>{if(running.get(node)===animation)running.delete(node);});
-  };
-  let observer: IntersectionObserver | undefined;
-  if (scrolling) {
-    observer=new IntersectionObserver(entries=>{
-      const entering=entries.filter(entry=>entry.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top);
-      let line=-1,last=-Infinity;
-      entering.forEach(entry=>{const node=entry.target as HTMLElement;if(visible.has(node))return;visible.add(node);if(entry.boundingClientRect.top-last>4){line++;last=entry.boundingClientRect.top;}if(!quiet())play(node,Math.min(line*70,280));else node.style.opacity='1';});
-      entries.filter(entry=>!entry.isIntersecting).forEach(entry=>{const node=entry.target as HTMLElement;visible.delete(node);running.get(node)?.cancel();node.style.opacity=quiet()?'1':'0';});
-    },{root:root.closest('.lingxi-surface') || null,threshold:[0,.08]});
-    grouped.forEach(({node})=>{node.style.opacity='0';observer!.observe(node);});
-  } else grouped.forEach(({node})=>play(node,delays.get(node)));
-  const restore=()=>{if(quiet()){running.forEach(animation=>animation.cancel());candidates.forEach(node=>node.style.opacity='1');}};
-  const media=matchMedia('(prefers-reduced-motion: reduce)');media.addEventListener('change',restore);
-  const preferences=new MutationObserver(restore);preferences.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
-  return () => {observer?.disconnect();preferences.disconnect();media.removeEventListener('change',restore);running.forEach(animation=>animation.cancel());running.clear();originalOpacity.forEach((opacity,node)=>{node.style.opacity=opacity;});};
+function rows(root: HTMLElement, scrolling = false, _keepVisible = false) {
+  // Work surfaces stay visible while scrolling. A short arrival belongs to the
+  // whole destination rather than a cascade that repeatedly hides its controls.
+  if (quiet() || scrolling) return () => {};
+  const animation = root.animate(
+    [{ opacity: .92, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 180, easing: ease },
+  );
+  const stop = () => { if (quiet()) animation.cancel(); };
+  const media = matchMedia('(prefers-reduced-motion: reduce)');
+  media.addEventListener('change', stop);
+  const preferences = new MutationObserver(stop);
+  preferences.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] });
+  return () => { animation.cancel(); preferences.disconnect(); media.removeEventListener('change', stop); };
 }
+
 (window as any).WorkbenchMotion = {rows,quiet,closeNow(dialog: HTMLDialogElement){(dialog as any)._skipMotion=true;nativeClose.call(dialog);delete (dialog as any)._skipMotion;}};
 export { rows, quiet };

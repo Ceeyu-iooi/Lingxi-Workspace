@@ -7,67 +7,36 @@
 
 /* ---------- 设计令牌 ---------- */
 .skm-app {
-  --skm-bg: #fafafa;
-  --skm-surface-active: #e4e4e7;
-  --skm-surface-hover: #f4f4f5;
-  --skm-surface: #ffffff;
-  --skm-hover: #f4f4f5;
-  --skm-active: #e4e4e7;
-  --skm-border: #d4d4d8;
-  --skm-border-soft: #e4e4e7;
-  --skm-border-faint: #eeeef0;
-  --skm-text: #18181b;
-  --skm-text-2: #27272a;
-  --skm-text-3: #52525b;
-  --skm-muted: #71717a;
-  --skm-faint: #8b8b94;
-  --skm-accent: #2563eb;
-  --skm-accent-strong: #1d4ed8;
-  --skm-accent-soft: #eaf1ff;
-  --skm-on-accent: #ffffff;
-  --skm-ok: #059669;
-  --skm-ok-soft: #ecfdf5;
-  --skm-warn: #b45309;
-  --skm-warn-soft: #fffbeb;
-  --skm-danger: #dc2626;
-  --skm-danger-soft: #fef2f2;
-  --skm-sky: #2563eb;
-  --skm-sky-soft: #eff6ff;
-  --skm-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
-  --skm-shadow-hover: 0 4px 12px rgba(24, 24, 27, 0.07);
-  --skm-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --skm-ease: cubic-bezier(0.2, 0, 0, 1);
-}
-
-:root[data-theme="dark"] .skm-app {
-  --skm-bg: #0c0c0f;
-  --skm-surface-active: #26262c;
-  --skm-surface-hover: #1d1d22;
-  --skm-surface: #131317;
-  --skm-hover: #17171e;
-  --skm-active: #1e1e28;
-  --skm-border: #33333d;
-  --skm-border-soft: #222229;
-  --skm-border-faint: #1c1c23;
-  --skm-text: #f4f4f5;
-  --skm-text-2: #e4e4e7;
-  --skm-text-3: #c4c4cc;
-  --skm-muted: #8e8e96;
-  --skm-faint: #6b6b74;
-  --skm-accent: #79a8ff;
-  --skm-accent-strong: #a9c6ff;
-  --skm-accent-soft: #1b2a44;
-  --skm-on-accent: #0b1220;
-  --skm-ok: #34d399;
-  --skm-ok-soft: #08291f;
-  --skm-warn: #fbbf24;
-  --skm-warn-soft: #2b2105;
-  --skm-danger: #f87171;
-  --skm-danger-soft: #2d1215;
-  --skm-sky: #7dd3fc;
-  --skm-sky-soft: #0b2030;
-  --skm-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --skm-shadow-hover: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --skm-bg: var(--canvas);
+  --skm-surface-active: var(--color-selected);
+  --skm-surface-hover: var(--surface-soft);
+  --skm-surface: var(--surface);
+  --skm-hover: var(--surface-soft);
+  --skm-active: var(--color-selected);
+  --skm-border: var(--line);
+  --skm-border-soft: var(--line);
+  --skm-border-faint: var(--line);
+  --skm-text: var(--ink);
+  --skm-text-2: var(--ink);
+  --skm-text-3: var(--ink-2);
+  --skm-muted: var(--ink-3);
+  --skm-faint: var(--ink-3);
+  --skm-accent: var(--accent);
+  --skm-accent-strong: var(--accent-text);
+  --skm-accent-soft: var(--accent-soft);
+  --skm-on-accent: var(--accent-foreground);
+  --skm-ok: var(--success);
+  --skm-ok-soft: var(--success-soft);
+  --skm-warn: var(--warning);
+  --skm-warn-soft: var(--warning-soft);
+  --skm-danger: var(--danger);
+  --skm-danger-soft: var(--danger-soft);
+  --skm-sky: var(--accent-text);
+  --skm-sky-soft: var(--accent-soft);
+  --skm-shadow: var(--shadow);
+  --skm-shadow-hover: var(--elevation-popover);
+  --skm-mono: var(--font-code);
+  --skm-ease: var(--ease-out);
 }
 
 /* ---------- 容器 ---------- */
@@ -81,8 +50,8 @@
   overflow: hidden;
   background: var(--skm-bg);
   color: var(--skm-text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  font-size: 13px;
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
   line-height: 1.5;
   letter-spacing: normal;
   -webkit-font-smoothing: antialiased;
@@ -3068,7 +3037,7 @@
   outline-offset:2px;
 }
 
-.skm-agent-nav { display:flex; flex-wrap:nowrap; overflow:auto; scrollbar-width:thin; align-items:center; gap:4px 8px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+.skm-agent-nav { display:flex; flex-wrap:wrap; overflow:visible; scrollbar-width:thin; align-items:center; gap:4px 8px; padding-bottom:8px; border-bottom:1px solid var(--line); }
 .skm-agent-nav button { display:inline-flex; flex:none; gap:6px; align-items:center; min-height:36px; padding:0 8px; background:transparent; border:1px solid transparent; border-radius:8px; color:var(--ink); font:inherit; white-space:nowrap; cursor:pointer; }
 .skm-agent-nav button:hover { background:var(--surface-soft); }
 .skm-agent-nav button[aria-pressed="true"] { border-color:var(--line); background:var(--color-selected); font-weight:500; }

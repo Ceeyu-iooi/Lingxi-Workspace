@@ -2,7 +2,7 @@
 .papilot-settings-host {
   --raised:var(--surface); --bg:var(--surface); --bg-muted:var(--surface-soft);
   --text:var(--ink); --text-2:var(--ink-2); --text-3:var(--ink-3); --accent-soft:var(--color-selected);
-  --r:6px; --r-md:8px; --r-lg:12px; --sans:system-ui,"Microsoft YaHei UI",sans-serif; --scroll-thumb:var(--line); --scroll-active:var(--ink-3);
+  --r:var(--radius-sm); --r-md:var(--radius-control); --r-lg:var(--radius-card); --sans:var(--font-ui); --scroll-thumb:var(--line); --scroll-active:var(--ink-3);
   min-width:0; min-height:0; overflow:hidden;
   :is(.modal-close,.settings-category,.settings-back){border:0;background:transparent;font-family:inherit;cursor:pointer}
   .settings-search input{width:100%;color:var(--text);font-family:inherit}

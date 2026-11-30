@@ -1,0 +1,39 @@
+/* Generated from src/shared/design-palette.ts. */
+:root {
+  --ds-shell: #f1f4f8;
+  --ds-canvas: #f6f8fb;
+  --ds-surface: #ffffff;
+  --ds-surface-soft: #f2f5f9;
+  --ds-ink: #172337;
+  --ds-ink-2: #46566e;
+  --ds-ink-3: #627086;
+  --ds-line: #dce3ed;
+  --ds-accent: #2563eb;
+  --ds-accent-soft: #eaf0ff;
+  --ds-accent-text: #1d4ed8;
+  --ds-success: #16734b;
+  --ds-warning: #925d0d;
+  --ds-danger: #c12b42;
+  --ds-success-soft: #eaf5ef;
+  --ds-warning-soft: #fff4dd;
+  --ds-danger-soft: #fff0f2;
+}
+:root[data-theme="dark"] {
+  --ds-shell: #101923;
+  --ds-canvas: #131e2a;
+  --ds-surface: #1a2838;
+  --ds-surface-soft: #223247;
+  --ds-ink: #edf2fa;
+  --ds-ink-2: #bbc8da;
+  --ds-ink-3: #9cabc1;
+  --ds-line: #34465d;
+  --ds-accent: #6b9cff;
+  --ds-accent-soft: #233b61;
+  --ds-accent-text: #adc8ff;
+  --ds-success: #7bd8af;
+  --ds-warning: #f1c676;
+  --ds-danger: #ff9eac;
+  --ds-success-soft: #173d32;
+  --ds-warning-soft: #3b301d;
+  --ds-danger-soft: #432a36;
+}
