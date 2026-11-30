@@ -11,7 +11,7 @@
 :is(.side,.kit-nav-preview) .nav-item{min-height:44px;font-size:calc(var(--ui-font-size,14px) + 1px);padding:10px 12px;gap:10px;margin-bottom:4px;border-radius:12px}
 :is(.side,.kit-nav-preview) .nav-item .ico{width:20px;height:20px;flex:0 0 20px}
 :is(.side,.kit-nav-preview) .nav-item :is(.ico svg,svg){width:20px;height:20px}
-:is(.side .nav-item.active,.kit-nav-preview .nav-item.active,.side .nav-item.on,.settings-center-content .settings-nav-item.selected){background:var(--color-selected,#f2f2f3);color:var(--ink);font-weight:600;box-shadow:inset 2px 0 var(--accent)}
+:is(.side .nav-item.active,.kit-nav-preview .nav-item.active,.side .nav-item.on,.settings-center-content .settings-nav-item.selected){background:var(--color-selected,#f2f2f3);color:var(--ink);font-weight:600;box-shadow:none}
 :is(.side .nav-item.active,.kit-nav-preview .nav-item.active,.side .nav-item.on,.settings-center-content .settings-nav-item.selected) svg{color:var(--accent)}
 .settings-center-content .settings-nav-item{min-height:44px;font-size:calc(var(--ui-font-size,14px) + 1px)}
 .settings-center-content .settings-nav-item svg{width:20px;height:20px}

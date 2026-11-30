@@ -338,11 +338,12 @@
       const focus = document.activeElement,
         focusId = focus?.closest("[data-prompt-id]")?.dataset.promptId;
       if (!data.items.length) {
+        const filtered = !!(params.q || params.folder || params.favorite || params.trash || params.format || params.tags.length || params.source);
         seat.innerHTML = emptyState(
-          mode === "market" ? "模板市场还没有条目" : "没有匹配的提示词",
+          mode === "market" ? "模板市场还没有条目" : filtered ? "没有匹配的提示词" : "保存你的第一条提示词",
           mode === "market"
             ? "添加公开模板源后同步，或稍后重试。"
-            : "调整筛选，或新建／导入一条提示词。",
+            : filtered ? "调整搜索或筛选条件后重试。" : "新建提示词，或导入已有内容，随时编辑和复用。",
         );
       } else {
         seat.innerHTML = `<div class="skm-card-grid">${data.items

@@ -100,7 +100,7 @@
 .usage-stable .usage-account-finance span{font-size:11px;color:var(--ink-2);white-space:nowrap}
 .usage-stable .usage-money-toggle{width:34px;min-width:34px;flex-shrink:0;order:3;padding:5px;font-weight:600}
 .usage-stable .usage-money-toggle[aria-pressed=true]{background:var(--color-hover);color:var(--color-usage-chart-1);border-color:var(--color-usage-chart-1)}
-.usage-stable .usage-heat-modes{display:flex;gap:6px;align-items:center}
+.usage-stable .usage-heat-modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;max-width:100%;padding:4px}
 .usage-stable .usage-chart-area{fill:url(#usage-area-gradient);pointer-events:none}
 .usage-stable .usage-trend{overflow:visible}
 .usage-stable .usage-smooth-line,.usage-stable .usage-gridline,.usage-stable .usage-coordinate-axis{vector-effect:non-scaling-stroke}

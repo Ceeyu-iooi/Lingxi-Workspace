@@ -1,4 +1,5 @@
 'use strict';
+require('./build_design_tokens.cjs');
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),output=process.env.LINGXI_WEB_OUT?path.resolve(process.env.LINGXI_WEB_OUT):path.join(root,'.runtime/web-ui');
 const result=spawnSync(process.execPath,[path.join(root,'node_modules/vite/bin/vite.js'),'build','--config',path.join(root,'vite.app.config.mts'),...(process.env.LINGXI_WEB_OUT?['--outDir',process.env.LINGXI_WEB_OUT]:[])],{cwd:root,stdio:'inherit',windowsHide:true});

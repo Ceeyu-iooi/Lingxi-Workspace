@@ -1,0 +1,69 @@
+@import url("./design-palette.css");
+/* Canonical roles. Saved palette overrides remain owned by theme.ts. */
+:root {
+  --font-ui: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-code: "Cascadia Code", Consolas, monospace;
+  --font-brand: "Lingxi Brush", serif;
+  --ui-scale: 1;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --text-caption: calc(var(--ui-font-size, 14px) * .857143);
+  --text-body: var(--ui-font-size, 14px);
+  --text-title: calc(var(--ui-font-size, 14px) * 1.714286);
+  --text-section: calc(var(--ui-font-size, 14px) * 1.142857);
+  --text-metric: calc(var(--ui-font-size, 14px) * 2.285714);
+  --text-ui-base: var(--text-body); --text-ui-sm: var(--text-caption); --text-ui-xs: var(--text-caption);
+  --text-ui-lg: var(--text-section); --text-ui-xl: calc(var(--ui-font-size, 14px) * 1.428571);
+  --radius-xs: 4px; --radius-sm: 6px; --radius-control: 8px;
+  --radius-card: 12px; --radius-shell: 10px; --radius-popover: 12px; --radius-pill: 999px;
+  --radius: var(--radius-card); --action-height: 36px; --target-height: 44px;
+  --content-radius: var(--radius-card); --sidebar-width: 240px;
+  --shell-edge: var(--ds-shell); --canvas: var(--ds-canvas); --surface: var(--ds-surface); --surface-soft: var(--ds-surface-soft);
+  --ink: var(--ds-ink); --ink-2: var(--ds-ink-2); --ink-3: var(--ds-ink-3); --line: var(--ds-line);
+  --accent: var(--ds-accent); --accent-soft: var(--ds-accent-soft); --accent-text: var(--ds-accent-text); --accent-foreground: #ffffff;
+  --success: var(--ds-success); --warning: var(--ds-warning); --danger: var(--ds-danger);
+  --success-soft: var(--ds-success-soft); --warning-soft: var(--ds-warning-soft); --danger-soft: var(--ds-danger-soft);
+  --lingxi-shell: var(--shell-edge); --lingxi-body: var(--canvas); --lingxi-border: var(--line);
+  --layer-canvas: var(--canvas); --layer-panel: var(--surface); --layer-ink: var(--ink);
+  --layer-muted: var(--ink-2); --layer-border: var(--line);
+  --green: var(--success); --green-soft: var(--success-soft); --green-deep: var(--accent-text);
+  --shadow: none;
+  --elevation-popover: 0 8px 28px -8px rgb(24 40 65 / .2);
+  --dialog-elevation: 0 20px 60px -16px rgb(24 40 65 / .28);
+  --duration-press: 100ms; --duration-state: 160ms; --duration-reveal: 220ms;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --wb-space-1: var(--space-1); --wb-space-2: var(--space-2); --wb-space-3: var(--space-3);
+  --wb-space-4: var(--space-4); --wb-space-6: var(--space-6);
+  --wb-radius-card: var(--radius-card); --wb-radius-control: var(--radius-control);
+  --wb-radius-panel: var(--radius-popover); --wb-focus: 0 0 0 2px var(--accent);
+  --workspace-blue: var(--accent); --workspace-teal: var(--success);
+  --workspace-amber: var(--warning); --workspace-rose: var(--danger);
+  --color-background: var(--canvas); --color-background-win-alt: var(--shell-edge);
+  --color-card: var(--surface); --color-card-border: var(--line);
+  --color-panel: var(--surface); --color-header: var(--surface);
+  --color-popover: var(--surface); --color-popover-foreground: var(--ink);
+  --color-popover-border: var(--line); --color-popover-header: var(--surface-soft);
+  --color-input: var(--surface); --color-input-border: var(--line);
+  --color-input-border-focused: var(--accent); --color-input-border-hover: var(--ink-3);
+  --color-foreground: var(--ink); --color-foreground-subtle: var(--ink-2);
+  --color-foreground-subtlest: var(--ink-3); --color-border: var(--line);
+  --color-hover: var(--surface-soft); --color-selected: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  --color-surface: var(--surface-soft); --color-menu: var(--surface); --color-menu-hover: var(--surface-soft);
+  --color-success: var(--success); --color-warning: var(--warning); --color-destructive: var(--danger);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --shell-edge: var(--ds-shell); --canvas: var(--ds-canvas); --surface: var(--ds-surface); --surface-soft: var(--ds-surface-soft);
+  --ink: var(--ds-ink); --ink-2: var(--ds-ink-2); --ink-3: var(--ds-ink-3); --line: var(--ds-line);
+  --accent: var(--ds-accent); --accent-soft: var(--ds-accent-soft); --accent-text: var(--ds-accent-text);
+  --success: var(--ds-success); --warning: var(--ds-warning); --danger: var(--ds-danger);
+  --success-soft: var(--ds-success-soft); --warning-soft: var(--ds-warning-soft); --danger-soft: var(--ds-danger-soft);
+  --elevation-popover: 0 10px 32px -8px rgb(0 0 0 / .5);
+  --dialog-elevation: 0 24px 64px -16px rgb(0 0 0 / .6);
+  color-scheme: dark;
+}
+body { font-family: var(--font-ui); color: var(--ink); }
+::selection { background: var(--accent-soft); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-press: 0ms; --duration-state: 0ms; --duration-reveal: 0ms; }
+}

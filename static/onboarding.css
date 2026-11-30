@@ -1,13 +1,13 @@
 /* DSH-inspired onboarding layout, adapted to Lingxi's shared semantic tokens. */
 @font-face{font-family:"Lingxi Brush";src:url("assets/fonts/LingxiBrush.woff2") format("woff2");font-display:swap}
-.lingxi-onboarding{position:fixed;inset:0;z-index:1200;display:flex;flex-direction:column;background:var(--color-background,#fff);color:var(--color-foreground,#151517);font-family:system-ui,"Microsoft YaHei UI",sans-serif;overflow:auto}
+.lingxi-onboarding{position:fixed;inset:0;z-index:1200;display:flex;flex-direction:column;background:var(--color-background,#fff);color:var(--color-foreground,#151517);font-family:var(--font-ui);overflow:auto}
 .lingxi-onboarding[hidden]{display:none}
 .onboarding-stage{flex:1;display:flex;flex-direction:column;justify-content:center;width:min(980px,calc(100% - 96px));margin:auto;padding:48px 0;box-sizing:border-box;animation:lingxi-page-in 160ms ease-out}
 .onboarding-heading{font-size:28px;line-height:1.45;font-weight:400;letter-spacing:-.025em;margin:0 0 16px;outline:none}
 .onboarding-subtitle{font-size:16px;line-height:1.8;color:var(--color-foreground-subtle,#74747c);margin:0 0 40px;max-width:620px}
 .onboarding-brand{display:flex;align-items:center;gap:14px;margin-bottom:44px}.onboarding-brand img{width:56px;height:56px}.onboarding-brand span{font:32px/1.5 "Lingxi Brush","KaiTi",serif}
 .onboarding-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 36px}
-.onboarding-card{position:relative;padding:28px;border-radius:24px;border:1px solid var(--color-border,#e7e7e9);background:var(--color-card,#fafafb);color:inherit;min-width:0;text-align:left;transition:border-color 150ms,background 150ms}
+.onboarding-card{position:relative;padding:28px;border-radius:var(--radius-card);border:1px solid var(--color-border,#e7e7e9);background:var(--color-card,#fafafb);color:inherit;min-width:0;text-align:left;transition:border-color 150ms,background 150ms}
 .onboarding-card[data-selected=true]{border-color:var(--accent,#3976f6);background:color-mix(in srgb,var(--accent,#3976f6) 5%,var(--color-card,#fafafb))}
 .onboarding-card h2{font-size:20px;font-weight:400;margin:0 0 12px}.onboarding-card p{font-size:14px;line-height:1.7;color:var(--color-foreground-subtle,#74747c);margin:10px 0}
 .onboarding-card input[type=text]{width:100%;box-sizing:border-box;border:1px solid var(--color-border,#ddd);border-radius:10px;padding:10px 12px;background:var(--color-background,#fff);color:inherit;font:12px/1.5 inherit;margin:10px 0 0}
