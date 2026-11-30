@@ -3,7 +3,7 @@
   "files": [
     {
       "file": "README.md",
-      "sha256": "bade43997fc6d4a93248f78961bcc2a6126582d1d94665eefda0dc49f994bb05"
+      "sha256": "5b6307d053a5498c4cee22f6a42d4960ccf8c9515855b31da026c37fd5e83184"
     },
     {
       "file": "LICENSE",
@@ -1071,19 +1071,19 @@
     },
     {
       "file": "docs/images/workbench/overview-compact-dark.webp",
-      "sha256": "76289d1eae4cf2ddfc260156e4de336d67c7a0d42499f6312043ab044c6edd1d"
+      "sha256": "7e64b5c33eb34f209a6498efab0fc73840e25bd04ea335cddc6d8625e9b7eec3"
     },
     {
       "file": "docs/images/workbench/overview-compact.webp",
-      "sha256": "5543b817c2a900e53c3bc71ba006f97653853f15cc72176634442e1f09aa001a"
+      "sha256": "32984592dfce5be3662383368c0e4af03c40a7a61ddecf50014d78d010877a64"
     },
     {
       "file": "docs/images/workbench/overview-dark.webp",
-      "sha256": "2392b793173fe402ba36c364b5c74153924e928e8d80c078d876746fddf1d223"
+      "sha256": "c17f1e7cff9442bb821341fe3fab1268981e25a59431a5eea1efabb732984de1"
     },
     {
       "file": "docs/images/workbench/overview.webp",
-      "sha256": "561dfea112b5af1f4e735923938643d83fdf213d6f467fdc1fb4535a086cbf39"
+      "sha256": "6951c8e0f3fb92f1571a42868a29c278d6c7cbc62e2b5b919d8751cb18a3638b"
     },
     {
       "file": "docs/images/workbench/planning.webp",
