@@ -1,5 +1,5 @@
 {
-  "version": "0.1.51",
+  "version": "0.1.52",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -80,7 +80,7 @@
       "prices",
       "design"
     ],
-    "motion": "180ms whole-destination arrival; scroll content stays visible; no rearming row reveal",
+    "motion": "180ms whole-destination arrival; business scroll content stays visible; no rearming row reveal; preview hero inner layers may use reduced-motion-aware parallax",
     "loadingCandidates": [
       "breath",
       "trace",
@@ -94,7 +94,7 @@
     "heroVariant": "trace",
     "installerActions": "centered primary; secondary to its right; no stock MUI chrome including separator 1036; native composition shadow",
     "heroEntrance": "normal-flow-content;no-row-stagger",
-    "heroLayout": "compact normal document flow; no wheel-intercepted contraction",
+    "heroLayout": "compact normal document flow; native-scroll hero parallax; no wheel-intercepted contraction",
     "supplierManager": "right-aligned borderless action",
     "titlebarScrolling": "titlebar outside content scroller",
     "onboardingControls": "right-aligned full-width flex titlebar"
@@ -140,15 +140,23 @@
     "portal-filter-lifecycle",
     "readiness-update-cleanup",
     "per-frame-sidebar-anchor-stability",
-    "fixed-date-preset-width",
+    "trigger-matched-date-preset-width",
     "borderless-storage-legend",
     "profile-backup-hierarchy",
     "shared-semantic-design-palette",
-    "visible-scroll-content"
+    "visible-scroll-content",
+    "ordinary-preferences-autosave",
+    "settings-navigation-flush",
+    "taskbar-autosave-revision-conflicts",
+    "shared-papilot-chip-select",
+    "real-reset-card-expiry-list",
+    "sidebar-update-above-profile",
+    "reduced-motion-aware-preview-hero-parallax",
+    "readme-long-content-wrap"
   ],
   "windowGeometry": {
-    "titlebar": 40,
-    "radius": 4,
+    "titlebar": 48,
+    "radius": 12,
     "resources": [
       960,
       640
@@ -188,7 +196,7 @@
     "filters": "equal-date-model;API-supplier-selector;inline-save-failure",
     "nativeIntegration": "child-HWND-with-near-taskbar-fallback",
     "animation": "latest-state-view-transition;old-snapshot-fade;standard-opaque-transparent-alpha",
-    "settings": "shared-typed-form-three-nav-pages-live-style-preview-no-usage-query",
+    "settings": "shared-typed-form-three-nav-pages-live-style-preview-no-usage-query;autosave-dirty-fields-with-config-revision;retry-conflict-choice-and-close-flush",
     "research": "docs/FLOATING_REFERENCES.md",
     "nativeAcceptance": "see-version-and-candidate-bound-receipt",
     "positionValidation": "post-repaint-native-screen-bounds-and-own-window-hit",
@@ -270,11 +278,45 @@
     "error"
   ],
   "pluginCountMotion": "shared-usage-280ms-numeric-interpolation",
-  "mainPluginSettings": "inline-draft-with-config-revision-check",
+  "mainPluginSettings": "shared-inline-and-independent-autosave;dirty-field-patch;config-revision-conflict-protection;flush-before-leaving",
+  "settingsBehavior": {
+    "layout": "Papilot two-column-search-and-independent-scroll;flat-property-rows;Agent-brand-icon-group-headings",
+    "autosave": "ordered-writes;new-edits-remain-queued;pending-saving-saved-error-status",
+    "debounceMs": 350,
+    "navigation": "flush-before-settings-page-change-and-close;failure-stays-on-current-page",
+    "failure": "preserve-input-and-offer-retry",
+    "explicitActions": [
+      "profile-creation",
+      "encrypted-backup",
+      "restore",
+      "profile-migration",
+      "import",
+      "credential-submit",
+      "authorization"
+    ],
+    "chipSelect": "frontend/app/papilot-chip-select.tsx + papilot-chip-select.css;shared-overlay-real-render-scale-coordinates"
+  },
+  "resetCards": {
+    "presentation": "read-only-count-and-per-card-real-expiry-list;no-battery-graphic",
+    "timezone": "Asia/Shanghai",
+    "unknown": "keep-unknown-count-and-missing-expiry-distinct;do-not-invent-dates",
+    "expired": "explicit-expired-status"
+  },
+  "sidebarUpdate": "separate-row-above-profile;collapsed-icon-only;no-profile-overlap",
+  "previewHeroParallax": {
+    "scope": "copy-and-brand-inner-layers-only",
+    "scroll": "native-scroll;requestAnimationFrame-coalesced",
+    "maxScrollPx": 420,
+    "copyFactor": 0.08,
+    "brandFactor": -0.12,
+    "reducedMotion": "zero-transforms",
+    "businessContent": "stays-visible;no-scroll-hide"
+  },
   "resourceLibrary": {
     "localization": "Chinese-display-catalog-and-profile-overrides-original-tooltip",
     "query": "latest-response-atomic-page-and-independent-kind-root",
-    "source": "registered-read-only"
+    "source": "registered-read-only",
+    "readme": "feature-table-long-content-wrap;overflow-in-own-container"
   },
   "textTaskAgent": {
     "engines": [

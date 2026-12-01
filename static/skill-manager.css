@@ -2821,10 +2821,12 @@
 
   .skm-search {
     flex-basis: 100%;
+    min-width: 0;
     max-width: none;
   }
 
   .skm-toolbar-main {
+    flex: 1 1 100%;
     width: 100%;
   }
 
@@ -3038,16 +3040,16 @@
 }
 
 .skm-agent-nav { display:flex; flex-wrap:wrap; overflow:visible; scrollbar-width:thin; align-items:center; gap:4px 8px; padding-bottom:8px; border-bottom:1px solid var(--line); }
-.skm-agent-nav button { display:inline-flex; flex:none; gap:6px; align-items:center; min-height:36px; padding:0 8px; background:transparent; border:1px solid transparent; border-radius:8px; color:var(--ink); font:inherit; white-space:nowrap; cursor:pointer; }
+.skm-agent-nav button { max-width:100%; white-space:normal; overflow-wrap:anywhere; display:inline-flex; flex:none; gap:6px; align-items:center; min-height:36px; padding:0 8px; background:transparent; border:1px solid transparent; border-radius:8px; color:var(--ink); font:inherit; white-space:normal; cursor:pointer; }
 .skm-agent-nav button:hover { background:var(--surface-soft); }
 .skm-agent-nav button[aria-pressed="true"] { border-color:var(--line); background:var(--color-selected); font-weight:500; }
 .skm-readme-table { overflow:auto; }
 .skm-readme-table .skm-table { width:100%; min-width:350px; table-layout:fixed; }
 .skm-readme-table:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .skm-readme-name { width:25%; }
-.skm-readme-agent { width:23%; }
+.skm-readme-agent { width:20%; }
 .skm-readme-table caption { padding:8px 12px; text-align:left; color:var(--ink-2); }
-.skm-readme-table :is(th,td) { vertical-align:top; overflow-wrap:anywhere; line-height:1.55; }
+.skm-readme-table :is(th,td) { white-space:normal; vertical-align:top; overflow-wrap:anywhere; line-height:1.55; }
 .skm-readme-table tbody th { text-align:left; }
 .skm-readme-table tbody th small { display:block; color:var(--ink-2); font-weight:400; }
 .skm-readme-table .skm-link { text-align:left; white-space:normal; }

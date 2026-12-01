@@ -12,7 +12,7 @@
 .layout>.side .nav-item .ico{height:20px;width:20px;min-width:20px;flex:0 0 20px}.layout>.side .nav-label{font-weight:500;display:block!important;position:absolute!important;left:44px;white-space:nowrap;opacity:1;transition:opacity 180ms ease}
 .layout>.side .account-name{display:block!important;position:absolute!important;left:50px;right:6px;white-space:nowrap;opacity:1;transition:opacity 180ms ease;pointer-events:none;overflow:hidden;text-overflow:ellipsis}
 .sidebar-collapsed .layout>.side :is(.nav-label,.brand-name,.account-name){opacity:0;pointer-events:none}
-.layout>.side .side-foot{position:relative;display:flex!important;flex-direction:column;height:61px!important;min-height:61px!important;flex:none;padding:12px 0 0!important;gap:0}
+.layout>.side .side-foot{position:relative;display:flex!important;flex-direction:column;height:auto!important;min-height:61px!important;flex:none;padding:12px 0 0!important;gap:0}
 .layout>.side #control-profile,.sidebar-collapsed .layout>.side #control-profile{position:relative;display:flex!important;align-items:center;height:48px!important;min-height:48px!important;width:100%!important;min-width:0;max-width:none;justify-content:flex-start!important;padding:0 6px!important;gap:0!important;white-space:nowrap;overflow:hidden;transition:background-color 140ms ease!important}
 .layout>.side .account-avatar{display:flex;align-items:center;justify-content:center;width:32px!important;height:32px!important;min-width:32px!important;max-width:32px!important;flex:0 0 32px!important;margin:0!important;position:relative;transform:none!important}.layout>.side .account-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .layout>.side .hello{display:none!important}.layout>.main-shell{min-width:0;transition:none!important}#main{overflow-anchor:none}
@@ -35,7 +35,7 @@
 
 .usage-tabs .usage-codex-logo,.lingxi-module-bar .usage-codex-logo{filter:none!important}:root[data-theme=dark] .usage-tabs .usage-codex-logo,:root[data-theme=dark] .lingxi-module-bar .usage-codex-logo{filter:brightness(0) invert(1)!important}
 
-:root{--window-titlebar-height:40px;--window-radius:4px}
+:root{--window-titlebar-height:48px;--window-radius:var(--radius-popover,12px)}
 .lingxi-dialog,.control-dialog:not(.valuation-modal),.wb-editor-dialog,.usage-value-dialog{border-radius:var(--window-radius)!important}
 .lingxi-dialog>:is(.control-dialog-head,.settings-center-head),.lingxi-dialog-form>.control-dialog-head,.usage-supplier-manager>.control-dialog-head{height:var(--window-titlebar-height)!important;min-height:var(--window-titlebar-height)!important;max-height:var(--window-titlebar-height)!important;padding:0 16px!important;gap:12px;margin:0!important;box-sizing:border-box;cursor:default;touch-action:none;-webkit-app-region:no-drag}
 .lingxi-dialog :is(.control-dialog-head,.settings-center-head) :is(h2,h3){font-size:15px!important;line-height:24px}
@@ -115,3 +115,6 @@
 .usage-model-options label>span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.usage-model-all{white-space:nowrap}.usage-model-popover .usage-model-families{max-height:112px;overflow:auto}
 
 @media(pointer:coarse){.btn,.ob-task-row button,.usage-stable .usage-toolbar :is(button,select){min-height:var(--target-height)}}
+
+#nav .nav-item>svg,#nav .nav-item>img{transition:transform 180ms var(--ease-out),opacity 180ms ease}#nav .nav-item:hover>svg,#nav .nav-item:hover>img{transform:translateX(2px)}#nav .nav-item:active>svg,#nav .nav-item:active>img{transform:scale(.92)}
+@media(prefers-reduced-motion:reduce){#nav .nav-item>svg,#nav .nav-item>img{transition:none;transform:none!important}}[data-motion=reduced] #nav .nav-item>svg,[data-motion=reduced] #nav .nav-item>img{transition:none;transform:none!important}

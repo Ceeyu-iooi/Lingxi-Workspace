@@ -199,6 +199,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       panel._wbUnsaved
         ? panel._wbUnsaved()
         : !!panel.querySelector('form [data-wb-dirty="true"]');
+    holder._wbFlush = () => panel._wbFlush ? panel._wbFlush() : Promise.resolve(!holder._wbUnsaved() || confirm('当前操作尚未提交，放弃并离开？'));
     holder._wbDispose = () => {
       panel._wbDispose?.();
       panel._wbUnsaved = null;
@@ -231,10 +232,10 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       scopes
         .map(
           ([scope, name]) =>
-            `<fieldset><legend>${name}</legend>${field(scope + "Path", extraAgentSources[scope]?.input || "日志目录", logPath(scope))}<div class="log-options"><label class="settings-row settings-toggle"><span class="settings-name">自动采集</span><input class="switch" role="switch" aria-label="${name} 自动采集" name="${scope}Enabled" type="checkbox" ${data.config[scope + "Enabled"] ? "checked" : ""}></label>${isExtraAgent(scope) ? `<label class="settings-row settings-toggle"><span class="settings-name">在用量监测显示</span><input class="switch" role="switch" aria-label="${name} 在用量监测显示" name="${scope}Visible" type="checkbox" ${data.config[scope + "Visible"] !== false ? "checked" : ""}></label>` : ""}</div></fieldset>`,
+            `<fieldset class="agent-settings-group"><legend>${usageIcon(scope)}<span>${name}</span></legend>${field(scope + "Path", extraAgentSources[scope]?.input || "日志目录", logPath(scope))}<div class="log-options"><label class="settings-row settings-toggle"><span class="settings-name">自动采集</span><input class="switch" role="switch" aria-label="${name} 自动采集" name="${scope}Enabled" type="checkbox" ${data.config[scope + "Enabled"] ? "checked" : ""}></label>${isExtraAgent(scope) ? `<label class="settings-row settings-toggle"><span class="settings-name">在用量监测显示</span><input class="switch" role="switch" aria-label="${name} 在用量监测显示" name="${scope}Visible" type="checkbox" ${data.config[scope + "Visible"] !== false ? "checked" : ""}></label>` : ""}</div></fieldset>`,
         )
         .join("") +
-      '<p class="control-form-error" role="alert"></p><div class="wb-save-state"><button type="submit" class="btn">保存采集设置</button></div></form><a href="#/usage" class="btn ghost">打开用量监测与 API供应商管理</a>';
+      '<p class="control-form-error" role="alert"></p><div class="settings-save-status"><span role="status"></span><button type="button" class="btn ghost" data-autosave-retry hidden>重试</button></div></form><a href="#/usage" class="btn ghost">打开用量监测与 API供应商管理</a>';
     const form = q("form", body);
     root._wbUnsaved = () => !!form.querySelector("[data-wb-dirty=true]");
     const feature = document.createElement("section");
@@ -288,42 +289,36 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
           }
         }),
     );
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      const button = q("[type=submit]", form);
-      if (button.disabled) return;
-      const values = new FormData(form),
-        config = {};
-      scopes.forEach(([scope]) => {
-        config[scope + "Path"] = values.get(scope + "Path");
-        config[scope + "Enabled"] = values.has(scope + "Enabled");
-        if (isExtraAgent(scope)) config[scope + "Visible"] = values.has(scope + "Visible");
-      });
-      button.disabled = true;
-      try {
-        await call("POST", "/api/control/config", config);
-        await load();
-        qa("[data-wb-dirty]", form).forEach((el) => {
-          if (
-            (el.type === "checkbox" ? el.checked : el.value) === config[el.name]
-          )
-            delete el.dataset.wbDirty;
-        });
-        toast("采集设置已保存", {kind:"success"});
-      } catch (error) {
-        q("[role=alert]", form).textContent = error.message;
-      } finally {
-        if (form.isConnected) button.disabled = false;
-      }
-    };
+    const read = () => Object.fromEntries(scopes.flatMap(([scope]) => [
+      [scope + "Path", form.elements[scope + "Path"].value.trim()],
+      [scope + "Enabled", form.elements[scope + "Enabled"].checked],
+      ...(isExtraAgent(scope) ? [[scope + "Visible", form.elements[scope + "Visible"].checked]] : []),
+    ]));
+    const autosave = window.createSettingsAutosave({initial: read(), read,
+      write: async patch => { await call("POST", "/api/control/config", patch); await load(); },
+      status: (state, error) => {
+        if (!root.isConnected) return;
+        q("[role=status]", form).textContent = ({pending:"等待保存…",saving:"正在保存…",saved:"已保存",error:"保存失败"})[state] || "";
+        q("[role=alert]", form).textContent = error?.message || "";
+        q("[data-autosave-retry]", form).hidden = state !== "error";
+        if (state === "saved") qa("[data-wb-dirty]", form).forEach(el => delete el.dataset.wbDirty);
+      },
+    });
+    form.oninput = form.onchange = () => autosave.change();
+    form.onsubmit = event => { event.preventDefault(); void autosave.flush(); };
+    q("[data-autosave-retry]", form).onclick = () => autosave.flush();
+    root._wbUnsaved = autosave.dirty;
+    root._wbFlush = autosave.flush;
+    root._wbDispose = autosave.dispose;
   }
+
   function accountSettings(root) {
-    const body = viewHeader(root, "个人资料", "设置当前 Profile 的用户名与头像。");
+    const body = viewHeader(root, "个人资料", "");
     window.LingxiDesign.identity(body, { name: state.settings.display_name || user.display_name, avatar: data.avatar?.url, save: async (name, avatar, remove) => {
       await call("POST", "/api/profile", { displayName: name });
       if (avatar) await call("POST", "/api/profile/avatar", { data: avatar });
       if (remove) await call("POST", "/api/profile/avatar", { remove: true });
-      await load(); await refresh(); refreshFooter(); toast("资料已保存", {kind:"success"});
+      await load(); await refresh(); refreshFooter();
     }});
   }
   function dataSettings(root) {
@@ -429,30 +424,26 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       const access = document.createElement("section");
       access.className = "control-section";
       access.innerHTML =
-        '<h3>局域网访问</h3><p class="meta">重启网页后台后生效。实例凭证每次启动更新，仅在本机显示。</p><label class="control-checkbox"><input type="checkbox" data-lan-enabled>允许局域网设备访问</label><button class="btn ghost" data-lan-save>保存访问范围</button><details><summary>查看实例访问凭证</summary><input class="wb-instance-token" readonly aria-label="实例访问凭证" autocomplete="off"><button class="btn ghost" data-copy-token>复制凭证</button></details><p role="alert" class="control-form-error"></p>';
+        '<h3>局域网访问</h3><p class="meta">重启网页后台后生效。实例凭证每次启动更新，仅在本机显示。</p><label class="control-checkbox"><input type="checkbox" data-lan-enabled>允许局域网设备访问</label><span class="settings-save-status" data-lan-status role="status"></span><button class="btn ghost" data-lan-retry hidden>重试</button><details><summary>查看实例访问凭证</summary><input class="wb-instance-token" readonly aria-label="实例访问凭证" autocomplete="off"><button class="btn ghost" data-copy-token>复制凭证</button></details><p role="alert" class="control-form-error"></p>';
       body.append(access);
-      call("GET", "/api/instance/access")
-        .then((result) => {
-          if (!active()) return;
-          q("[data-lan-enabled]", access).checked = result.host === "0.0.0.0";
-          q(".wb-instance-token", access).value = result.token;
-        })
-        .catch(() => access.remove());
-      q("[data-lan-save]", access).onclick = async () => {
-        const button = q("[data-lan-save]", access);
-        button.disabled = true;
-        try {
-          await call("POST", "/api/instance/access", {
-            enabled: q("[data-lan-enabled]", access).checked,
-          });
-          delete q("[data-lan-enabled]", access).dataset.wbDirty;
-          toast("访问范围已保存，请正常退出并重启网页后台", {kind:"success"});
-        } catch (error) {
-          q("[role=alert]", access).textContent = error.message;
-        } finally {
-          button.disabled = false;
-        }
-      };
+      const lanInput=q("[data-lan-enabled]",access);lanInput.disabled=true;
+      let autosave;
+      call("GET", "/api/instance/access").then(result=>{
+        if(!active())return;
+        lanInput.checked=result.host==="0.0.0.0";lanInput.disabled=false;
+        q(".wb-instance-token",access).value=result.token;
+        const read=()=>({enabled:lanInput.checked});
+        autosave=window.createSettingsAutosave({initial:read(),read,write:async patch=>{await call("POST","/api/instance/access",patch)},status:(state,error)=>{
+          if(!active())return;
+          q("[data-lan-status]",access).textContent=({pending:"等待保存…",saving:"正在保存…",saved:"已保存，重启网页后台后生效",error:"保存失败"})[state]||"";
+          q("[role=alert]",access).textContent=error?.message||"";
+          q("[data-lan-retry]",access).hidden=state!=="error";
+          if(state==="saved")delete lanInput.dataset.wbDirty;
+        }});
+        root._wbFlush=autosave.flush;root._wbUnsaved=autosave.dirty;
+        const dispose=root._wbDispose;root._wbDispose=()=>{autosave.dispose();dispose?.()};
+        lanInput.onchange=autosave.change;q("[data-lan-retry]",access).onclick=autosave.flush;
+      }).catch(()=>access.remove());
       q("[data-copy-token]", access).onclick = () =>
         navigator.clipboard.writeText(q(".wb-instance-token", access).value).then(
           () => toast("实例凭证已复制", {kind:"success"}),
@@ -471,7 +462,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
   }
 
   function appearance(root) {
-    const body = viewHeader(root, "外观", "主题、字号、强调色与界面亮度。");
+    const body = viewHeader(root, "外观", "");
     const numericOptions = (start, end, step, suffix) =>
       Array.from({length: (end-start)/step + 1}, (_, index) => {
         const value = start + index*step;
@@ -483,7 +474,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         field.add(new Option(code + suffix, code));
       field.value = code;
     };
-    body.innerHTML = `<form class="settings-page appearance-settings" data-appearance-form><h3 class="settings-section-title">视觉样式</h3><div class="settings-card appearance-mode-card" data-papilot-theme></div><select id="appearance-theme" hidden aria-hidden="true" tabindex="-1"><option value="system">跟随系统</option><option value="zai-light">浅色</option><option value="zai-dark">深色</option></select><label class="settings-row settings-choice"><span>浅色主题预设</span><select data-papilot-control hidden id="appearance-preset">${window.workbenchAppearance.presets.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')}</select></label><div class="settings-row settings-choice"><div><label for="appearance-font">界面字号</label></div><div class="appearance-range"><select data-papilot-control hidden id="appearance-font" aria-label="界面字号">${numericOptions(12, 18, 2, " px")}</select></div></div><div class="settings-row settings-choice"><div><label for="page-zoom">页面缩放</label></div><div class="appearance-range"><select data-papilot-control hidden id="page-zoom" aria-label="页面缩放">${numericOptions(60, 160, 5, "%")}</select><button type="button" class="btn ghost" data-zoom-reset>100%</button></div></div><label class="settings-row settings-choice"><span>强调色</span><select data-papilot-control hidden id="appearance-accent"><option value="preset">主题默认</option><option value="blue">蓝色</option><option value="violet">紫色</option><option value="teal">青绿色</option><option value="orange">橙色</option></select></label><label class="settings-row settings-choice"><span>界面亮度</span><div><select data-papilot-control hidden id="appearance-brightness" aria-label="界面亮度">${numericOptions(85, 110, 1, "%")}</select></div></label><label class="settings-row settings-choice"><span>减少动画</span><input type="checkbox" class="switch" role="switch" id="appearance-motion"></label><label class="settings-row settings-choice"><span>界面模式</span><select data-papilot-control hidden id="interface-mode"><option value="office">办公</option><option value="coding">编程</option></select></label><label class="settings-row settings-choice"><span>菜单语言</span><select data-papilot-control hidden id="menu-locale"><option value="zh-CN">简体中文</option><option value="en-US">English</option><option value="system">跟随系统</option></select></label><p class="meta dsh-preview-hint">修改即时预览，保存后保留。</p><button type="button" class="btn ghost" data-appearance-reset>恢复默认草稿</button><p class="control-form-error" role="alert"></p><div class="settings-unsaved-bar" hidden><span role="status" aria-live="polite">有未保存的修改</span><div><button type="button" class="btn ghost" data-appearance-discard>放弃修改</button><button type="submit" class="btn">保存修改</button></div></div></form>`;
+    body.innerHTML = `<form class="settings-page appearance-settings" data-appearance-form><h3 class="settings-section-title">视觉样式</h3><div class="settings-card appearance-mode-card" data-papilot-theme></div><select id="appearance-theme" hidden aria-hidden="true" tabindex="-1"><option value="system">跟随系统</option><option value="zai-light">浅色</option><option value="zai-dark">深色</option></select><label class="settings-row settings-choice"><span>浅色主题预设</span><select data-papilot-control hidden id="appearance-preset">${window.workbenchAppearance.presets.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')}</select></label><div class="settings-row settings-choice"><div><label for="appearance-font">界面字号</label></div><div class="appearance-range"><select data-papilot-control hidden id="appearance-font" aria-label="界面字号">${numericOptions(12, 18, 2, " px")}</select></div></div><div class="settings-row settings-choice"><div><label for="page-zoom">页面缩放</label></div><div class="appearance-range"><select data-papilot-control hidden id="page-zoom" aria-label="页面缩放">${numericOptions(60, 160, 5, "%")}</select><button type="button" class="btn ghost" data-zoom-reset>100%</button></div></div><label class="settings-row settings-choice"><span>强调色</span><select data-papilot-control hidden id="appearance-accent"><option value="preset">主题默认</option><option value="blue">蓝色</option><option value="violet">紫色</option><option value="teal">青绿色</option><option value="orange">橙色</option></select></label><label class="settings-row settings-choice"><span>界面亮度</span><div><select data-papilot-control hidden id="appearance-brightness" aria-label="界面亮度">${numericOptions(85, 110, 1, "%")}</select></div></label><label class="settings-row settings-choice"><span>减少动画</span><input type="checkbox" class="switch" role="switch" id="appearance-motion"></label><label class="settings-row settings-choice"><span>界面模式</span><select data-papilot-control hidden id="interface-mode"><option value="office">办公</option><option value="coding">编程</option></select></label><label class="settings-row settings-choice"><span>菜单语言</span><select data-papilot-control hidden id="menu-locale"><option value="zh-CN">简体中文</option><option value="en-US">English</option><option value="system">跟随系统</option></select></label><button type="button" class="btn ghost" data-appearance-reset>恢复默认设置</button><p class="control-form-error" role="alert"></p><div class="settings-save-status"><span role="status" aria-live="polite"></span><button type="button" class="btn ghost" data-autosave-retry hidden>重试</button></div></form>`;
     const form = q("form", body),
       appearance = window.workbenchAppearance,
       identity = user.username;
@@ -511,8 +502,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         reduceMotion: !!data.config.reduceMotion,
         interfaceMode: data.config.interfaceMode || "office",
         locale: data.config.locale || "zh-CN",
-      },
-      busy = false;
+      };
     const read = () =>
       Object.fromEntries(
         Object.entries(fields).map(([key, field]) => [
@@ -524,9 +514,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
               : field.value,
         ]),
       );
-    const dirty = () =>
-      Object.keys(saved).some((key) => read()[key] !== saved[key]);
-    const preview = (value, origin) => {
+        const preview = (value, origin) => {
       appearance.previewTheme(value.theme, origin);
       appearance.previewFontSize(value.uiFontSize);
       appearance.details(value);
@@ -552,14 +540,25 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       });
       syncControls();
     };
-    const update = () => {
-      q(".settings-unsaved-bar", form).hidden = !dirty() && !busy;
-      q("[type=submit]", form).disabled = busy;
-      q("[data-appearance-discard]", form).disabled = busy;
-      q("[role=status]", form).textContent = busy
-        ? "正在保存…"
-        : "有未保存的修改";
-    };
+    const autosave = window.createSettingsAutosave({initial: saved, read,
+      write: async (patch, snapshot) => {
+        await call("POST", "/api/control/config", patch);
+        if (user?.username !== identity) return;
+        saved = snapshot;
+        appearance.config(saved);
+        preview(read());
+        await load();
+        applyMode();
+      },
+      status: (state, error) => {
+        if (!root.isConnected) return;
+        q("[role=status]", form).textContent = ({pending:"等待保存…",saving:"正在保存…",saved:"已保存",error:"保存失败"})[state] || "";
+        q("[role=alert]", form).textContent = error?.message || "";
+        q("[data-autosave-retry]", form).hidden = state !== "error";
+      },
+    });
+    const update = () => autosave.change();
+    q("[data-autosave-retry]", form).onclick = () => autosave.flush();
     const themeModes = q("[data-papilot-theme]", form);
     window.WorkbenchPapilotSettings.mountThemeModes(themeModes, saved.theme, saved.themePreset);
     show(saved);
@@ -568,8 +567,9 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     zoomInput.onchange=()=>window.WorkbenchPageZoom.set(Number(zoomInput.value));
     q('[data-zoom-reset]',form).onclick=()=>window.WorkbenchPageZoom.set(100);
     window.addEventListener('workbench:zoom',paintZoom,{signal:root._wbAbort?.signal});paintZoom();
-    root._wbUnsaved = dirty;
-    root._wbDispose = () => {window.WorkbenchPapilotSettings.dispose(themeModes);selects.dispose();window.removeEventListener('workbench:zoom',paintZoom);preview(saved);};
+    root._wbUnsaved = autosave.dirty;
+    root._wbFlush = autosave.flush;
+    root._wbDispose = () => {autosave.dispose();window.WorkbenchPapilotSettings.dispose(themeModes);selects.dispose();window.removeEventListener('workbench:zoom',paintZoom);};
     const change = (event) => {
       if(event.target===fields.themePreset)fields.accent.value="preset";
       if (event.target.name === "appearanceTheme")
@@ -595,12 +595,6 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
           );
         }),
     );
-    q("[data-appearance-discard]", form).onclick = () => {
-      show(saved);
-      preview(saved);
-      q("[role=alert]", form).textContent = "";
-      update();
-    };
     q("[data-appearance-reset]", form).onclick = () => {
       show({
         theme: "zai-light",
@@ -615,34 +609,9 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       preview(read());
       update();
     };
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      if (busy || !dirty()) return;
-      const submitted = read();
-      busy = true;
-      update();
-      q("[role=alert]", form).textContent = "";
-      try {
-        await call("POST", "/api/control/config", submitted);
-        if (!root.isConnected || user?.username !== identity) return;
-        const editing = read();
-        saved = submitted;
-        appearance.config(saved);
-        preview(editing);
-        await load();
-        if (root.isConnected && user?.username === identity) {
-          applyMode();
-          toast("外观设置已保存", {kind:"success"});
-        }
-      } catch (error) {
-        if (root.isConnected && user?.username === identity)
-          q("[role=alert]", form).textContent = error.message;
-      } finally {
-        busy = false;
-        if (root.isConnected) update();
-      }
-    };
+    form.onsubmit = event => { event.preventDefault(); void autosave.flush(); };
   }
+
   function applyMode() {
     document.documentElement.dataset.interfaceMode =
       data?.config.interfaceMode || "office";
@@ -806,18 +775,23 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       )
       .join(
         "",
-      )}<p class="meta">使用不重复的 Ctrl 或 Meta 组合键。</p><div class="wb-save-state"><span>修改后保存</span><button class="btn">保存快捷键</button></div></form>`;
-    saveForm(q("form", body), async () => {
-      const next = Object.fromEntries(new FormData(q("form", body)));
-      if (
-        Object.values(next).some((v) => !/^(Ctrl|Meta)\+[a-zA-Z,]$/.test(v)) ||
-        new Set(Object.values(next).map((v) => v.toLowerCase())).size !== 3
-      )
-        throw new Error("请使用不重复的 Ctrl/Meta 组合键");
-      await call("POST", "/api/control/config", { shortcuts: next });
-      await load();
-    });
+      )}<p class="meta">使用不重复的 Ctrl 或 Meta 组合键。</p><div class="settings-save-status"><span role="status"></span><button type="button" class="btn ghost" data-autosave-retry hidden>重试</button></div><p role="alert" class="control-form-error"></p></form>`;
+    const form=q("form",body), read=()=>({shortcuts:Object.fromEntries(new FormData(form))});
+    const autosave=window.createSettingsAutosave({initial:read(),read,write:async patch=>{
+      const next=patch.shortcuts;
+      if(Object.values(next).some(v=>!/^(Ctrl|Meta)\+[a-zA-Z,]$/.test(v)) || new Set(Object.values(next).map(v=>v.toLowerCase())).size!==3) throw Error("请使用不重复的 Ctrl/Meta 组合键");
+      await call("POST","/api/control/config",patch);await load();
+    },status:(state,error)=>{
+      if(!root.isConnected)return;
+      q("[role=status]",form).textContent=({pending:"等待保存…",saving:"正在保存…",saved:"已保存",error:"保存失败"})[state]||"";
+      q("[role=alert]",form).textContent=error?.message||"";
+      q("[data-autosave-retry]",form).hidden=state!=="error";
+      if(state==="saved")qa("[data-wb-dirty]",form).forEach(el=>delete el.dataset.wbDirty);
+    }});
+    root._wbFlush=autosave.flush;root._wbUnsaved=autosave.dirty;root._wbDispose=autosave.dispose;
+    form.oninput=autosave.change;form.onsubmit=event=>{event.preventDefault();void autosave.flush()};q("[data-autosave-retry]",form).onclick=autosave.flush;
   }
+
   function reveal(root) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     [...root.children].forEach((el, i) => {

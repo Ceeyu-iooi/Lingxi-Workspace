@@ -1,9 +1,17 @@
 {
-  "version": "0.1.51",
+  "version": "0.1.52",
   "files": [
     {
+      "file": "PRODUCT.md",
+      "sha256": "916d6fb15db3feb83b60a7a3ba786db8608137f5fb88536d2f3f5c12bc630b87"
+    },
+    {
+      "file": ".impeccable/design.json",
+      "sha256": "2ed995c03138a3819f4b7afa0629641874db5b5cc764ed4a504da13218059244"
+    },
+    {
       "file": "README.md",
-      "sha256": "5b6307d053a5498c4cee22f6a42d4960ccf8c9515855b31da026c37fd5e83184"
+      "sha256": "1c16098bd0a3eca5f73ed8b78e95a4ed4c45dd36e4e0d07b728f833764ab5690"
     },
     {
       "file": "LICENSE",
@@ -19,7 +27,7 @@
     },
     {
       "file": "UI_DESIGN.md",
-      "sha256": "efec99f115c9ee2fc6a07f0fcdc210e73bce193a5c21fefda674ce1940298eb1"
+      "sha256": "9c10432e8622c1d213bc61fd5616bdf22ddf977e57311b08ce72a00c1f21faf3"
     },
     {
       "file": "ARCHITECTURE.md",
@@ -35,11 +43,11 @@
     },
     {
       "file": "VERSION",
-      "sha256": "2ca68d9843db5641ad1cf7ef92e132f7b78282cb40a8b623d78eb57b1a91f040"
+      "sha256": "89712c02fb85b2fb49e2bba3d4cf97a7099c4d13fc73c95d5d4db914dc98cc54"
     },
     {
       "file": "DESIGN.md",
-      "sha256": "1c056fa6bdcf1a4cb67e4a80c07fdca132fa574888d781bca8d777f656bcb863"
+      "sha256": "bd5e655d2a82d56474f3a340e838402e85d9214a7e670c73788208ccfba2bc1c"
     },
     {
       "file": "start.bat",
@@ -359,7 +367,7 @@
     },
     {
       "file": "frontend/app/brand.ts",
-      "sha256": "c5489b7ad8d073bd316d5d1fab0cb1e70d6d5305b9f155e2a65df26648dd3db5"
+      "sha256": "67057d980d489b7dd0407bd8f1fe8a3327bd29a81ade9afd10ee22fccc971653"
     },
     {
       "file": "frontend/app/carousel.ts",
@@ -399,7 +407,7 @@
     },
     {
       "file": "frontend/app/main.tsx",
-      "sha256": "7b1b688570a212224609b3adedbe3d419cc904ad3e5d7f3d7cf8a658bf50f1e1"
+      "sha256": "8d8b79329846429a339fe68e17b1c0da79d58e6ba63712c0ee62cf3794a0278c"
     },
     {
       "file": "frontend/app/motion.ts",
@@ -426,8 +434,12 @@
       "sha256": "19ec5a5e984d6d90f04c2265f70028302f1007984254ae6ee340df2ccb1baf01"
     },
     {
+      "file": "frontend/app/papilot-chip-select.css",
+      "sha256": "037316d959204a72941fdec21a622ef2493e99efaf6237dd761d2d96a2c130e5"
+    },
+    {
       "file": "frontend/app/papilot-chip-select.tsx",
-      "sha256": "3dcf13f385232c264d8882ec0cac936e071de37c25dec35c5545424a3612e404"
+      "sha256": "d4ce42a6855aa1ee03647b094fed1f53b620253e2cd22e6053dbc393866bc0e5"
     },
     {
       "file": "frontend/app/papilot-settings-icons.tsx",
@@ -447,7 +459,7 @@
     },
     {
       "file": "frontend/app/preview.ts",
-      "sha256": "45f61d0c30a5f63253f62c19ff64a5232763408594752227b3cb3c282b10bc03"
+      "sha256": "a25ed7b55c752396b33e9b09c0fd97cf6a2853cd823323f170d06bb6d341d2ec"
     },
     {
       "file": "frontend/app/prices.html",
@@ -470,6 +482,10 @@
       "sha256": "49fcbc91a53f9743f5b86f4f840fc25831fe71f0c8f36d33ac24079b7d842ede"
     },
     {
+      "file": "frontend/app/settings-autosave.ts",
+      "sha256": "d3131aa50f4b6312efaad8e3b1d0901dc3822ffd3197aeab5649be96eda73e91"
+    },
+    {
       "file": "frontend/app/standalone.tsx",
       "sha256": "acfcff4f9962baf91c37cccbdc29c3ff5923d60caec19b21af7701efb2a49482"
     },
@@ -487,11 +503,11 @@
     },
     {
       "file": "frontend/app/taskbar-settings.css",
-      "sha256": "c567475c4eaa7e968994144dc974143325867852e23e50c4b5789c910b9328ed"
+      "sha256": "35dbddfbad8ac4a1454d6f30e752df47febad88ae6f448ece859359c56366d15"
     },
     {
       "file": "frontend/app/taskbar-settings.tsx",
-      "sha256": "ba0c964456709ea44d3fcb716fb53d8228ccbd5de267cd6dbc636e5d08e60dff"
+      "sha256": "99a07f62cfa05283a304339e2ca54535b64ea49b6cd98e1eb7780b149818b163"
     },
     {
       "file": "frontend/app/ui-kit.html",
@@ -499,7 +515,7 @@
     },
     {
       "file": "frontend/app/updates.ts",
-      "sha256": "a53b8b55f8e90b3a90ee90dd1d5201853110a2d8fee0a5f7bfda07e0664f874a"
+      "sha256": "4f225fda706fe230574ae08beee2e998b3386c92db4d97ff98ccb64dc656bf8b"
     },
     {
       "file": "frontend/compat/agent-valuation.ts",
@@ -507,7 +523,7 @@
     },
     {
       "file": "frontend/compat/app.ts",
-      "sha256": "cd8641b2b0e81d0400b814de10ab376ef86de1f1254e07bd0e052e7abdf6e5bc"
+      "sha256": "172b3939c1384bc6354df154294560148c9d371be0c0ac03542da9c447bc04cb"
     },
     {
       "file": "frontend/compat/commands.ts",
@@ -519,7 +535,7 @@
     },
     {
       "file": "frontend/compat/control-center.ts",
-      "sha256": "a26c9e81ef3928a54968fd753f8b1202032996041a0058f64b10a4f1211f2614"
+      "sha256": "f1bb0b56cd2191955851ac08055eedb4a481396c5341d0c49262c41ba1fed7cc"
     },
     {
       "file": "frontend/compat/dialogs.ts",
@@ -539,7 +555,7 @@
     },
     {
       "file": "frontend/compat/lingxi-design.ts",
-      "sha256": "bc8d20ede99404b1c3cb79bd6c3f5af61af7dd345923e5694506e5a498ec14b6"
+      "sha256": "77563471748ff48988aa5fd78e0f5be450f9607a7b4aa42023eb920e06c3a345"
     },
     {
       "file": "frontend/compat/news-board.ts",
@@ -571,7 +587,7 @@
     },
     {
       "file": "frontend/compat/settings-center.ts",
-      "sha256": "8b437658fa74e0e06d5289fe36b46f7e6de8facb185fd7956aa79a5903eb6378"
+      "sha256": "bb08f18018e5155a9d1e8275ac6b55fe8313944393c107db4ad666fa7dacc0dc"
     },
     {
       "file": "frontend/compat/shell-navigation.ts",
@@ -595,7 +611,7 @@
     },
     {
       "file": "frontend/compat/usage-accounts.ts",
-      "sha256": "674fc06205e976f36f821b2b901c707b1f7b08aa1b20b018a676324367fbf80c"
+      "sha256": "77372e15507452d22eabed302740f1ac0dcfde5fba1950bccfeaf52b8934c904"
     },
     {
       "file": "frontend/compat/usage-charts.ts",
@@ -743,11 +759,11 @@
     },
     {
       "file": "static/assets/lingxi-logo.ico",
-      "sha256": "39388ccc8ca3b0c59dc8acd6c87ea2fa0837cd270b33b1041b8a5510dc67ae5a"
+      "sha256": "40fb8cefd484a9a0aefc1a8a57aefc9c9773f145332afc8a8d2192b4a53b6dd2"
     },
     {
       "file": "static/assets/lingxi-logo.svg",
-      "sha256": "03f86e68c030082f2c1b7bd95f9ac0218b821a137661a7d5a79c98eebc11fafb"
+      "sha256": "5202e34c2e69fb2924e80101190655ec96a7a42fcbd7ee14de5d61b0f76d8930"
     },
     {
       "file": "static/assets/openai-blossom-black.svg",
@@ -851,11 +867,11 @@
     },
     {
       "file": "static/interaction-surfaces.css",
-      "sha256": "8d82ccad63200f5ffa652c388d9c47d2520a5bb41ea55ffe746d86a36c23c49c"
+      "sha256": "ee168764f9397f0b2e455185d35a31014f3bf5fcd2e40a636f5a50000c3b6836"
     },
     {
       "file": "static/lingxi-design.css",
-      "sha256": "78c10879354c5396bf6dbeb502b288f82d05f1cea788f1b257fe3c65f01193cb"
+      "sha256": "59bdedfadcbc4bb383bcef0800475a1754bd282517bc5aa76dd2b5f3a0b3b8c0"
     },
     {
       "file": "static/news-board.css",
@@ -891,11 +907,11 @@
     },
     {
       "file": "static/refinements.css",
-      "sha256": "01dae764e7060c51e72c0182994b33b4449b590f34b11296b9cdddabed2ba648"
+      "sha256": "ac6beddbee2010f3e3f6b6ea852be365007134146968b92d02210853d08b9d81"
     },
     {
       "file": "static/settings-workspace.css",
-      "sha256": "2d9baa0d02c65f72cf50bf17067771d96799113b1e231a605701e868562290c8"
+      "sha256": "09194b38238e31506022fae42f4bc994637d788a4d5ad388d278504e74ab6cb6"
     },
     {
       "file": "static/shell/window-controls.css",
@@ -911,7 +927,7 @@
     },
     {
       "file": "static/skill-manager.css",
-      "sha256": "cd7fdbf5514c102f01a2793b6ca496fe646720abf1cc1b1643ef84b8c4da809f"
+      "sha256": "b73737d71a9093a73e6dc86654ba638d538ff847a094e16a74d0d93a374d6520"
     },
     {
       "file": "static/startup.css",
@@ -1047,7 +1063,7 @@
     },
     {
       "file": "docs/design-coverage.json",
-      "sha256": "8a3180b6fee3c0b0ecb3036e19680c1426a0878c378cfd30c1a8d53bf00c7255"
+      "sha256": "7aee8cd3f84ce65ea0b553883eab80b8053da70c859f716a02d9c2b76c31ec44"
     },
     {
       "file": "docs/design-reference-audit.json",
@@ -1091,11 +1107,11 @@
     },
     {
       "file": "docs/images/workbench/settings-dark.webp",
-      "sha256": "068491888daf7b68ca88d34b7eaa39e61e94b77c338ed64a8bac567f0e35e8bf"
+      "sha256": "b3e1c48714a8b965eb45780581059114c4720df6845bdc86c229ef0df5b5704d"
     },
     {
       "file": "docs/images/workbench/settings.webp",
-      "sha256": "6ed5194e6b09269312daafb61eb5d6a555b7c5ad3141c367c586374f632f14a8"
+      "sha256": "585c3d5a144f862f1891f14650e2b4d5c27710206fd7beb2c29a4cfbbdb7de8a"
     },
     {
       "file": "docs/images/workbench/skills-dark.webp",

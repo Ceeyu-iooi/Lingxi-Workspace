@@ -39,7 +39,7 @@
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/settings-dark.webp"><img src="docs/images/workbench/settings.webp" alt="设置中心的分类导航与外观面板" width="100%"></picture><br>
 <b>管理本机工作台</b><br>
-设置主题、字号、快捷键、用量来源和 AI 服务，在数据设置中备份或迁移 Profile。
+设置主题、字号、快捷键与用量来源，普通偏好修改自动保存。AI 服务凭据单独提交，在数据设置中备份或迁移 Profile。
 </td>
 </tr>
 <tr>

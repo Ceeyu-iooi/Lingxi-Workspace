@@ -9,10 +9,19 @@
   const content = () => dialog?.querySelector(".settings-center-content");
   const dirty = () =>
     !!content()?.querySelector("#settings-panel")?._wbUnsaved?.();
-  function close(restore = true, force = false) {
+  let navigation = 0;
+  async function flush() {
+    const panel = content()?.querySelector('#settings-panel');
+    const ok = panel?._wbFlush ? await panel._wbFlush() : !dirty() || confirm('当前操作尚未提交，放弃并离开？');
+    if (!ok) panel?.querySelector('[role=alert]:not(:empty)')?.scrollIntoView({block:'nearest'});
+    return ok;
+  }
+  async function close(restore = true, force = false) {
     if (!dialog) return true;
-    if (!force && dirty() && !confirm("设置修改尚未保存，关闭窗口？"))
-      return false;
+    const current = dialog;
+    if (!force && !await flush()) return false;
+    if (dialog !== current) return !dialog;
+    navigation++;
     const d = dialog;
     dialog = null;
     window.workbenchDesign?.dispose(contentFor(d));
@@ -27,19 +36,20 @@
     return true;
   }
   const contentFor = (d) => d.querySelector(".settings-center-content");
-  function open(renderer, returnHash) {
+  async function open(renderer, returnHash) {
     if(location.hash === "#/settings/updates")history.replaceState(null,"","#/settings/about");
+    const turn = ++navigation, route = location.hash;
     if (typeof user === "undefined" || !user) return Promise.resolve();
-    if (dialog && identity !== user.username) close(false, true);
+    if (dialog && identity !== user.username) await close(false, true);
     if (
       dialog &&
       dialog.dataset.settingsRoute !== location.hash &&
-      dirty() &&
-      !confirm("设置修改尚未保存，切换设置页？")
+      !await flush()
     ) {
       history.replaceState(null, "", dialog.dataset.settingsRoute);
       return Promise.resolve();
     }
+    if (turn !== navigation || route !== location.hash) return;
     if (!dialog) {
       identity = user.username;
       baseHash =
@@ -104,6 +114,7 @@
     dirty,
     isOpen: () => !!dialog,
     baseHash: () => baseHash,
+    currentRoute: () => dialog?.dataset.settingsRoute,
     consumeRestore:()=>{const pending=restorePending;restorePending=false;return pending;},
   };
 })();
