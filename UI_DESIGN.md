@@ -13,7 +13,7 @@
 
 帮助菜单的资源管理器采用CPU、内存、存储、网络四页大弹窗。可见指标页每秒采样，存储进入自动扫描并每秒读取进度、变化有界检查，网络限1000条/2MiB并脱敏；关闭释放。共享缓存与进程内存不相加。更新启动检查一次，日志区域280px内部滚动，下载显示真实百分比与已下载MB/总MB；下载关闭后继续，失败可重试，校验后确认安装。
 
-窗口标题栏40px、圆角4px，标题空白可拖动；资源管理器960×640固定外框，供应商管理960×680，均受视口约束。存储分类共用颜色，点击在原窗显示明细；PID在最后一列。最近请求仅用量，来源明细选择立即反馈。
+普通共享窗口标题栏48px、圆角12px，标题空白可拖动；主应用顶栏仍为40px。资源管理器960×640固定外框，供应商管理960×680，均受视口约束。存储分类共用颜色，点击在原窗显示明细；PID在最后一列。最近请求仅用量，来源明细选择立即反馈。
 
 用量监测纳入本次全站布局与共享组件重构，累计、筛选、范围、账户、活动、趋势/模型与明细保留真实数据及状态语义；筛选条填满一行，工作区和模型适当加宽，日期与模型面板跟随触发器实际宽度，不固定旧142px。侧栏全程固定Logo/头像/模块条纵坐标，宽度连续过渡。存储分类列表无横线；Profile身份和备份主动作采用明确字号、留白与表面层级。
 
@@ -27,25 +27,27 @@
 
 | 能力 | 数据和状态归属 | 组件与样式归属 | 完成检查 |
 | --- | --- | --- | --- |
-| 主题、缩放 | Profile设置；共享主题预设与唯一缩放写入口 | 应用外壳及共享Token；页面只消费变量 | 浅深、125%缩放、保存／放弃、多窗口修订冲突 |
+| 主题、缩放 | Profile设置；共享主题预设与唯一缩放写入口 | 应用外壳及共享Token；页面只消费变量 | 浅深、125%缩放、自动保存失败重试、切页排空、多窗口修订冲突 |
 | 用量筛选 | 主应用和任务栏插件各自筛选；响应绑定已提交查询 | 现有日期／模型控件，禁止另做相似控件 | 模型或／其他条件且；快速切换、失败保留快照身份 |
 | 会话用量 | `/api/usage/sessions` 复用 `/api/usage` 同一份已筛选行；`src/shared/session-usage.ts` 为唯一契约 | 服务端 `src/server/session-usage.ts`；插件 `frontend/private/floating/sessions.tsx` 与 `style.css`；布局语义取 `.bs-scope` 适配层 | 合计与日汇总对账、未识别会话归并、未知字段标注、项目和会话用同一五列表头，真实标题，模型条仅显示 Token |
 | Git 时间轴 | `/api/git/timeline` 只读 `git log`／`branch`／`tag`；`src/shared/git-timeline.ts` 契约 | 服务端 `src/server/git-timeline.ts`；页面 `frontend/app/GitTimeline.vue`；样式 `static/git-timeline.css` | Semanote-Agent 原组件布局和差异视图、实时 API 与公开发布记录、源与离线时间、浅深与窄屏 |
 | 图表交互 | 数据宿主维护结果，usageCharts维护绘图和提示 | `frontend/compat/usage-charts.ts`；沿用图表令牌 | 鼠标／键盘提示、空数据、缩放、离页观察器与监听释放 |
-| 技能资源 | 登记目录的只读索引；本地中文词目与Profile展示覆盖 | library-views、skillIdentity、ui-system及workspace-layout | 原名主标题、英文下方中文副标题、中文搜索、Agent 导航和 README 功能表、分页与来源隔离、详情保存不改原文件 |
+| 技能资源 | 登记目录的只读索引；本地中文词目与Profile展示覆盖 | library-views、skillIdentity、ui-system及workspace-layout | 原名主标题、英文下方中文副标题、中文搜索、Agent 导航、README 功能表长内容换行与容器横向滚动、分页与来源隔离、详情保存不改原文件 |
 | 提示词原文 | `/api/prompts/item` 与模板详情；编辑仍按账号和版本保存 | `frontend/compat/prompts-module.ts`、`static/skill-manager.css` | 右侧 Markdown 预览与原位编辑、窄屏阅读、快速切换、失败后重选、编辑及焦点恢复 |
-| 设置框架 | Profile 设置与现有草稿控制器 | `frontend/app/papilot-settings.tsx`、`static/settings-workspace.css` | 分类、搜索、双栏和窄屏返回、独立滚动、关闭确认 |
-| 任务栏配置 | 主进程带修订号配置为权威；设置持有未保存草稿 | frontend/app/taskbar-settings.tsx与taskbar-settings.css；两入口共用严格类型组件及轻量样式预览 | 双窗口修改、保存失败和放弃、旧响应不覆盖新编辑 |
+| 设置框架 | Profile 设置；普通偏好有序自动保存，敏感和维护操作各自提交 | `frontend/app/papilot-settings.tsx`、`frontend/app/settings-autosave.ts`、`frontend/compat/settings-center.ts`、`static/settings-workspace.css` | 分类、搜索、Papilot 行式双栏、Agent 图标、窄屏返回与独立滚动；失败重试、保存中新编辑、切页／关闭排空、显式操作未提交保护 |
+| 任务栏配置 | 主进程带修订号配置为权威；修改字段自动保存，本地待保存输入受保护 | frontend/app/taskbar-settings.tsx与taskbar-settings.css；两入口共用严格类型组件及轻量样式预览 | 双窗口同字段冲突选择、失败重试、关闭排空、非冲突字段接收广播、旧响应不覆盖新编辑 |
+| 共享浮层 | 触发器与实际浮层渲染层几何为定位依据 | `frontend/app/overlay.ts`、`frontend/app/papilot-chip-select.tsx`及`papilot-chip-select.css`；主设置和独立任务栏设置共同消费 | 页面／窗口缩放、边缘避让、键盘选中、滚动关闭与焦点恢复 |
+| 重置卡 | 接口返回的数量与逐张 expiresAt；未知与已到期分别保留 | `frontend/compat/lingxi-design.ts`及`static/lingxi-design.css`；浅深预览复用 resetCards | 数量零／未知、时间缺失、数量与明细不齐、上海时区实际到期列表；取消电池图形 |
 
 局部样式留在所属组件；共用数值进入现有Token，页面不得通过更高优先级重复覆盖实例。新增共享逻辑使用严格类型；保留的兼容DOM代码要通过实际入口操作验证。清理生命周期由创建该宿主的模块负责，外壳不提前释放仍留在页面中的实例；替换宿主内容前先释放其旧实例。
 
 每轮只维护受影响操作链：先确定数据／状态／组件责任，完成共享实现及调用方，再检查加载、失败、窄屏、缩放与相关多窗口状态，最后更新规范、浅深预览和覆盖清单。发现旧规则冲突时替换旧条目。尚未迁移的兼容控制器和历史CSS作为明确技术债保留，不宣称一次局部修改完成全项目迁移。
 
-设置采用中性浅灰导航、章节标题与白色设置分组，主标题、设置名称、描述和操作有不同字重与间距。API供应商采用品牌身份与Key数量、Key行列表和底部48px虚线添加入口；新增原区展开紧凑双列表单，查询地址占满一行，名称/Key并排，窄屏单列，错误保留输入。预设供应商品牌标识从官方网站/官方仓库取得，来源、许可和摘要位于static/assets/providers；自定义供应商不冒用品牌。
+设置沿用 Papilot 的双栏、分类搜索、独立滚动及平面行式属性列表；名称与说明在左、控件在右，组间细线分隔。Agent 日志组显示对应 Agent 图标，路径、采集和可见性按行排列，外观主题缩略图及 ChipSelect 复用原实现。普通偏好约350ms防抖后串行保存，保存中新编辑继续排队，失败保留输入并显示重试；切换栏目或关闭前排空，失败留在当前页。备份、恢复、迁移、导入、密钥及授权提交保留显式动作和未提交保护。API供应商采用品牌身份与Key数量、Key行列表和底部虚线添加入口；新增原区展开紧凑双列表单，查询地址占满一行，名称/Key并排，窄屏单列，错误保留输入。预设供应商品牌标识从官方网站/官方仓库取得，来源、许可和摘要位于static/assets/providers；自定义供应商不冒用品牌。
 
-侧栏展开时品牌背景覆盖标识及完整字标，收起时限制在64px轨道内；导航字重500。Codex来源使用单个黑色官方标识，浅色不反白，深色反白；中性选中背景下始终可见。应用和弹窗标题栏40px，窗口圆角仍为4px。更新清理等待首页及检查更新均就绪，已使用的包删除，更新的新包保留。
+侧栏展开时品牌背景覆盖标识及完整字标，收起时限制在64px轨道内；导航字重500。Codex来源使用单个黑色官方标识，浅色不反白，深色反白；中性选中背景下始终可见。更新按钮在头像入口上方独占一行，收起时显示图标，不能覆盖头像及用户名。应用顶栏40px，共享弹窗标题栏48px、圆角12px。更新清理等待首页及检查更新均就绪，已使用的包删除，更新的新包保留。
 
-独立`preview.html`和`preview-dark.html`分别以浅色／深色开始，读取配置和主题切换为本窗口预览，不写Profile或广播覆盖主窗口草稿；嵌入工作台的预览仍沿原显式保存入口。
+独立`preview.html`和`preview-dark.html`分别以浅色／深色开始，读取配置和主题切换为本窗口预览，不写Profile或广播覆盖主窗口输入；设置内的外观控件沿普通偏好自动保存入口，独立预览与持久配置边界分开。
 
 待办引擎选择保留日期精度提示与保存边界；每日价格更新按钮；紧凑居中的价格准备 dialog；目录详细维度与来源缺口。浅深预览共用 preview.ts，价格参考卡展示每日按钮。
 
@@ -57,6 +59,6 @@
 
 `src/shared/design-palette.ts` 是浅深默认颜色来源，`scripts/build_design_tokens.cjs` 生成 `static/design-palette.css`；`static/design-tokens.css` 提供字体、间距、圆角、动作尺寸、投影、动效及兼容语义别名。`src/shared/taskbar-appearance.ts` 在同一调色板上应用任务栏预设、用户覆盖和对比保护，不另存一套默认色。实际数值只在 DESIGN.md 与源头核对，本文件不复制令牌表。
 
-`frontend/app/selects.css` 负责普通选择器：文字可换行，箭头固定右侧，面板消费共享圆角和投影，保留 Portal 生命周期和键盘交互。`static/overview.css` 负责总览主辅列；`static/skill-manager.css` 将技能及提示词局部角色映射到共享语义。`frontend/app/motion.ts` 的页面到达为短整体过渡，滚动路径不隐藏或重播行。预览共用 `frontend/app/preview.ts`，展示合成总览、共享控件与交互状态。
+`frontend/app/selects.css` 负责普通选择器：文字可换行，箭头固定右侧，面板消费共享圆角和投影，保留 Portal 生命周期和键盘交互。Papilot ChipSelect 的独立共享样式位于 `frontend/app/papilot-chip-select.css`，不依赖设置弹窗外壳；普通选择器及 ChipSelect 统一调用 `overlay.ts` 完成实际缩放坐标换算。`static/overview.css` 负责总览主辅列；`static/skill-manager.css` 将技能及提示词局部角色映射到共享语义，并允许 README 长内容换行。`frontend/app/motion.ts` 的页面到达为短整体过渡，业务滚动路径不隐藏或重播行。预览共用 `frontend/app/preview.ts`，展示合成总览、共享控件与交互状态；首屏文案／品牌图形内层允许轻微视差，减少动态效果时归零，滚轮仍正常滚动页面。
 
 兼容 DOM 控制器、专用业务 CSS、历史别名及部分固定尺寸仍存在，不能宣称已完成全源码组件化或全部硬编码迁移。`.impeccable/design.json` schema v2 只补充令牌 schema 无法承载的元信息和独立展示样例，无新增工具依赖。覆盖清单记录范围，运行报告才记录验证结果；本次人工验收取消，不等于通过。真实 OS 窗口、透明背景和有效供应商凭据的验证限制按实际回执保留。

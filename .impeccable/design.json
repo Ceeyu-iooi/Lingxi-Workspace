@@ -1,0 +1,696 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T14:32:53.539667+00:00",
+  "title": "Design System: 灵犀工作坊",
+  "extensions": {
+    "colorMeta": {
+      "shell": {
+        "role": "neutral",
+        "displayName": "浅色 · shell",
+        "canonical": "#f1f4f8",
+        "tonalRamp": [
+          "oklch(15% 0.0022 255.48)",
+          "oklch(26% 0.0044 255.48)",
+          "oklch(37% 0.0044 255.48)",
+          "oklch(49% 0.0044 255.48)",
+          "oklch(61% 0.0044 255.48)",
+          "oklch(73% 0.0044 255.48)",
+          "oklch(85% 0.0044 255.48)",
+          "oklch(95% 0.0022 255.48)"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "浅色 · canvas",
+        "canonical": "#f6f8fb",
+        "tonalRamp": [
+          "oklch(15% 0.0016 258.32)",
+          "oklch(26% 0.0032 258.32)",
+          "oklch(37% 0.0032 258.32)",
+          "oklch(49% 0.0032 258.32)",
+          "oklch(61% 0.0032 258.32)",
+          "oklch(73% 0.0032 258.32)",
+          "oklch(85% 0.0032 258.32)",
+          "oklch(95% 0.0016 258.32)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "浅色 · surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.0000 89.88)",
+          "oklch(26% 0.0000 89.88)",
+          "oklch(37% 0.0000 89.88)",
+          "oklch(49% 0.0000 89.88)",
+          "oklch(61% 0.0000 89.88)",
+          "oklch(73% 0.0000 89.88)",
+          "oklch(85% 0.0000 89.88)",
+          "oklch(95% 0.0000 89.88)"
+        ]
+      },
+      "surface-soft": {
+        "role": "neutral",
+        "displayName": "浅色 · surface-soft",
+        "canonical": "#f2f5f9",
+        "tonalRamp": [
+          "oklch(15% 0.0022 255.47)",
+          "oklch(26% 0.0044 255.47)",
+          "oklch(37% 0.0044 255.47)",
+          "oklch(49% 0.0044 255.47)",
+          "oklch(61% 0.0044 255.47)",
+          "oklch(73% 0.0044 255.47)",
+          "oklch(85% 0.0044 255.47)",
+          "oklch(95% 0.0022 255.47)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "浅色 · ink",
+        "canonical": "#172337",
+        "tonalRamp": [
+          "oklch(15% 0.0146 260.26)",
+          "oklch(26% 0.0291 260.26)",
+          "oklch(37% 0.0291 260.26)",
+          "oklch(49% 0.0291 260.26)",
+          "oklch(61% 0.0291 260.26)",
+          "oklch(73% 0.0291 260.26)",
+          "oklch(85% 0.0291 260.26)",
+          "oklch(95% 0.0146 260.26)"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "浅色 · ink-2",
+        "canonical": "#46566e",
+        "tonalRamp": [
+          "oklch(15% 0.0155 258.34)",
+          "oklch(26% 0.0311 258.34)",
+          "oklch(37% 0.0311 258.34)",
+          "oklch(49% 0.0311 258.34)",
+          "oklch(61% 0.0311 258.34)",
+          "oklch(73% 0.0311 258.34)",
+          "oklch(85% 0.0311 258.34)",
+          "oklch(95% 0.0155 258.34)"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "浅色 · ink-3",
+        "canonical": "#627086",
+        "tonalRamp": [
+          "oklch(15% 0.0135 259.38)",
+          "oklch(26% 0.0269 259.38)",
+          "oklch(37% 0.0269 259.38)",
+          "oklch(49% 0.0269 259.38)",
+          "oklch(61% 0.0269 259.38)",
+          "oklch(73% 0.0269 259.38)",
+          "oklch(85% 0.0269 259.38)",
+          "oklch(95% 0.0135 259.38)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "浅色 · line",
+        "canonical": "#dce3ed",
+        "tonalRamp": [
+          "oklch(15% 0.0055 257.20)",
+          "oklch(26% 0.0109 257.20)",
+          "oklch(37% 0.0109 257.20)",
+          "oklch(49% 0.0109 257.20)",
+          "oklch(61% 0.0109 257.20)",
+          "oklch(73% 0.0109 257.20)",
+          "oklch(85% 0.0109 257.20)",
+          "oklch(95% 0.0055 257.20)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "浅色 · accent",
+        "canonical": "#2563eb",
+        "tonalRamp": [
+          "oklch(15% 0.0753 262.88)",
+          "oklch(26% 0.1506 262.88)",
+          "oklch(37% 0.1506 262.88)",
+          "oklch(49% 0.1506 262.88)",
+          "oklch(61% 0.1506 262.88)",
+          "oklch(73% 0.1506 262.88)",
+          "oklch(85% 0.1506 262.88)",
+          "oklch(95% 0.0753 262.88)"
+        ]
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "浅色 · accent-soft",
+        "canonical": "#eaf0ff",
+        "tonalRamp": [
+          "oklch(15% 0.0074 268.43)",
+          "oklch(26% 0.0148 268.43)",
+          "oklch(37% 0.0148 268.43)",
+          "oklch(49% 0.0148 268.43)",
+          "oklch(61% 0.0148 268.43)",
+          "oklch(73% 0.0148 268.43)",
+          "oklch(85% 0.0148 268.43)",
+          "oklch(95% 0.0074 268.43)"
+        ]
+      },
+      "accent-text": {
+        "role": "primary",
+        "displayName": "浅色 · accent-text",
+        "canonical": "#1d4ed8",
+        "tonalRamp": [
+          "oklch(15% 0.0760 264.38)",
+          "oklch(26% 0.1520 264.38)",
+          "oklch(37% 0.1520 264.38)",
+          "oklch(49% 0.1520 264.38)",
+          "oklch(61% 0.1520 264.38)",
+          "oklch(73% 0.1520 264.38)",
+          "oklch(85% 0.1520 264.38)",
+          "oklch(95% 0.0760 264.38)"
+        ]
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "浅色 · success",
+        "canonical": "#16734b",
+        "tonalRamp": [
+          "oklch(15% 0.0368 159.11)",
+          "oklch(26% 0.0737 159.11)",
+          "oklch(37% 0.0737 159.11)",
+          "oklch(49% 0.0737 159.11)",
+          "oklch(61% 0.0737 159.11)",
+          "oklch(73% 0.0737 159.11)",
+          "oklch(85% 0.0737 159.11)",
+          "oklch(95% 0.0368 159.11)"
+        ]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "浅色 · warning",
+        "canonical": "#925d0d",
+        "tonalRamp": [
+          "oklch(15% 0.0383 69.61)",
+          "oklch(26% 0.0766 69.61)",
+          "oklch(37% 0.0766 69.61)",
+          "oklch(49% 0.0766 69.61)",
+          "oklch(61% 0.0766 69.61)",
+          "oklch(73% 0.0766 69.61)",
+          "oklch(85% 0.0766 69.61)",
+          "oklch(95% 0.0383 69.61)"
+        ]
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "浅色 · danger",
+        "canonical": "#c12b42",
+        "tonalRamp": [
+          "oklch(15% 0.0647 18.25)",
+          "oklch(26% 0.1293 18.25)",
+          "oklch(37% 0.1293 18.25)",
+          "oklch(49% 0.1293 18.25)",
+          "oklch(61% 0.1293 18.25)",
+          "oklch(73% 0.1293 18.25)",
+          "oklch(85% 0.1293 18.25)",
+          "oklch(95% 0.0647 18.25)"
+        ]
+      },
+      "success-soft": {
+        "role": "semantic",
+        "displayName": "浅色 · success-soft",
+        "canonical": "#eaf5ef",
+        "tonalRamp": [
+          "oklch(15% 0.0049 162.47)",
+          "oklch(26% 0.0098 162.47)",
+          "oklch(37% 0.0098 162.47)",
+          "oklch(49% 0.0098 162.47)",
+          "oklch(61% 0.0098 162.47)",
+          "oklch(73% 0.0098 162.47)",
+          "oklch(85% 0.0098 162.47)",
+          "oklch(95% 0.0049 162.47)"
+        ]
+      },
+      "warning-soft": {
+        "role": "semantic",
+        "displayName": "浅色 · warning-soft",
+        "canonical": "#fff4dd",
+        "tonalRamp": [
+          "oklch(15% 0.0113 85.48)",
+          "oklch(26% 0.0227 85.48)",
+          "oklch(37% 0.0227 85.48)",
+          "oklch(49% 0.0227 85.48)",
+          "oklch(61% 0.0227 85.48)",
+          "oklch(73% 0.0227 85.48)",
+          "oklch(85% 0.0227 85.48)",
+          "oklch(95% 0.0113 85.48)"
+        ]
+      },
+      "danger-soft": {
+        "role": "semantic",
+        "displayName": "浅色 · danger-soft",
+        "canonical": "#fff0f2",
+        "tonalRamp": [
+          "oklch(15% 0.0057 8.16)",
+          "oklch(26% 0.0115 8.16)",
+          "oklch(37% 0.0115 8.16)",
+          "oklch(49% 0.0115 8.16)",
+          "oklch(61% 0.0115 8.16)",
+          "oklch(73% 0.0115 8.16)",
+          "oklch(85% 0.0115 8.16)",
+          "oklch(95% 0.0057 8.16)"
+        ]
+      },
+      "dark-shell": {
+        "role": "neutral",
+        "displayName": "雾蓝深色 · shell",
+        "canonical": "#101923",
+        "tonalRamp": [
+          "oklch(15% 0.0084 251.59)",
+          "oklch(26% 0.0168 251.59)",
+          "oklch(37% 0.0168 251.59)",
+          "oklch(49% 0.0168 251.59)",
+          "oklch(61% 0.0168 251.59)",
+          "oklch(73% 0.0168 251.59)",
+          "oklch(85% 0.0168 251.59)",
+          "oklch(95% 0.0084 251.59)"
+        ]
+      },
+      "dark-canvas": {
+        "role": "neutral",
+        "displayName": "雾蓝深色 · canvas",
+        "canonical": "#131e2a",
+        "tonalRamp": [
+          "oklch(15% 0.0099 251.23)",
+          "oklch(26% 0.0198 251.23)",
+          "oklch(37% 0.0198 251.23)",
+          "oklch(49% 0.0198 251.23)",
+          "oklch(61% 0.0198 251.23)",
+          "oklch(73% 0.0198 251.23)",
+          "oklch(85% 0.0198 251.23)",
+          "oklch(95% 0.0099 251.23)"
+        ]
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "雾蓝深色 · surface",
+        "canonical": "#1a2838",
+        "tonalRamp": [
+          "oklch(15% 0.0125 252.39)",
+          "oklch(26% 0.0249 252.39)",
+          "oklch(37% 0.0249 252.39)",
+          "oklch(49% 0.0249 252.39)",
+          "oklch(61% 0.0249 252.39)",
+          "oklch(73% 0.0249 252.39)",
+          "oklch(85% 0.0249 252.39)",
+          "oklch(95% 0.0125 252.39)"
+        ]
+      },
+      "dark-surface-soft": {
+        "role": "neutral",
+        "displayName": "雾蓝深色 · surface-soft",
+        "canonical": "#223247",
+        "tonalRamp": [
+          "oklch(15% 0.0152 255.52)",
+          "oklch(26% 0.0305 255.52)",
+          "oklch(37% 0.0305 255.52)",
+          "oklch(49% 0.0305 255.52)",
+          "oklch(61% 0.0305 255.52)",
+          "oklch(73% 0.0305 255.52)",
+          "oklch(85% 0.0305 255.52)",
+          "oklch(95% 0.0152 255.52)"
+        ]
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "雾蓝深色 · ink",
+        "canonical": "#edf2fa",
+        "tonalRamp": [
+          "oklch(15% 0.0042 259.82)",
+          "oklch(26% 0.0084 259.82)",
+          "oklch(37% 0.0084 259.82)",
+          "oklch(49% 0.0084 259.82)",
+          "oklch(61% 0.0084 259.82)",
+          "oklch(73% 0.0084 259.82)",
+          "oklch(85% 0.0084 259.82)",
+          "oklch(95% 0.0042 259.82)"
+        ]
+      },
+      "dark-ink-2": {
+        "role": "neutral",
+        "displayName": "雾蓝深色 · ink-2",
+        "canonical": "#bbc8da",
+        "tonalRamp": [
+          "oklch(15% 0.0102 256.50)",
+          "oklch(26% 0.0203 256.50)",
+          "oklch(37% 0.0203 256.50)",
+          "oklch(49% 0.0203 256.50)",
+          "oklch(61% 0.0203 256.50)",
+          "oklch(73% 0.0203 256.50)",
+          "oklch(85% 0.0203 256.50)",
+          "oklch(95% 0.0102 256.50)"
+        ]
+      },
+      "dark-ink-3": {
+        "role": "neutral",
+        "displayName": "雾蓝深色 · ink-3",
+        "canonical": "#9cabc1",
+        "tonalRamp": [
+          "oklch(15% 0.0126 257.86)",
+          "oklch(26% 0.0253 257.86)",
+          "oklch(37% 0.0253 257.86)",
+          "oklch(49% 0.0253 257.86)",
+          "oklch(61% 0.0253 257.86)",
+          "oklch(73% 0.0253 257.86)",
+          "oklch(85% 0.0253 257.86)",
+          "oklch(95% 0.0126 257.86)"
+        ]
+      },
+      "dark-line": {
+        "role": "neutral",
+        "displayName": "雾蓝深色 · line",
+        "canonical": "#34465d",
+        "tonalRamp": [
+          "oklch(15% 0.0160 254.85)",
+          "oklch(26% 0.0319 254.85)",
+          "oklch(37% 0.0319 254.85)",
+          "oklch(49% 0.0319 254.85)",
+          "oklch(61% 0.0319 254.85)",
+          "oklch(73% 0.0319 254.85)",
+          "oklch(85% 0.0319 254.85)",
+          "oklch(95% 0.0160 254.85)"
+        ]
+      },
+      "dark-accent": {
+        "role": "primary",
+        "displayName": "雾蓝深色 · accent",
+        "canonical": "#6b9cff",
+        "tonalRamp": [
+          "oklch(15% 0.0542 263.09)",
+          "oklch(26% 0.1085 263.09)",
+          "oklch(37% 0.1085 263.09)",
+          "oklch(49% 0.1085 263.09)",
+          "oklch(61% 0.1085 263.09)",
+          "oklch(73% 0.1085 263.09)",
+          "oklch(85% 0.1085 263.09)",
+          "oklch(95% 0.0542 263.09)"
+        ]
+      },
+      "dark-accent-soft": {
+        "role": "primary",
+        "displayName": "雾蓝深色 · accent-soft",
+        "canonical": "#233b61",
+        "tonalRamp": [
+          "oklch(15% 0.0256 259.24)",
+          "oklch(26% 0.0512 259.24)",
+          "oklch(37% 0.0512 259.24)",
+          "oklch(49% 0.0512 259.24)",
+          "oklch(61% 0.0512 259.24)",
+          "oklch(73% 0.0512 259.24)",
+          "oklch(85% 0.0512 259.24)",
+          "oklch(95% 0.0256 259.24)"
+        ]
+      },
+      "dark-accent-text": {
+        "role": "primary",
+        "displayName": "雾蓝深色 · accent-text",
+        "canonical": "#adc8ff",
+        "tonalRamp": [
+          "oklch(15% 0.0291 264.29)",
+          "oklch(26% 0.0581 264.29)",
+          "oklch(37% 0.0581 264.29)",
+          "oklch(49% 0.0581 264.29)",
+          "oklch(61% 0.0581 264.29)",
+          "oklch(73% 0.0581 264.29)",
+          "oklch(85% 0.0581 264.29)",
+          "oklch(95% 0.0291 264.29)"
+        ]
+      },
+      "dark-success": {
+        "role": "semantic",
+        "displayName": "雾蓝深色 · success",
+        "canonical": "#7bd8af",
+        "tonalRamp": [
+          "oklch(15% 0.0376 163.79)",
+          "oklch(26% 0.0752 163.79)",
+          "oklch(37% 0.0752 163.79)",
+          "oklch(49% 0.0752 163.79)",
+          "oklch(61% 0.0752 163.79)",
+          "oklch(73% 0.0752 163.79)",
+          "oklch(85% 0.0752 163.79)",
+          "oklch(95% 0.0376 163.79)"
+        ]
+      },
+      "dark-warning": {
+        "role": "semantic",
+        "displayName": "雾蓝深色 · warning",
+        "canonical": "#f1c676",
+        "tonalRamp": [
+          "oklch(15% 0.0385 81.88)",
+          "oklch(26% 0.0770 81.88)",
+          "oklch(37% 0.0770 81.88)",
+          "oklch(49% 0.0770 81.88)",
+          "oklch(61% 0.0770 81.88)",
+          "oklch(73% 0.0770 81.88)",
+          "oklch(85% 0.0770 81.88)",
+          "oklch(95% 0.0385 81.88)"
+        ]
+      },
+      "dark-danger": {
+        "role": "semantic",
+        "displayName": "雾蓝深色 · danger",
+        "canonical": "#ff9eac",
+        "tonalRamp": [
+          "oklch(15% 0.0407 10.67)",
+          "oklch(26% 0.0815 10.67)",
+          "oklch(37% 0.0815 10.67)",
+          "oklch(49% 0.0815 10.67)",
+          "oklch(61% 0.0815 10.67)",
+          "oklch(73% 0.0815 10.67)",
+          "oklch(85% 0.0815 10.67)",
+          "oklch(95% 0.0407 10.67)"
+        ]
+      },
+      "dark-success-soft": {
+        "role": "semantic",
+        "displayName": "雾蓝深色 · success-soft",
+        "canonical": "#173d32",
+        "tonalRamp": [
+          "oklch(15% 0.0168 171.65)",
+          "oklch(26% 0.0335 171.65)",
+          "oklch(37% 0.0335 171.65)",
+          "oklch(49% 0.0335 171.65)",
+          "oklch(61% 0.0335 171.65)",
+          "oklch(73% 0.0335 171.65)",
+          "oklch(85% 0.0335 171.65)",
+          "oklch(95% 0.0168 171.65)"
+        ]
+      },
+      "dark-warning-soft": {
+        "role": "semantic",
+        "displayName": "雾蓝深色 · warning-soft",
+        "canonical": "#3b301d",
+        "tonalRamp": [
+          "oklch(15% 0.0122 80.62)",
+          "oklch(26% 0.0243 80.62)",
+          "oklch(37% 0.0243 80.62)",
+          "oklch(49% 0.0243 80.62)",
+          "oklch(61% 0.0243 80.62)",
+          "oklch(73% 0.0243 80.62)",
+          "oklch(85% 0.0243 80.62)",
+          "oklch(95% 0.0122 80.62)"
+        ]
+      },
+      "dark-danger-soft": {
+        "role": "semantic",
+        "displayName": "雾蓝深色 · danger-soft",
+        "canonical": "#432a36",
+        "tonalRamp": [
+          "oklch(15% 0.0145 349.42)",
+          "oklch(26% 0.0291 349.42)",
+          "oklch(37% 0.0291 349.42)",
+          "oklch(49% 0.0291 349.42)",
+          "oklch(61% 0.0291 349.42)",
+          "oklch(73% 0.0291 349.42)",
+          "oklch(85% 0.0291 349.42)",
+          "oklch(95% 0.0145 349.42)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "brand": {
+        "displayName": "品牌字",
+        "purpose": "仅品牌识别；操作文字使用系统 UI 字体。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "popover-light",
+        "value": "0 8px 28px -8px rgb(24 40 65 / .2)",
+        "purpose": "浅色浮层。"
+      },
+      {
+        "name": "dialog-light",
+        "value": "0 20px 60px -16px rgb(24 40 65 / .28)",
+        "purpose": "浅色阻塞窗口。"
+      },
+      {
+        "name": "popover-dark",
+        "value": "0 10px 32px -8px rgb(0 0 0 / .5)",
+        "purpose": "深色浮层。"
+      },
+      {
+        "name": "dialog-dark",
+        "value": "0 24px 64px -16px rgb(0 0 0 / .6)",
+        "purpose": "深色阻塞窗口。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "100ms",
+        "purpose": "按下反馈令牌。"
+      },
+      {
+        "name": "state",
+        "value": "160ms",
+        "purpose": "状态变化令牌。"
+      },
+      {
+        "name": "reveal",
+        "value": "220ms",
+        "purpose": "保留共享令牌；业务滚动不隐藏内容。预览首屏视差由独立内层驱动，减少动态效果时清零。"
+      },
+      {
+        "name": "arrival",
+        "value": "180ms",
+        "purpose": "页面整体短到达过渡。"
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.22, 1, .36, 1)",
+        "purpose": "共享缓出。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "overview-stack",
+        "value": "760px"
+      },
+      {
+        "name": "shell-icon-sidebar",
+        "value": "960px"
+      },
+      {
+        "name": "overview-compact",
+        "value": "1100px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "共享视觉角色的独立展示样例，真实动作由产品组件负责。",
+      "html": "<button type=\"button\" class=\"ds-primary\">保存资料</button>",
+      "css": ".ds-primary{font-family:var(--font-ui,\"Segoe UI\",sans-serif);font-size:var(--text-body,14px);border-radius:var(--radius-control,8px);transition:background-color var(--duration-state,160ms),border-color var(--duration-state,160ms);min-height:var(--action-height,36px);padding:8px 14px;background:var(--accent,#2563eb);color:#fff;border:1px solid transparent;cursor:pointer}.ds-primary:hover{filter:brightness(.96)}.ds-primary:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:3px}.ds-primary:active{transform:translateY(1px)}.ds-primary:disabled{opacity:.45;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "共享视觉角色的独立展示样例，真实动作由产品组件负责。",
+      "html": "<button type=\"button\" class=\"ds-secondary\">保存资料</button>",
+      "css": ".ds-secondary{font-family:var(--font-ui,\"Segoe UI\",sans-serif);font-size:var(--text-body,14px);border-radius:var(--radius-control,8px);transition:background-color var(--duration-state,160ms),border-color var(--duration-state,160ms);min-height:var(--action-height,36px);padding:8px 14px;background:var(--surface,#fff);color:var(--ink,#172337);border:1px solid var(--line,#dce3ed);cursor:pointer}.ds-secondary:hover{filter:brightness(.96)}.ds-secondary:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:3px}.ds-secondary:active{transform:translateY(1px)}.ds-secondary:disabled{opacity:.45;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none}}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "description": "共享视觉角色的独立展示样例，真实动作由产品组件负责。",
+      "html": "<button type=\"button\" class=\"ds-quiet\">保存资料</button>",
+      "css": ".ds-quiet{font-family:var(--font-ui,\"Segoe UI\",sans-serif);font-size:var(--text-body,14px);border-radius:var(--radius-control,8px);transition:background-color var(--duration-state,160ms),border-color var(--duration-state,160ms);min-height:var(--action-height,36px);padding:8px 14px;background:transparent;color:var(--ink-2,#46566e);border:1px solid transparent;cursor:pointer}.ds-quiet:hover{filter:brightness(.96)}.ds-quiet:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:3px}.ds-quiet:active{transform:translateY(1px)}.ds-quiet:disabled{opacity:.45;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-quiet{transition:none}}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "description": "标签与输入分别占位，失败保留输入。",
+      "html": "<label class=\"ds-field\">名称<input placeholder=\"输入名称\" aria-label=\"名称\"></label>",
+      "css": ".ds-field{display:grid;gap:8px;color:var(--ink,#172337);font:14px var(--font-ui,\"Segoe UI\",sans-serif)}.ds-field input{font-family:var(--font-ui,\"Segoe UI\",sans-serif);font-size:var(--text-body,14px);border-radius:var(--radius-control,8px);transition:background-color var(--duration-state,160ms),border-color var(--duration-state,160ms);min-height:36px;padding:8px 12px;border:1px solid var(--line,#dce3ed);background:var(--surface,#fff);color:var(--ink,#172337)}.ds-field input:hover{border-color:var(--ink-3,#627086)}.ds-field input:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:3px}.ds-field input[aria-invalid=true]{border-color:var(--danger,#c12b42)}.ds-field input:disabled{opacity:.5}"
+    },
+    {
+      "name": "Workspace Navigation",
+      "kind": "nav",
+      "description": "中性选中表面与强调图标，保留可见键盘焦点。",
+      "html": "<nav class=\"ds-nav\" aria-label=\"模块\"><button aria-current=\"page\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><path d=\"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z\"/></svg>总览</button><button>项目与待办</button></nav>",
+      "css": ".ds-nav{display:grid;gap:4px;width:220px}.ds-nav button{font-family:var(--font-ui,\"Segoe UI\",sans-serif);font-size:var(--text-body,14px);border-radius:var(--radius-control,8px);transition:background-color var(--duration-state,160ms),border-color var(--duration-state,160ms);display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border:0;background:transparent;color:var(--ink,#172337);text-align:left;font-weight:500}.ds-nav button:hover,.ds-nav button[aria-current=page]{background:var(--color-selected,#f2f5f9)}.ds-nav button[aria-current=page] svg{color:var(--accent,#2563eb)}.ds-nav button:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:3px}.ds-nav button:active{background:var(--surface-soft,#f2f5f9)}"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "description": "明确的选择名称与勾选信号，样例只表示视觉状态。",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"true\">✓ Codex</button>",
+      "css": ".ds-chip{font-family:var(--font-ui,\"Segoe UI\",sans-serif);font-size:var(--text-body,14px);border-radius:var(--radius-control,8px);transition:background-color var(--duration-state,160ms),border-color var(--duration-state,160ms);padding:6px 12px;border:1px solid var(--line,#dce3ed);background:var(--surface,#fff);color:var(--ink,#172337)}.ds-chip[aria-pressed=true]{background:var(--accent-soft,#eaf0ff);color:var(--accent-text,#1d4ed8)}.ds-chip:hover{border-color:var(--accent,#2563eb)}.ds-chip:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:3px}.ds-chip:active{filter:brightness(.96)}"
+    },
+    {
+      "name": "Task Surface",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "待办工作表面，细边无阴影，分析与事项有明确角色。",
+      "html": "<article class=\"ds-card\"><h3>下一步</h3><p>核对需求与资料</p><a href=\"#task\">查看事项</a></article>",
+      "css": ".ds-card{font:var(--text-body,14px) var(--font-ui,\"Segoe UI\",sans-serif);padding:var(--space-6,24px);border:1px solid var(--line,#dce3ed);border-radius:var(--radius-card,12px);background:var(--surface,#fff);color:var(--ink,#172337);box-shadow:none}.ds-card h3{font-size:var(--text-section,16px);margin:0 0 12px;font-weight:600}.ds-card p{color:var(--ink-2,#46566e)}.ds-card a{color:var(--accent-text,#1d4ed8)}.ds-card a:hover{text-decoration-thickness:2px}.ds-card a:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:3px}"
+    },
+    {
+      "name": "Papilot Settings Row",
+      "kind": "custom",
+      "description": "平面行式偏好；自动保存状态单独反馈。样例仅展示视觉，真实保存、重试和切页排空由设置控制器负责。",
+      "html": "<div class=\"ds-pref\"><div class=\"ds-pref-row\"><span>浅色主题预设</span><button type=\"button\" aria-label=\"浅色主题预设\" aria-haspopup=\"listbox\" aria-expanded=\"false\">雾蓝<svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg></button></div><span class=\"ds-pref-status\" role=\"status\">已保存</span></div>",
+      "css": ".ds-pref{font:13px var(--font-ui,\"Segoe UI\",sans-serif);color:var(--ink,#172337);background:var(--surface,#fff)}.ds-pref-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:12px 0;border-bottom:1px solid var(--line,#dce3ed)}.ds-pref-row button{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:0 6px 0 8px;border:1px solid transparent;border-radius:var(--radius-sm,6px);font:500 12px var(--font-ui,\"Segoe UI\",sans-serif);color:var(--ink,#172337);background:var(--surface,#fff);cursor:pointer}.ds-pref-row button svg{color:var(--ink-3,#627086)}.ds-pref-row button:hover{border-color:var(--line,#dce3ed)}.ds-pref-row button:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}.ds-pref-row button:active{background:var(--surface-soft,#f2f5f9)}.ds-pref-row button:disabled{opacity:.6;cursor:default}.ds-pref-status{display:flex;align-items:center;min-height:36px;margin-top:12px;color:var(--ink-2,#46566e);font-size:12px}@media(max-width:480px){.ds-pref-row{flex-wrap:wrap}}"
+    },
+    {
+      "name": "Shared Window",
+      "kind": "custom",
+      "refersTo": "window",
+      "description": "共享窗口以12px圆角和48px标题栏组织用途、正文及关闭入口；主应用顶栏仍为40px。",
+      "html": "<section class=\"ds-window\" aria-label=\"设置窗口示例\"><header class=\"ds-window-head\"><strong>设置</strong><button type=\"button\" aria-label=\"关闭窗口\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" aria-hidden=\"true\"><path d=\"m6 6 12 12M18 6 6 18\"/></svg></button></header><p>普通偏好修改后自动保存。</p></section>",
+      "css": ".ds-window{overflow:hidden;border:1px solid var(--line,#dce3ed);border-radius:var(--window-radius,var(--radius-popover,12px));font:14px var(--font-ui,\"Segoe UI\",sans-serif);color:var(--ink,#172337);background:var(--surface,#fff);box-shadow:var(--elevation-dialog,0 20px 60px -16px rgb(24 40 65 / .28))}.ds-window-head{display:flex;align-items:center;justify-content:space-between;gap:12px;height:var(--window-titlebar-height,48px);padding:0 16px;border-bottom:1px solid var(--line,#dce3ed)}.ds-window-head strong{font-size:15px;font-weight:600;line-height:24px}.ds-window-head button{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:var(--radius-sm,6px);color:var(--ink-2,#46566e);background:transparent;cursor:pointer}.ds-window-head button:hover{color:var(--ink,#172337);background:var(--surface-soft,#f2f5f9)}.ds-window-head button:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}.ds-window-head button:active{background:var(--accent-soft,#eaf0ff)}.ds-window p{margin:0;padding:20px 16px;color:var(--ink-2,#46566e)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "安静的个人工作台",
+    "overview": "灵犀让使用者从当前事项进入工作。白色工作表面、浅灰框架与蓝色动作形成清楚的阅读顺序，雾蓝深色沿用同一套角色。紧凑、可读、稳定的操作界面优先于展陈装饰。\n\n原创双弧连接 Logo 是视觉签名，书法仅用于品牌。相同行为复用控件和状态语义；未知、失败、未授权与明确为零分别呈现。界面调整保留资料、精确金额、权限及未保存草稿边界。",
+    "keyCharacteristics": [
+      "事项先行，辅助分析随后。",
+      "白蓝浅灰与雾蓝深色共用语义角色。",
+      "标准控件、稳定容器与清楚的键盘焦点。",
+      "滚动内容持续可见，动态效果服从操作。"
+    ],
+    "rules": [
+      {
+        "name": "The Role Rule",
+        "body": "页面消费语义变量，颜色改变先修正共享源头；原生任务栏默认色也来自共享调色板，用户已保存的外观覆盖继续有效。",
+        "section": "colors"
+      },
+      {
+        "name": "The Brand Rule",
+        "body": "书法只承担品牌识别，表格、设置、金额和输入使用工作字体。",
+        "section": "typography"
+      },
+      {
+        "name": "The Surface Rule",
+        "body": "卡片不以强阴影争夺注意力；层次由任务顺序、文字和表面共同建立。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do 从共享调色板和语义令牌修正规则源头，再同步规范和预览。",
+      "Do 先呈现工作事项，再呈现辅助分析，窄屏按阅读顺序重排。",
+      "Do 分别表达未知、零、等待、失败和部分覆盖，保留草稿及焦点。",
+      "Do 保持滚动内容可见，提供键盘焦点并尊重减少动态效果。"
+    ],
+    "donts": [
+      "Don't 用重复页面覆盖或另一套主题数值替代共享规则。",
+      "Don't 将书法用于操作内容，或用装饰动画阻碍输入和阅读。",
+      "Don't 向真实 Profile 写合成数据，或改变精确金额和权限边界。",
+      "Don't 将构建成功、协议模拟或取消人工验收写成完整产品验收通过。"
+    ]
+  }
+}

@@ -9,6 +9,28 @@
     let avatar = null, remove = false, imageUrl = null, busy = false, revision = 0, reading = false, avatarReadSequence=0;
     form.addEventListener("input",()=>revision++);
     let wasConnected=form.isConnected;const identityObserver=new MutationObserver(()=>{if(form.isConnected){wasConnected=true;return;}if(wasConnected){avatarReadSequence++;if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl=null;identityObserver.disconnect();}});identityObserver.observe(document.body,{childList:true,subtree:true});
+    let autosave = null;
+    if (!options.create && window.createSettingsAutosave) {
+      const button = form.querySelector('[type=submit]');button.remove();
+      form.insertAdjacentHTML('beforeend','<div class="settings-save-status"><span role="status"></span><button type="button" class="btn ghost" data-autosave-retry hidden>重试</button></div>');
+      const read = () => ({name:form.elements.displayName.value.trim(),avatar,remove});
+      autosave = window.createSettingsAutosave({initial:read(),read,write:async (_,snapshot)=>{
+        if(reading) throw Error('头像正在读取，请稍后重试');
+        if(!form.reportValidity() || !snapshot.name) throw Error('请填写用户名');
+        await options.save?.(snapshot.name,snapshot.avatar,snapshot.remove);
+      },status:(state,error)=>{
+        if(!form.isConnected)return;
+        form.querySelector('[role=status]').textContent=({pending:'等待保存…',saving:'正在保存…',saved:'已保存',error:'保存失败'})[state]||'';
+        form.querySelector('[role=alert]').textContent=error?.message||'';
+        form.querySelector('[data-autosave-retry]').hidden=state!=='error';
+        if(state==='saved')form.querySelectorAll('[data-wb-dirty]').forEach(el=>delete el.dataset.wbDirty);
+      }});
+      form.addEventListener('input',event=>{if(event.target.name==='displayName')autosave.change()});
+      form.querySelector('[data-autosave-retry]').onclick=()=>autosave.flush();
+      const owner=host.closest('.settings-card')||host;
+      owner._wbFlush=autosave.flush;owner._wbUnsaved=autosave.dirty;
+      owner._wbDispose=()=>{autosave.dispose();avatarReadSequence++;if(imageUrl)URL.revokeObjectURL(imageUrl);identityObserver.disconnect()};
+    }
     file.onchange = async () => {
       const selected = file.files[0]; if (!selected) return;
       if (selected.size > 3 * 1024 * 1024) { form.querySelector("[role=alert]").textContent = "头像最大为 3 MB"; file.value = ""; return; }
@@ -16,11 +38,11 @@
       if (imageUrl) URL.revokeObjectURL(imageUrl);
       imageUrl = URL.createObjectURL(selected); image.src = imageUrl; image.hidden = false;
       form.querySelector(".wb-avatar-placeholder").hidden = true; remove = false;
-      const readAvatar = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1]); r.onerror = reject; r.readAsDataURL(selected); }); if(avatarTicket===avatarReadSequence){avatar=readAvatar;reading=false;}
+      const readAvatar = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1]); r.onerror = reject; r.readAsDataURL(selected); }); if(avatarTicket===avatarReadSequence){avatar=readAvatar;reading=false;autosave?.change();}
     };
-    form.querySelector("[data-avatar-remove]").onclick = () => { revision++; avatarReadSequence++;reading=false;avatar = null; remove = true; file.value = ""; image.hidden = true; form.querySelector(".wb-avatar-placeholder").hidden = false; };
+    form.querySelector("[data-avatar-remove]").onclick = () => { revision++; avatarReadSequence++;reading=false;avatar = null; remove = true; file.value = ""; image.hidden = true; form.querySelector(".wb-avatar-placeholder").hidden = false; autosave?.change(); };
     form.onsubmit = async event => {
-      event.preventDefault(); if (busy || reading || !form.reportValidity()) return;
+      event.preventDefault(); if(autosave){void autosave.flush();return;} if (busy || reading || !form.reportValidity()) return;
       const savedRevision=revision;
       busy = true; const button = form.querySelector('[type="submit"]'); button.disabled = true;
       try { await options.save?.(form.elements.displayName.value.trim(), avatar, remove); if(savedRevision===revision)form.querySelectorAll("[data-wb-dirty]").forEach(e=>delete e.dataset.wbDirty); if (imageUrl&&!form.isConnected) URL.revokeObjectURL(imageUrl); }
@@ -49,7 +71,7 @@
     else host.querySelector('[data-profile-connect]').onclick=async()=>{try{const url=new URL(host.querySelector('[data-instance-url]').value);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('请输入不含凭据的 HTTP 或 HTTPS 服务地址');await window.wbLayoutStorage?.flush?.();location.assign(url.href);}catch(e){error(e.message);}};
   }
   async function selectProfile(){
-    if(window.settingsCenter?.close?.()===false)return;
+    if(await window.settingsCenter?.close?.()===false)return;
     const d=document.createElement('dialog');d.className='control-dialog lingxi-profile-selector';d.innerHTML='<div class="onboarding-brand"><img src="assets/lingxi-logo.svg" alt="灵犀"><span>灵犀工作坊</span></div><h1 class="onboarding-heading">选择你的工作空间</h1><div data-profile-cards></div><div class="onboarding-actions"><button class="onboarding-action quiet" data-close>返回工作台</button></div>';document.body.append(d);d.querySelector('[data-close]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();try{await profileCards(d.querySelector('[data-profile-cards]'),true);}catch(e){d.querySelector('[data-profile-cards]').textContent=e.message;}
   }
   function about() {
@@ -65,19 +87,23 @@
     if(window.workbenchDesktop?.floatingSettings){const card=document.createElement('article');card.className='lingxi-about-card';card.innerHTML='<div><h3>任务栏插件</h3><p>任务栏双环，点击查看额度与图表；关闭主窗后继续监测。</p></div><button type="button" class="btn">配置任务栏插件</button>';card.querySelector('button').onclick=()=>window.workbenchDesktop.floatingSettings();host.querySelector('.lingxi-about-cards').append(card);}
     const tray=host.querySelector('[data-tray-setting]'),trayBridge=window.workbenchDesktop||window.workbenchWindowControls;if(tray&&trayBridge){trayBridge.closeState().then(value=>{if(tray.isConnected)tray.checked=value.closeToTray;}).catch(error=>status.textContent=String(error?.message||error));tray.onchange=()=>trayBridge.closeBehavior(tray.checked).catch(error=>{tray.checked=!tray.checked;status.textContent=String(error?.message||error);});}
   }
-  function resetBatteries(host,resetCredits) {
-    const count=Number.isSafeInteger(resetCredits?.availableCount)&&resetCredits.availableCount>=0?resetCredits.availableCount:null;
-    host.innerHTML=`<div class="lingxi-reset-inline"><span>重置卡：${count===null?'--':count}张</span><div class="lingxi-reset-batteries">${count===null?'':Array.from({length:count},(_,i)=>`<span class="lingxi-reset-battery" data-reset-index="${i}" tabindex="0"><span data-battery-gauge></span></span>`).join('')}</div></div>`;
-    const paint=()=>host.querySelectorAll('[data-reset-index]').forEach(node=>{
-      const card=resetCredits?.credits?.[Number(node.dataset.resetIndex)],expires=Number.isFinite(card?.expiresAt)?card.expiresAt*1000:null,granted=Number.isFinite(card?.grantedAt)?card.grantedAt*1000:null;
-      const left=expires===null?null:Math.max(0,expires-Date.now()),percent=left===null||granted===null||expires<=granted?null:Math.min(100,Math.max(0,left/(expires-granted)*100));
-      const duration=left===null?'未返回到期时间':left===0?'已到期':left>=86400000?Math.ceil(left/86400000)+'天后到期':Math.ceil(left/3600000)+'小时后到期';
-      const date=expires===null?'':new Date(expires).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
-      node._expiryInfo={duration,date,percent};
-      node.title=duration+(date?' · '+date:'');node.setAttribute("aria-label",node.title);node.dataset.unknown=String(percent===null);const gauge=node.querySelector("[data-battery-gauge]");window.WorkbenchReact.resetBattery(gauge,{value:percent,label:node.title});gauge.tabIndex=-1;
-      if(!node._expiryTip&&window.usageCharts){node._expiryTip=window.usageCharts.tooltip(node);const show=e=>{const r=node.getBoundingClientRect(),info=node._expiryInfo;node._expiryTip.show({primary:info.duration,date:info.date,rows:info.percent===null?[]:[{label:'剩余有效期',value:info.percent.toFixed(1)+'%',color:'#2563EB'}]},e?.clientX??r.left+r.width/2,e?.clientY??r.top);};node.addEventListener('pointerenter',show);node.addEventListener('pointermove',show);node.addEventListener('focus',()=>show());node.addEventListener('pointerleave',()=>node._expiryTip.hide());node.addEventListener('blur',()=>node._expiryTip.hide());}
-    });
-    paint();return paint;
+  function resetCards(host, resetCredits) {
+    const count = Number.isSafeInteger(resetCredits?.availableCount) && resetCredits.availableCount >= 0 ? resetCredits.availableCount : null;
+    const credits = Array.isArray(resetCredits?.credits) ? resetCredits.credits : [];
+    host.innerHTML = `<div class="lingxi-reset-heading"><span>重置卡</span><strong>${count === null ? '未知' : count + ' 张'}</strong></div><div class="lingxi-reset-expiries"></div>`;
+    const paint = () => {
+      const rows = credits.map(card => {
+        const expires = Number.isFinite(card?.expiresAt) ? card.expiresAt * 1000 : null;
+        const left = expires === null ? null : expires - Date.now();
+        const date = expires === null ? '到期时间未返回' : new Date(expires).toLocaleString('zh-CN', {timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+        const remaining = left === null ? '' : left <= 0 ? '已到期' : left >= 86400000 ? Math.ceil(left / 86400000) + ' 天后到期' : Math.max(1,Math.ceil(left / 3600000)) + ' 小时后到期';
+        return `<div class="lingxi-reset-expiry"><time${expires === null ? '' : ` datetime="${new Date(expires).toISOString()}"`}>${escape(date)}</time><span>${escape(remaining)}</span></div>`;
+      });
+      if (count !== null && count > credits.length) rows.push(`<p class="meta">${count - credits.length} 张卡的到期时间未返回</p>`);
+      if (!rows.length) rows.push(`<p class="meta">${count === 0 ? '暂无可用重置卡' : '到期时间未返回'}</p>`);
+      host.querySelector('.lingxi-reset-expiries').innerHTML = rows.join('');
+    };
+    paint(); return paint;
   }
   async function login(host, completed = () => {}) {
     host.innerHTML='<div class="lingxi-codex-login"><h2>读取本机 Codex 登录凭据</h2><p class="meta">授权灵犀只读本机已有登录，用于查询额度、Credit 与重置卡。</p><div class="control-actions"><button type="button" class="onboarding-action" data-authorize>授权读取</button><button type="button" class="onboarding-action quiet" data-revoke>撤销授权</button></div><p data-login-status role="status"></p></div>';
@@ -120,7 +146,7 @@
     }
     else if(!bar.textContent.trim() || bar.dataset.view!==location.hash.split('/')[1]){const label=document.querySelector('#nav a.on .nav-label')?.textContent||"工作台";bar.textContent=label;bar.dataset.view=location.hash.split('/')[1]||"overview";}
   }
-  window.LingxiDesign = { profileCards, selectProfile, resetBatteries, mountAbout, profileMenuMarkup, connectButton, identity, about, login, tooltipMarkup, header, escape };
+  window.LingxiDesign = { profileCards, selectProfile, resetCards, mountAbout, profileMenuMarkup, connectButton, identity, about, login, tooltipMarkup, header, escape };
   const ready=()=>{const main=document.getElementById("main");if(!main)return;let scheduled=false;new MutationObserver(()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;header();});}).observe(main,{childList:true,subtree:true,attributes:true,attributeFilter:["class","aria-selected","aria-pressed"]});header();};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready,{once:true});else queueMicrotask(ready);
 })();

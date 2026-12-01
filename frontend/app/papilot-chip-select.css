@@ -1,0 +1,31 @@
+/* Papilot ChipSelect (MIT); shared by main and independent settings windows. */
+:where(.chip-select,.select-list){--r:var(--radius-sm,6px);--r-lg:var(--radius-popover,12px);--text:var(--ink);--text-3:var(--ink-3);--bg:var(--surface);--bg-muted:var(--surface-soft);--menu-bg:var(--surface);--menu-text:var(--ink);--menu-text-3:var(--ink-3);--menu-line:var(--line);--menu-hover:var(--surface-soft);--menu-shadow:var(--elevation-popover);--ease:var(--ease-out,cubic-bezier(.2,.7,.2,1))}
+.chip-select{position:relative;display:inline-flex;align-items:center;gap:6px;height:24px;max-width:240px;min-width:0;padding:0 6px 0 8px;border:1px solid transparent;border-radius:var(--r);font-size:12px;font-weight:500;text-align:left;color:var(--text);background:var(--bg);cursor:pointer;transition:border-color .15s,background-color .15s}
+.chip-select:hover:not(:disabled),.chip-select[aria-expanded=true]{border-color:var(--line);background-color:var(--bg)}
+.chip-select:focus-visible{outline:none;border-color:var(--accent);box-shadow:none}
+.chip-select>svg{flex:none;color:var(--text-3)}
+.chip-select>svg:last-child{margin-left:auto;transition:transform .15s var(--ease)}
+.chip-select[aria-expanded=true]>svg:last-child{transform:rotate(180deg)}
+.chip-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip-select:disabled{opacity:.6}
+.chip-select.field-select{display:flex;width:100%;max-width:none;height:28px;margin-top:4px;padding:0 8px;border-color:transparent;border-radius:var(--r);font-size:12px;font-weight:400;background:var(--bg-muted)}
+.select-anchor{display:contents}
+.chip-select.zoom-chip{min-width:calc(5ch + 32px);justify-content:space-between;font-variant-numeric:tabular-nums;height:24px;padding:0 6px 0 8px;border-radius:var(--r);border-color:transparent;font-size:12px;color:var(--text);box-shadow:none;background:var(--bg-muted)}
+.chip-select.zoom-chip:hover:not(:disabled),.chip-select.zoom-chip[aria-expanded=true]{background:var(--bg-muted);border-color:var(--line)}
+.select-list{position:fixed;inset:auto;margin:0;padding:6px;min-width:210px;max-width:min(380px,calc(100vw - 16px));border:0;border-radius:var(--r-lg);background:var(--menu-bg);color:var(--menu-text);box-shadow:var(--menu-shadow);font-size:12px}
+.select-list:popover-open{display:flex;flex-direction:column;gap:1px;animation:none}
+.select-list .menu-check{display:inline-flex;width:16px;color:currentColor}
+.select-list .menu-label{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.select-list .menu-label,.select-list .menu-detail{white-space:nowrap;text-overflow:ellipsis}
+.select-list{min-width:160px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.select-list .select-group{display:flex;flex-direction:column;gap:1px}
+.select-list .select-group+.select-group{margin-top:4px;padding-top:4px;border-top:1px solid var(--menu-line)}
+.select-list .select-group-label{padding:6px 8px 3px 32px;font-size:11px;font-weight:500;letter-spacing:0;color:var(--menu-text-3)}
+.select-list .select-option{display:flex;flex:none;align-items:center;gap:8px;min-height:28px;padding:4px 8px;border-radius:var(--r);cursor:pointer;user-select:none}
+.select-list .select-option.active{background:var(--menu-hover);color:var(--menu-text)}
+.select-list .select-option[aria-selected=true] .menu-label{font-weight:500}
+.select-list .select-option[aria-disabled]{opacity:.45;cursor:default}
+.select-list .select-option .menu-label{white-space:nowrap}
+.select-list .select-detail{overflow:hidden;font-size:11px;font-weight:400;color:var(--menu-text-3);text-overflow:ellipsis;white-space:nowrap}
+.select-list .select-swatch{flex:none;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 18%,transparent)}
+.chip-select>.select-swatch{width:14px;height:14px}

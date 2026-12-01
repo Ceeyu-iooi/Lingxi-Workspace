@@ -2,6 +2,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from './papilot-settings-icons';
 import { viewOf, isNode } from './owner-window';
+import { placePopup } from './overlay';
+import './papilot-chip-select.css';
 
 // A swatch is any CSS background: a color, or a gradient for a two-tone theme.
 export interface SelectOption { value: string; label: string; detail?: string; swatch?: string; group?: string; disabled?: boolean }
@@ -49,12 +51,9 @@ export function ChipSelect({ label, value, options, onChange, disabled, icon, cl
   function position() {
     const panel = list.current!, rect = trigger.current!.getBoundingClientRect();
     anchorPosition.current = { left: rect.left, top: rect.top };
-    panel.style.minWidth = `${rect.width}px`;
-    const below = viewOf(panel).innerHeight - rect.bottom - 14, above = rect.top - 14, up = below < Math.min(panel.scrollHeight, 240) && above > below;
-    panel.style.maxHeight = `${Math.max(120, Math.min(360, up ? above : below))}px`;
-    const left = rect.left + rect.width / 2 > viewOf(panel).innerWidth / 2 ? rect.right - panel.offsetWidth : rect.left;
-    panel.style.left = `${Math.max(8, Math.min(left, viewOf(panel).innerWidth - panel.offsetWidth - 8))}px`;
-    panel.style.top = `${up ? rect.top - panel.offsetHeight - 6 : rect.bottom + 6}px`;
+    panel.style.minWidth = '0';
+    panel.style.maxHeight = '360px';
+    placePopup(panel, trigger.current!, Math.max(rect.width, 180));
   }
   function show(start = selected) {
     if (disabled || !list.current) return;

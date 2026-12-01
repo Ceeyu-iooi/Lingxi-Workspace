@@ -1,4 +1,5 @@
 import "./taskbar-settings-host";
+import "./settings-autosave";
 import "./startup";
 
 import "./motion";

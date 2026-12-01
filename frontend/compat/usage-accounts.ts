@@ -271,7 +271,7 @@ import {quotaWindows as readQuotaWindows} from "../../src/shared/usage-presentat
     const account=state.liveAccount||selected?.snapshot||{},quota=account.quota||{},bucket=quota.rateLimitsByLimitId?.codex||quota.rateLimits||{},credits=bucket.credits||quota.credits,resets=quota.rateLimitResetCredits;
     const balance=credits?.balance,text=credits?.unlimited?'不限额':balance!=null&&balance!==''&&Number.isFinite(Number(balance))?Number(balance).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}):'--';
     const credit=grid.querySelector('[data-credit]');if(credit.textContent!==text||state.animateEntry){window.workbenchDesign?.number(credit,text,state.animateEntry);}
-    const resetSignature=JSON.stringify(resets||null);if(state.resetSignature!==resetSignature){state.resetSignature=resetSignature;state.paintReset=window.LingxiDesign.resetBatteries(grid.querySelector('[data-reset-card-host]'),resets);}
+    const resetSignature=JSON.stringify(resets||null);if(state.resetSignature!==resetSignature){state.resetSignature=resetSignature;state.paintReset=window.LingxiDesign.resetCards(grid.querySelector('[data-reset-card-host]'),resets);}
     state.root.querySelector('[data-codex-error]').dataset.pending=String(!!(account.pending||account.refreshing));
     state.root.querySelector('[data-codex-error]').textContent=account.pending?'正在读取账户…':account.refreshing?'正在刷新，先显示上次结果':account.unavailable?.quota || (account.stale?'账户刷新失败，显示上次读取结果':'');
   }
