@@ -1,4 +1,4 @@
-import { formatCount, formatRate } from "../../src/shared/session-usage";
+import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/session-usage";
 // @ts-nocheck
 // Compatibility controller: retain the validated interactions during the React migration.
 (() => {
@@ -98,6 +98,7 @@ import { formatCount, formatRate } from "../../src/shared/session-usage";
     const previous=counters.get(el), signature=JSON.stringify([value,raw,suffix,el.dataset.currency]);
     if(!replay&&previous===signature)return;
     counters.set(el,signature);
+    if(typeof value==="string"&&/^\d+$/.test(value)){el.dataset.value=value;el.textContent=formatCount(value)+suffix;return;}
     el.dataset.value=Number.isFinite(value)?String(value):"";
     const format=v=>(Number.isFinite(v)?raw==="money"?money(v,el.dataset.currency):raw?full(Math.round(v)):fmt(Math.round(v)):"—")+suffix;
     if(raw)el.style.setProperty("--number-chars",String(format(value).length));
@@ -138,7 +139,7 @@ import { formatCount, formatRate } from "../../src/shared/session-usage";
   }
   function init(root) {
     if (states.has(root)) return states.get(root);
-    root.innerHTML = `<div class="usage-lifetime">${["累计 Token", "单日峰值 Token", "当前连续", "最长连续"].map((label, i) => `<div><strong data-lifetime="${i}">—</strong><span class="usage-lifetime-caption">${label}</span></div>`).join("")}</div><div class="usage-summary">${["范围内已知 Token", "输入（含缓存）", "输出（含推理）", "缓存命中", "请求数"].map((label, i) => `<div><span>${label}</span><strong data-summary="${i}">—</strong><small class="usage-unit"></small></div>`).join("")}</div><section class="control-section usage-activity"><div class="section-title"><h3>Token 活动</h3><div class="usage-heat-modes" role="group" aria-label="活动统计方式">${[
+    root.innerHTML = `<div class="usage-lifetime">${["累计 Token", "单日峰值 Token", "当前连续", "最长连续"].map((label, i) => `<div><strong data-lifetime="${i}">—</strong><span class="usage-lifetime-caption">${label}</span></div>`).join("")}</div><div class="usage-summary">${["范围内统计 Token", "输入（含缓存）", "输出（含推理）", "缓存命中", "请求数"].map((label, i) => `<div><span>${label}</span><strong data-summary="${i}">—</strong><small class="usage-unit"></small></div>`).join("")}</div><section class="control-section usage-activity"><div class="section-title"><h3>Token 活动</h3><div class="usage-heat-modes" role="group" aria-label="活动统计方式">${[
       ["day", "每日"],
       ["week", "每周"],
       ["total", "累计"],
@@ -743,7 +744,7 @@ import { formatCount, formatRate } from "../../src/shared/session-usage";
     const center = q(".usage-donut strong", root);
     number(
       center,
-      pieRows.reduce((sum, r) => sum + r.total, 0),
+      window.usageCharts.sum(pieRows.map(r=>r.total)),
       cash ? "money" : false,
     );
     center.style.visibility = pieRows.length ? "visible" : "hidden";
@@ -811,7 +812,7 @@ import { formatCount, formatRate } from "../../src/shared/session-usage";
       const rate=row=>row.cacheCoverage<1&&row.cacheHitRate!=null?"已知 "+formatRate(row.cacheHitRate):formatRate(row.cacheHitRate);
       const date=value=>value?dateFormat.format(new Date(value)):"—";
       let sort=[1,-1];
-      const cells=row=>`<td title="${formatCount(row.total)}">${compactCount(row.total)}</td><td>${formatCount(row.requests)}</td><td>${rate(row)}</td><td>${date(row.lastAt)}</td>`;
+      const cells=row=>`<td title="${e(tokenCountTitle(row))}">${compactCount(row.total)}</td><td>${formatCount(row.requests)}</td><td>${rate(row)}</td><td>${date(row.lastAt)}</td>`;
       const toggle=(id,title)=>`<button type="button" class="usage-session-toggle" data-session-toggle="${e(id)}" aria-expanded="${expanded.has(id)}" title="${e(title)}"><span aria-hidden="true">›</span><span>${e(title)}</span></button>`;
       const models=rows=>{
         const peak=Math.max(1,...rows.map(model=>Number(model.total)||0));
@@ -877,7 +878,7 @@ import { formatCount, formatRate } from "../../src/shared/session-usage";
           "时间",
           "Agent",
           "实际模型 / 请求模型",
-          cash ? (state.scope==="codex"||state.scope==="api"?"API 参考费用":"费用（官方价）") : "Token",
+          cash ? (state.scope==="codex"||state.scope==="api"?"API 参考费用":"费用（官方价）") : "统计 Token",
           "状态",
           "耗时",
         ]
@@ -895,7 +896,7 @@ import { formatCount, formatRate } from "../../src/shared/session-usage";
                   ? "API 等价值 · 实验"
                   : "费用合计 · 官方价",
               ]
-            : ["输入", "输出", "缓存", "推理", "Token"]),
+            : ["输入", "输出", "缓存", "推理", "统计 Token"]),
           "请求 / 失败",
         ];
     const [column,direction]=section._sort||[0,-1];
@@ -914,8 +915,8 @@ import { formatCount, formatRate } from "../../src/shared/session-usage";
     const amount = (row, k) =>
       row.unknownFields?.[k] === row.requests && row.requests
         ? "—"
-        : Number.isFinite(row[k])
-          ? fmt(row[k])
+        : row[k]!=null
+          ? formatCount(row[k])
           : "—";
     const valueCell = (r) => {
       const total = index
@@ -934,7 +935,7 @@ import { formatCount, formatRate } from "../../src/shared/session-usage";
     const html = rows
       .map(
         (r) =>
-          `<tr data-model="${e(r.model)}" data-at="${e(r.at)}" data-total="${r.total ?? ""}">${index ? `<td>${e(timestampFormat.format(new Date(r.at)))}</td><td>${e(r.agent)}</td><td>${e(r.model)}${r.requested_model ? `<br><small>${e(r.requested_model)}</small>` : ""}</td><td title="${Number.isFinite(r.total) ? full(r.total) + " Token" : "未返回用量"}">${amount(r, "total")}</td><td>${r.status === "error" ? "失败" : "已记录"}</td><td>${r.duration_ms ? fmt(r.duration_ms) + " ms" : "—"}</td>` : `<td>${r.at ? e(dateFormat.format(new Date(r.at))) : "—"}</td><td>${e(r.source === "official-api" ? "官方 API" : r.source)}${r.agent ? " / " + e(r.agent) : ""}</td><td><span class="usage-model-cell"><span>${e(r.provider)}<br><small>${e(r.model)}</small></span></span></td>${["input", "output", "cached", "reasoning", "total"].map((k) => `<td title="${Number.isFinite(r[k]) ? full(r[k]) : "未返回"}">${amount(r, k)}</td>`).join("")}<td>${s.aggregated ? (Number.isFinite(r.platformRequests) ? fmt(r.platformRequests) : "—") : fmt(r.requests) + " / " + fmt(r.failures)}</td>`}</tr>`,
+          `<tr data-model="${e(r.model)}" data-at="${e(r.at)}" data-total="${r.total ?? ""}">${index ? `<td>${e(timestampFormat.format(new Date(r.at)))}</td><td>${e(r.agent)}</td><td>${e(r.model)}${r.requested_model ? `<br><small>${e(r.requested_model)}</small>` : ""}</td><td title="${e(tokenCountTitle(r))}">${amount(r, "total")}</td><td>${r.status === "error" ? "失败" : "已记录"}</td><td>${r.duration_ms ? fmt(r.duration_ms) + " ms" : "—"}</td>` : `<td>${r.at ? e(dateFormat.format(new Date(r.at))) : "—"}</td><td>${e(r.source === "official-api" ? "官方 API" : r.source)}${r.agent ? " / " + e(r.agent) : ""}</td><td><span class="usage-model-cell"><span>${e(r.provider)}<br><small>${e(r.model)}</small></span></span></td>${["input", "output", "cached", "reasoning", "total"].map((k) => `<td title="${e(k==="total"?tokenCountTitle(r):formatCount(r[k]))}">${amount(r, k)}</td>`).join("")}<td>${s.aggregated ? (Number.isFinite(r.platformRequests) ? fmt(r.platformRequests) : "—") : fmt(r.requests) + " / " + fmt(r.failures)}</td>`}</tr>`,
       )
       .join("");
     const signature = JSON.stringify([html, cash, valued?.costCurrency]);
@@ -1081,7 +1082,8 @@ import { formatCount, formatRate } from "../../src/shared/session-usage";
     all("[data-summary]", root).forEach((el, i) => {
       number(el, summary[i], true, "", entering);
       el.nextElementSibling.textContent =
-        summary[i] >= 10000 ? fmt(summary[i]) : "";
+        summary[i] >= 10000 ? formatCount(summary[i]) : "";
+      if(i===0)el.title=tokenCountTitle(s.summary);
     });
     const mainBound = performance.now();
     heat(root, state, entering);

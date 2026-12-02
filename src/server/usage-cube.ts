@@ -1,6 +1,7 @@
 import { ExactSum } from './exact-sum.ts';
 import {compactEventProjection} from './usage-storage.ts';
 import { type ProfileStore, type JsonObject, encode, parseExact } from './profile.ts';
+import {usageView, TOKEN_BASIS} from '../shared/usage-metrics.ts';
 import { FIELDS, addDays } from './usage-summary.ts';
 import { isLocalAgent, localAgentIds } from '../shared/local-agent-sources.ts';
 /** Incremental daily summaries; raw events and their evidence remain authoritative. */
@@ -8,9 +9,10 @@ export class UsageCube {
  constructor(private profile:ProfileStore){
   const db=profile.db;db.exec(`CREATE TABLE IF NOT EXISTS usage_cube(owner TEXT,source TEXT,day TEXT,dims TEXT,payload TEXT,PRIMARY KEY(owner,source,day,dims));CREATE TABLE IF NOT EXISTS usage_dirty(owner TEXT,source TEXT,day TEXT,PRIMARY KEY(owner,source,day));CREATE TABLE IF NOT EXISTS usage_cube_meta(owner TEXT PRIMARY KEY);`);
   for(const op of ['INSERT','UPDATE','DELETE']){const row=op==='DELETE'?'OLD':'NEW';db.exec(`CREATE TRIGGER IF NOT EXISTS cube_${op.toLowerCase()} AFTER ${op} ON events BEGIN INSERT OR IGNORE INTO usage_dirty VALUES(${row}.owner,${row}.source,date(${row}.at,'+8 hours'));${op==='UPDATE'?"INSERT OR IGNORE INTO usage_dirty VALUES(OLD.owner,OLD.source,date(OLD.at,'+8 hours'));":''} END;`);}
-  db.exec("CREATE TABLE IF NOT EXISTS usage_cube_cache_pairs(owner TEXT PRIMARY KEY)");
+  db.exec("CREATE TABLE IF NOT EXISTS usage_cube_cache_pairs(owner TEXT PRIMARY KEY,version INTEGER NOT NULL DEFAULT 1)");
+  if(!(db.prepare('PRAGMA table_info(usage_cube_cache_pairs)').all() as JsonObject[]).some(column=>column.name==='version'))db.exec('ALTER TABLE usage_cube_cache_pairs ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
   profile.transaction(()=>{
-   if(db.prepare('INSERT OR IGNORE INTO usage_cube_cache_pairs VALUES(?)').run(profile.owner).changes)this.invalidate();
+   if(db.prepare('SELECT version FROM usage_cube_cache_pairs WHERE owner=?').get(profile.owner)?.version!==2){this.invalidate();db.prepare('INSERT INTO usage_cube_cache_pairs(owner,version) VALUES(?,2) ON CONFLICT(owner) DO UPDATE SET version=2').run(profile.owner);}
   });
   let sequence=0;const sums=new Map<number,ExactSum>();db.aggregate('lingxi_exact_sum',{useBigIntArguments:true,start:()=>{const id=++sequence;sums.set(id,new ExactSum());return id;},step:(id:number|bigint,value:any)=>{const key=Number(id);if(value!=null)sums.get(key)!.add(value);return key;},result:(id:number|bigint)=>{const key=Number(id),result=sums.get(key)!.result();sums.delete(key);return result;}});
  }
@@ -18,7 +20,7 @@ export class UsageCube {
  flush(){
   const p=this.profile,db=p.db,dirty=db.prepare('SELECT source,day FROM usage_dirty WHERE owner=?').all(p.owner) as JsonObject[];
   if(!dirty.length)return;
-  const fields=FIELDS.map(key=>`COALESCE(SUM(e.${key}),0) AS ${key},SUM(e.${key} IS NULL) AS missing_${key}`).join(',');
+  const fields=FIELDS.map(key=>{const expression=key==='total'?'CASE WHEN e.cached IS NOT NULL AND e.total>=e.cached THEN e.total-e.cached END':key==='fullTotal'?'e.total':'e.'+key;return `COALESCE(${key==='total'?'lingxi_exact_sum':'SUM'}(${expression}),0) AS ${key},SUM((${expression}) IS NULL) AS missing_${key}`}).join(',');
   const both = "e.input IS NOT NULL AND e.cached IS NOT NULL";
   const paired = (sum: string) => ["input","cached"].map(key =>
     `${sum}(CASE WHEN ${both} THEN e.${key} ELSE 0 END) AS paired_${key}`).join(",");
@@ -31,7 +33,7 @@ export class UsageCube {
   this.flush();const p=this.profile,where=['owner=?'],args:any[]=[p.owner];
   if(isLocalAgent(scope)){where.push('source=?');args.push(scope);}
   else if(scope==='api'){where.push('source NOT IN ('+localAgentIds.map(()=>'?').join(',')+')');args.push(...localAgentIds);}
-  return p.db.prepare('SELECT day,payload FROM usage_cube WHERE '+where.join(' AND ')+' ORDER BY day DESC').all(...args).map((saved:any)=>{const r=parseExact(saved.payload),base:any={source:r.source,agent:r.agent,provider:r.provider,model:r.model,project:r.project,connection_id:r.connection_id,at:r.at,local_date:saved.day,granularity:'summary',status:'observed',_aggregate:{observations:r.observations,pairedInput:r.paired_input,pairedCached:r.paired_cached,pairedRequests:r.paired_requests,failures:r.failures,unknownFields:Object.fromEntries(FIELDS.map(key=>[key,r['missing_'+key]])),unknown:r.missing_total}};
+  return p.db.prepare('SELECT day,payload FROM usage_cube WHERE '+where.join(' AND ')+' ORDER BY day DESC').all(...args).map((saved:any)=>{const r=parseExact(saved.payload),base:any={tokenBasis:TOKEN_BASIS,source:r.source,agent:r.agent,provider:r.provider,model:r.model,project:r.project,connection_id:r.connection_id,at:r.at,local_date:saved.day,granularity:'summary',status:'observed',_aggregate:{observations:r.observations,pairedInput:r.paired_input,pairedCached:r.paired_cached,pairedRequests:r.paired_requests,failures:r.failures,unknownFields:Object.fromEntries(FIELDS.map(key=>[key,r['missing_'+key]])),unknown:r.missing_total}};
    for(const key of FIELDS){const n=BigInt(r[key]);base[key]=n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):n;}
    const name=(currency||'').toLowerCase(),reason=r[name+'_reason'];base.currency=currency||r.actual_currency;base.cost=currency?r[name+'_cost']:r.actual_cost;base.valueParts=currency?Object.fromEntries(['input','cached','write','output'].map(key=>[key,r[name+'_'+key]])):{};base._aggregate.costUnknown=currency?r[name+'_unknown']:r.actual_unknown;base._aggregate.pricedRequests=r.observations-base._aggregate.costUnknown;base._aggregate.valueIssues=currency&&reason&&reason!=='priced'?{[reason]:base._aggregate.costUnknown}:{};
    return base;
@@ -39,7 +41,7 @@ export class UsageCube {
  }
  recent(params:JsonObject,range:{start:string;end:string}):JsonObject[]{
   const where=['owner=?','at>=?','at<?',"source NOT IN ('codex-cumulative','unverified')","NOT(source='codex' AND id LIKE 'codex:%' AND id NOT LIKE 'codex:v4:%')"],args:any[]=[this.profile.owner,addDays(range.start,-1)+'T16:00:00',range.end+'T16:00:00'];
-  if(['codex','zcode','dsh'].includes(params.scope)){where.push('source=?');args.push(params.scope);}else if(params.scope==='api')where.push("source NOT IN ('codex','zcode','dsh')");for(const key of ['source','provider','project','connection_id'])if(params[key]){where.push(key+'=?');args.push(params[key]);}const models=params.models|| (params.model?[params.model]:[]);if(models.length){where.push('model IN ('+models.map(()=>'?').join(',')+')');args.push(...models);}
-  return this.profile.db.prepare('SELECT * FROM events WHERE '+where.join(' AND ')+' ORDER BY at DESC'+(params.include_all?'':' LIMIT 100')).safeIntegers().all(...args).map((row:JsonObject)=>Object.fromEntries(Object.entries(row).filter(([key])=>key!=='owner').map(([key,value])=>[key,typeof value==='bigint'&&value<=BigInt(Number.MAX_SAFE_INTEGER)?Number(value):value])));
+  if(isLocalAgent(params.scope)){where.push('source=?');args.push(params.scope);}else if(params.scope==='api'){where.push('source NOT IN ('+localAgentIds.map(()=>'?').join(',')+')');args.push(...localAgentIds);}for(const key of ['source','provider','project','connection_id'])if(params[key]){where.push(key+'=?');args.push(params[key]);}const models=params.models|| (params.model?[params.model]:[]);if(models.length){where.push('model IN ('+models.map(()=>'?').join(',')+')');args.push(...models);}
+  return this.profile.db.prepare('SELECT * FROM events WHERE '+where.join(' AND ')+' ORDER BY at DESC'+(params.include_all?'':' LIMIT 100')).safeIntegers().all(...args).map((row:JsonObject)=>Object.fromEntries(Object.entries(row).filter(([key])=>key!=='owner').map(([key,value])=>[key,typeof value==='bigint'&&value<=BigInt(Number.MAX_SAFE_INTEGER)?Number(value):value]))).map(usageView);
  }
 }

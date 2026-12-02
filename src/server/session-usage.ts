@@ -1,3 +1,4 @@
+import { usageView } from "../shared/usage-metrics.ts";
 import { ExactSum } from "./exact-sum.ts";
 import {
   FIELDS,
@@ -29,6 +30,7 @@ const emptyUnknown = (): SessionUsageUnknown => ({
   cached: 0,
   reasoning: 0,
   total: 0,
+  fullTotal: 0,
 });
 
 type Bucket = {
@@ -48,6 +50,7 @@ type Bucket = {
   cached: bigint | null;
   reasoning: bigint | null;
   total: bigint | null;
+  fullTotal: bigint | null;
   unknown: SessionUsageUnknown;
   observed: number;
   /** cached sum over rows that also reported input: the only measurable share. */
@@ -70,8 +73,10 @@ type ModelTotal = {
   input: bigint | null;
   cached: bigint | null;
   total: bigint | null;
+  fullTotal: bigint | null;
   requests: number;
   unknownTotal: boolean;
+  unknownFullTotal: boolean;
 };
 
 function bucket(session: string): Bucket {
@@ -92,6 +97,7 @@ function bucket(session: string): Bucket {
     cached: null,
     reasoning: null,
     total: null,
+    fullTotal: null,
     unknown: emptyUnknown(),
     observed: 0,
     rateCached: 0n,
@@ -131,15 +137,18 @@ function addRow(b: Bucket, row: JsonObject, currency: string, requests: number) 
           input: null,
           cached: null,
           total: null,
+          fullTotal: null,
           requests: 0,
           unknownTotal: false,
+          unknownFullTotal: false,
         }),
       );
     modelTotal.requests += requests;
-    for (const key of ["input", "cached", "total"] as const) {
+    for (const key of ["input", "cached", "total", "fullTotal"] as const) {
       const value = row[key];
       if (value != null) modelTotal[key] = (modelTotal[key] ?? 0n) + BigInt(value);
       else if (key === "total") modelTotal.unknownTotal = true;
+      else if(key === "fullTotal")modelTotal.unknownFullTotal = true;
     }
     const at = typeof row.at === "string" ? row.at : "";
     if (at && (!b.firstAt || at < b.firstAt)) b.firstAt = at;
@@ -152,6 +161,7 @@ function addRow(b: Bucket, row: JsonObject, currency: string, requests: number) 
       ["cached", "cached"],
       ["reasoning", "reasoning"],
       ["total", "total"],
+      ["fullTotal", "fullTotal"],
     ] as const) {
       const value = row[key];
       if (value == null) {
@@ -237,7 +247,8 @@ export function aggregateSessions(
       else if (row.project && !inheritedProjects.has(root)) inheritedProjects.set(root,row.project);
     }
   }
-  for (const row of treeRows ?? rows) {
+  for (const sourceRow of treeRows ?? rows) {
+    const row=usageView(sourceRow);
     if (typeof row.local_date !== "string" || row.local_date < start || row.local_date > end) continue;
     summary.add(row);
     const recordedSession = typeof row.session === "string" ? row.session.trim() : "";
@@ -292,6 +303,7 @@ export function aggregateSessions(
         cached: countOut(b.cached),
         reasoning: countOut(b.reasoning),
         total: countOut(b.unknown.total ? null : b.total),
+        fullTotal: countOut(b.unknown.fullTotal ? null : b.fullTotal),
         unknownFields: b.unknown,
         cacheHitRate: cacheHitRate != null && Number.isFinite(cacheHitRate) ? cacheHitRate : null,
         cacheCoverage,
@@ -303,6 +315,7 @@ export function aggregateSessions(
             input: countOut(entry.input),
             cached: countOut(entry.cached),
             total: countOut(entry.unknownTotal ? null : entry.total),
+            fullTotal: countOut(entry.unknownFullTotal ? null : entry.fullTotal),
             cacheHitRate:
               entry.input != null && entry.cached != null && entry.input > 0n
                 ? Number(entry.cached) / Number(entry.input)
@@ -379,9 +392,10 @@ export function aggregateSessions(
     timezone: "Asia/Shanghai",
     sessions: options.projectTree ? [] : sessionRows.slice(0, limit),
     ...(options.projectTree ? {projects: [...projects].map(([project, group]) => {
-      let total = 0n, unknown = false, requests = 0, lastAt = "", input = 0n, cached = 0n, measured = 0;
+      let total = 0n, fullTotal = 0n, unknown = false, fullUnknown = false, requests = 0, lastAt = "", input = 0n, cached = 0n, measured = 0;
       for (const b of group.values()) {
         total += b.total ?? 0n;
+        fullTotal += b.fullTotal ?? 0n; fullUnknown ||= b.unknown.fullTotal > 0;
         unknown ||= b.unknown.total > 0;
         requests += b.requests;
         if (b.lastAt > lastAt) lastAt = b.lastAt;
@@ -389,11 +403,11 @@ export function aggregateSessions(
         cached += b.rateCached;
         measured += b.rateRows;
       }
-      return {project, total: countOut(unknown ? null : total), requests, lastAt: lastAt || null,
+      return {project, total: countOut(unknown ? null : total), fullTotal: countOut(fullUnknown ? null : fullTotal), requests, lastAt: lastAt || null,
         cacheHitRate: input > 0n ? Math.min(1, Number(cached) / Number(input)) : null,
         cacheCoverage: requests ? measured / requests : null, sessions: [...group.values()].map(toRow).sort(compare).map(row => {
-          const {session,title,unknownIdentity,total,requests,cacheHitRate,cacheCoverage,lastAt} = row;
-          return {session,title,unknownIdentity,total,requests,cacheHitRate,cacheCoverage,lastAt,
+          const {session,title,unknownIdentity,total,fullTotal,requests,cacheHitRate,cacheCoverage,lastAt} = row;
+          return {session,title,unknownIdentity,total,fullTotal,requests,cacheHitRate,cacheCoverage,lastAt,
             modelTotals:row.modelTotals.map(({provider,model,total})=>({provider,model,total}))};
         })};
     })} : {}),
@@ -405,6 +419,7 @@ export function aggregateSessions(
       total: countOut(
         summarySum.unknownFields.total ? null : summarySum.total ?? null,
       ),
+      fullTotal: countOut(summarySum.unknownFields.fullTotal ? null : summarySum.fullTotal ?? null),
       cached: countOut(
         typeof summarySum.cached === "bigint" ? summarySum.cached : summarySum.cached ?? null,
       ),

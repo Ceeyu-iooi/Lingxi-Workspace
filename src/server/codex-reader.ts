@@ -86,7 +86,8 @@ export async function parseCodexFile(file: string) {
     const state: JsonObject = { lineage: {} },
       observations: JsonObject[] = [],
       readerState = { offset: 0 };
-    for await (const record of records(file, {
+    let pendingMirror: JsonObject | null = null;
+    for await (let record of records(file, {
       allowLargeResponse: true,
       codexUsageOnly: true,
       compressed: file.toLowerCase().endsWith('.zst'),
@@ -94,6 +95,13 @@ export async function parseCodexFile(file: string) {
     })) {
       if (!record || typeof record !== "object" || Array.isArray(record))
         continue;
+      if(record.type==='session_meta'||record.type==='turn_context'||record.type==='event_msg'&&['task_started','turn_started','thread_settings_applied'].includes(record.payload?.type))pendingMirror=null;
+      const durable = record.type === 'token_usage_record';
+      if (durable) {
+        const p=record.payload;
+        if (!p?.usage || !p.thread_token_usage) throw Error('持久用量记录缺少单次或累计用量');
+        record={...record,type:'event_msg',payload:{type:'token_count',response_id:p.response_id,model:p.model,info:{last_token_usage:p.usage,total_token_usage:p.thread_token_usage}}};
+      }
       const payload = record.payload || {};
       if (typeof payload !== "object" || Array.isArray(payload)) continue;
       if (record.type === "session_meta") {
@@ -115,6 +123,8 @@ export async function parseCodexFile(file: string) {
               before: iso(payload.timestamp),
             };
           } catch {}
+      } else if (record.type === 'event_msg' && payload.type === 'thread_settings_applied') {
+        if (typeof payload.thread_settings?.model === 'string') state.model=payload.thread_settings.model;
       } else if (record.type === "turn_context")
         state.model = String(payload.model || "未识别模型");
       else if (record.type === "event_msg" && payload.type === "token_count") {
@@ -123,11 +133,10 @@ export async function parseCodexFile(file: string) {
           throw new Error("用量信息结构不正确");
         const current = decode(info.total_token_usage);
         if (!current || current.total == null) continue;
-        const previous = state.counts || null;
-        state.counts = current;
+        const previous = (durable ? state.durableCounts : state.counts) || null;
+        if(durable)state.durableCounts=current;else state.counts=current;
         const response =
           payload.response_id || info.response_id || record.response_id;
-        if (identical(previous, current) && !response) continue;
         const lastRaw = info.last_token_usage,
           last = decode(lastRaw),
           context = !!(
@@ -138,6 +147,11 @@ export async function parseCodexFile(file: string) {
           ),
           delta = difference(current, previous),
           baseline = real(last) ? difference(current, last) : null;
+        const mirror = !durable && pendingMirror && identical(identityCounts(last),identityCounts(pendingMirror.last_usage)) &&
+          (!response || !pendingMirror.response || String(response)===String(pendingMirror.response));
+        const paired: JsonObject | null = pendingMirror;
+        if(!durable)pendingMirror=null;
+        if (identical(previous, current) && !response && !mirror) continue;
         let usage = real(last)
             ? last
             : lastRaw == null && real(delta)
@@ -172,12 +186,12 @@ export async function parseCodexFile(file: string) {
           reason = "missing_timestamp";
           usage = null;
         }
+        const model=String(info.model || payload.model || state.model || '未识别模型');
         if (!state.session) {
           reason = "missing_session";
           usage = null;
         } else if (
-          !state.model ||
-          ["未识别模型", "未标注"].includes(state.model)
+          ["未识别模型", "未标注"].includes(model)
         ) {
           reason = "missing_model";
           usage = null;
@@ -209,12 +223,14 @@ export async function parseCodexFile(file: string) {
             ),
           ]),
         );
-        observations.push({
+        if(mirror && paired?.id===id)continue;
+        if(mirror){usage=null;reason='duplicate_usage_mirror';}
+        const observation: JsonObject={
           id,
           session: state.session || "",
           at,
           provider: state.provider || "未标注",
-          model: state.model || "未识别模型",
+          model,
           cumulative: current,
           last_usage: last,
           usage,
@@ -222,9 +238,11 @@ export async function parseCodexFile(file: string) {
           reason,
           verified: Number(usage !== null),
           project: state.project || "",
-          lineage: { ...state.lineage },
+          lineage: { ...state.lineage, recordKind:durable?'durable':'ui', ...(mirror?{mirrorOf:paired?.id}:{}) },
           raw,
-        });
+        };
+        observations.push(observation);
+        if(durable)pendingMirror=usage?{...observation,response}:null;
       }
     }
     const stat = statSync(file, { bigint: true });
@@ -232,7 +250,7 @@ export async function parseCodexFile(file: string) {
       path: file,
       offset: file.toLowerCase().endsWith('.zst') ? Number(stat.size) : readerState.offset,
       state: {
-        scannerVersion: 4,
+        scannerVersion: 5,
         mtime: String(stat.mtimeNs),
         size: Number(stat.size),
         session: state.session,
