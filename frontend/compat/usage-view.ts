@@ -4,7 +4,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
 (() => {
   const states = new WeakMap(),
     counters = new WeakMap();
-  const agentScope = (scope) => ["codex", "zcode", "dsh"].includes(scope);
+  const agentScope = (scope) => scope==="overview"||["codex","zcode","dsh","claude","copilot","opencode","antigravity"].includes(scope);
   const e = (s) =>
     String(s ?? "").replace(
       /[&<>"']/g,
@@ -32,6 +32,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       second: "numeric",
       hour12: false,
     });
+  const compactCount=value=>{if(value==null)return '—';const n=BigInt(value);for(const [base,unit]of [[1000000000n,'B'],[1000000n,'M'],[1000n,'K']])if(n>=base){const rounded=(n*10n+base/2n)/base;return (rounded/10n).toString()+'.'+(rounded%10n).toString()+unit;}return n.toString();};
   const fmt = (n) => window.usageCharts.format(n),
     full = (n) => window.usageCharts.full(n);
   const quiet = () =>
@@ -139,25 +140,16 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
   }
   function init(root) {
     if (states.has(root)) return states.get(root);
-    root.innerHTML = `<div class="usage-lifetime">${["累计 Token", "单日峰值 Token", "当前连续", "最长连续"].map((label, i) => `<div><strong data-lifetime="${i}">—</strong><span class="usage-lifetime-caption">${label}</span></div>`).join("")}</div><div class="usage-summary">${["范围内统计 Token", "输入（含缓存）", "输出（含推理）", "缓存命中", "请求数"].map((label, i) => `<div><span>${label}</span><strong data-summary="${i}">—</strong><small class="usage-unit"></small></div>`).join("")}</div><section class="control-section usage-activity"><div class="section-title"><h3>Token 活动</h3><div class="usage-heat-modes" role="group" aria-label="活动统计方式">${[
-      ["day", "每日"],
-      ["week", "每周"],
-      ["total", "累计"],
-    ]
-      .map(
-        ([m, t]) =>
-          `<button class="btn ghost" data-heat-mode="${m}" aria-pressed="${m === "day"}">${t}</button>`,
-      )
-      .join(
-        "",
-      )}</div></div><div class="usage-heat-months"></div><div class="usage-heatmap"></div><div class="usage-axis"><span data-heat-start></span><span class="usage-heat-legend" aria-label="Token 活动颜色：从少到多">少 <i class="usage-heat-gradient" aria-hidden="true"></i> 多</span><span data-heat-end></span></div></section><div class="usage-charts"><section class="control-section"><div class="section-title usage-chart-heading"><button class="btn ghost usage-chart-mode" data-chart-mode="line" aria-label="切换为柱状图" title="切换为柱状图" aria-pressed="false">${chartIcon("line")}</button><h3>每日 Token 趋势</h3></div>${window.usageCharts.trend([])}<div class="usage-axis"><span data-trend-start></span><span data-trend-peak></span><span data-trend-end></span></div></section><section class="control-section"><h3>模型用量占比</h3><div class="usage-pie-layout usage-interactive-pie" data-models="[]"><div class="usage-donut interactive"><svg viewBox="0 0 200 200" role="group" aria-label="模型 Token 占比"></svg><strong>—</strong></div><div class="usage-legend"></div><div class="usage-pie-empty">暂无模型用量</div></div></section></div>${tableShell(0)}${sessionShell()}${tableShell(1)}<div class="usage-updated"></div>`;
+    root.classList.add('usage-dashboard');
+    const card=(label,slot,extra='')=>`<article class="usage-stat-card"><span class="usage-stat-label">${label}</span><strong ${slot}>—</strong><small class="usage-unit">${extra}</small></article>`;
+    root.innerHTML=`<div class="usage-dashboard-cards"><div class="usage-metric-grid usage-metric-primary">${card('预估费用 <a class="usage-price-link" href="/prices.html" target="_blank" rel="noopener" aria-label="维护当前模型单价">模型单价 ↗</a>','data-summary-cost','按当前模型价表')} ${['总 Token','非缓存输入','输出 Token','缓存 Token'].map((label,i)=>card(label,'data-summary="'+i+'"')).join('')}</div><div class="usage-metric-grid usage-metric-secondary">${card('记录活跃时长','data-stat="active"')}${card('AI 工时','data-stat="work"')}${card('会话数','data-stat="sessions"')}${card('请求数','data-summary="4"')}${card('活跃天数','data-stat="days"')}</div></div><div class="usage-overview-extras" hidden><div class="usage-agent-distributions"></div><section class="control-section usage-quota-daily"><div class="section-title"><h3>周额度每日消耗</h3></div><div data-quota-bars></div></section></div><section class="control-section usage-activity"><div class="section-title"><h3 title="截至所选终止日的近一年每日活动">每日活动</h3><div class="usage-heat-modes" role="group" aria-label="活动统计方式"></div></div><div class="usage-activity-flat"><div class="usage-heat-months"></div><div class="usage-heatmap"></div></div><div class="usage-skyline" hidden></div><button type="button" class="btn ghost usage-skyline-reset" hidden>重置视角</button><div class="usage-axis"><span data-heat-start></span><span class="usage-heat-legend">少 <i class="usage-heat-gradient" aria-hidden="true"></i> 多</span><span data-heat-end></span></div></section><div class="usage-charts"><section class="control-section"><div class="section-title usage-chart-heading"><button class="btn ghost usage-chart-mode" data-chart-mode="line" aria-label="切换为柱状图" title="切换为柱状图" aria-pressed="false">${chartIcon('line')}</button><h3>每日 Token 趋势</h3></div>${window.usageCharts.trend([])}<div class="usage-axis"><span data-trend-start></span><span data-trend-peak></span><span data-trend-end></span></div></section><section class="control-section"><h3>模型用量占比</h3><div class="usage-pie-layout usage-interactive-pie" data-models="[]"><div class="usage-donut interactive"><svg viewBox="0 0 200 200" role="group" aria-label="模型 Token 占比"></svg><strong>—</strong></div><div class="usage-legend"></div><div class="usage-pie-empty">暂无模型用量</div></div></section></div>${tableShell(0)}${sessionShell()}${tableShell(1)}<div class="usage-updated"></div>`;
     const toolbar = root.parentElement.querySelector(".usage-toolbar");
-    if (toolbar) q(".usage-lifetime", root).after(toolbar);
+    if (toolbar) root.prepend(toolbar);
     const accountSlot = root.parentElement.querySelector(".usage-account-slot");
-    if (accountSlot) q(".usage-summary", root).after(accountSlot);
+    if (accountSlot) q(".usage-overview-extras", root).prepend(accountSlot);
     const state = {
       snapshot: null,
-      heat: "day",
+      heat: "day",activityMetric:"token",activityView:"flat",
       mode: "line",
       metrics: { heat: false, charts: false },
       signatures: {},
@@ -165,35 +157,6 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       heatTimers: new Set(),
     };
     states.set(root, state);
-    const valueCard = q('[data-lifetime="3"]', root).parentElement,
-      tools = document.createElement("div");
-    tools.className = "usage-value-tools";
-    tools.hidden = true;
-    tools.innerHTML =
-      '<button type="button" class="btn ghost" data-value-currency="USD">$</button><button type="button" class="btn ghost" data-value-currency="CNY">￥</button><button type="button" class="btn ghost" data-value-details>计算依据</button>';
-    valueCard.append(tools);
-    const coverage = document.createElement("div");
-    coverage.className = "usage-value-coverage";
-    coverage.hidden = true;
-    valueCard.append(coverage);
-    all("[data-value-currency]", tools).forEach(
-      (b) =>
-        (b.onclick = () =>
-          root.dispatchEvent(
-            new CustomEvent("usage-value-currency", {
-              bubbles: true,
-              detail: b.dataset.valueCurrency,
-            }),
-          )),
-    );
-    q("[data-value-details]", tools).onclick = () => valueDetails(root, state);
-    const summaryCard = q('[data-summary="4"]', root).parentElement,
-      finance = document.createElement("div");
-    finance.className = "usage-account-finance";
-    finance.hidden = true;
-    finance.innerHTML =
-      '<div><span>账户余额</span><strong data-finance="balance">—</strong></div><div><span>账户累计消费</span><strong data-finance="spent">—</strong></div>';
-    summaryCard.append(finance);
     all("[data-heat-mode]", root).forEach(
       (b) =>
         (b.onclick = () => {
@@ -278,193 +241,13 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     window.usageRadios?.sync(root);
     return state;
   }
-  async function valueDetails(root, state) {
-    if (state.valueDialog?.isConnected) {
-      state.valueDialog.showModal();
-      return;
-    }
-    const dialog = document.createElement("dialog");
-    dialog.className = "usage-value-dialog";
-    state.valueDialog = dialog;
-    dialog.innerHTML =
-      '<div class="section-title"><h3>API 等价值 · 实验</h3><button type="button" class="btn ghost" data-close aria-label="关闭">×</button></div><p class="meta" data-price-source>官方价格表 · 原币文本 Token 参考折算，峰谷按时段自动折算，不含工具、缓存存储与订阅费用。缺少价格或计费明细的记录不计入金额。</p><button type="button" class="btn ghost" data-sync-value>刷新价格与历史汇率</button><p class="meta" data-official-status>正在读取官方定价页…</p><p class="meta" data-value-status>正在读取价格…</p><div class="control-table-wrap" data-price-list></div>';
-    document.body.append(dialog);
-    dialog.showModal();
-    q("[data-close]", dialog).onclick = () => dialog.close();
-    dialog.addEventListener(
-      "close",
-      () => {
-        // A refresh started from this dialog must stop reporting into a closed one.
-        state.valueClosed = true;
-        clearTimeout(state.valuePoll);
-        dialog.remove();
-        state.valueDialog = null;
-      },
-      { once: true },
-    );
-    window.usageCharts.track(root, () => dialog.remove());
-    const paint = async () => {
-      // Ask for the compact projection: the full catalogue carries a raw pricing
-      // `dimensions` block per interval (~14 MB), which stalls this dialog. The compact
-      // response keeps the quote/source/status columns it actually renders.
-      const data = await api("GET", "/api/usage/value?compact=1&limit=300");
-      if (!dialog.isConnected || !root.isConnected) return;
-      // The backend owns the price engine identity. Reject a response that cannot
-      // prove it came from a supported, evidence-bearing catalog, but do not pin a
-      // single historical vendor name: the engine has moved from ModelRadar to
-      // Portkey/CloudPrice and would otherwise fail every read.
-      if (
-        typeof data?.mode !== "string" ||
-        !data.mode ||
-        typeof data?.source !== "string" ||
-        !/^https:\/\//.test(data.source) ||
-        !Array.isArray(data.prices)
-      )
-        throw Error("价格接口响应不完整，旧报价已拒绝显示");
-      const issues = state.snapshot.valuation?.issues || {};
-      const sourceLabel = q("[data-price-source]", dialog);
-      if (sourceLabel)
-        sourceLabel.textContent =
-          `${e(data.mode)} · 原币文本 Token 参考折算，不含工具、缓存存储与订阅费用。缺少价格或计费明细的记录不计入金额。`;
-      const shown = data.prices.length;
-      const total = Number(data.totalIntervals) || shown;
-      q("[data-value-status]", dialog).textContent =
-        `${shown}${total > shown ? ` / ${total}` : ""} 个价格区间 · ${Number(data.fxDays) || 0} 天历史汇率${Object.keys(issues).length ? " · 部分记录缺少历史价格或计费明细" : ""}${data.refreshing ? " · 正在后台同步" : ""}`;
-      const officialLine = q("[data-official-status]", dialog);
-      if (officialLine) officialLine.textContent = officialBrief(data.official);
-      q("[data-price-list]", dialog).innerHTML =
-        '<table class="control-table"><thead><tr><th>模型</th><th>起始 / 截止</th><th>输入 / 缓存 / 写入 / 输出<br>原币 / 百万 Token</th><th>来源</th></tr></thead><tbody>' +
-        data.prices
-          .map((p) => {
-            const start = String(p.start || "").slice(0, 10) || "—";
-            const end = String(p.end || "").slice(0, 10) || "—";
-            const quote = p.quote || {};
-            const snapshot = String(p.snapshotSource || p.source || "");
-            const source = String(p.source || "");
-            const link = (url, label) =>
-              /^https:\/\//.test(url)
-                ? `<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${e(label)}</a>`
-                : e(label);
-            const typeLabel =
-              p.sourceType === "registry"
-                ? "公开版本化目录"
-                : p.sourceType === "current_catalog"
-                  ? "当日目录"
-                  : "备用数据，不参与计算";
-            const issue = p.integrityIssue
-              ? `<br>报价冲突：${e(p.integrityIssue)}`
-              : p.unsupported
-                ? "<br>复杂规则，不参与单值计价"
-                : "";
-            return `<tr><td>${e(p.model)} · ${e(p.currency || "未知币种")}</td><td>${e(start)}<br>${e(end)} 前</td><td>${["input", "cached", "write", "output"].map((k) => e(quote[k] ?? "—")).join(" / ")}</td><td>${link(snapshot, "版本化快照")}<br>${link(source, "供应商来源")}<br>${e(typeLabel)}${issue}</td></tr>`;
-          })
-          .join("") +
-        "</tbody></table>";
-    };
-    /**
-     * 手动刷新同时读取官方定价页：新增模型与调价都来自官方页的逐行核对，
-     * 这里只做一句话回报，不把未核验数字写进价格表。
-     */
-    const officialBrief = (result) => {
-      const pages = result?.official;
-      if (!Array.isArray(pages) || !pages.length) return "";
-      const drift = pages.reduce((n, p) => n + (p.drift?.length || 0), 0),
-        missing = pages.reduce((n, p) => n + (p.missing?.length || 0), 0),
-        names = [
-          ...new Set(pages.flatMap((p) => (p.missing || []).map((m) => m.model))),
-        ];
-      if (drift)
-        return ` · 官方页有 ${drift} 项调价待核验，暂按已核对价表计算`;
-      if (missing)
-        return ` · 官方新增 ${names.slice(0, 3).join("、")}${names.length > 3 ? ` 等 ${missing} 个` : ""}，待核验后计价`;
-      return " · 已核对官方定价页，价格表为最新";
-    };
-    state.valueClosed = false;
-    q("[data-sync-value]", dialog).onclick = async () => {
-      const button = q("[data-sync-value]", dialog),
-        status = q("[data-value-status]", dialog);
-      button.disabled = true;
-      q("[data-value-status]", dialog).textContent =
-        "正在读取官方定价页与历史汇率…";
-      try {
-        const job = await api("POST", "/api/usage/value/sync", {});
-        if (!dialog.isConnected) return;
-        if (!job?.id) {
-          q("[data-value-status]", dialog).textContent = "刷新未开始，已保存的价格保留";
-          return;
-        }
-        /* The sync runs as a background job on the server; read its result so the
-           dialog can name the models the vendors added or repriced this time. */
-        let result = null;
-        for (let attempt = 0; attempt < 60; attempt++) {
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          if (state.valueClosed || !dialog.isConnected || !dialog.open) return;
-          const done = await api("GET", `/api/jobs?id=${encodeURIComponent(job.id)}`);
-          if (done?.status === "failed") {
-            q("[data-value-status]", dialog).textContent =
-              done.error || "刷新未完成，已保存的价格保留";
-            return;
-          }
-          if (done?.status !== "running" && done?.status !== "queued") {
-            result = done?.result || null;
-            break;
-          }
-        }
-        if (state.valueClosed || !dialog.isConnected || !dialog.open) return;
-        if (!result) {
-          q("[data-value-status]", dialog).textContent =
-            "后台仍在刷新，当前筛选继续使用已保存的价格与汇率";
-          return;
-        }
-        await paint();
-        if (!dialog.isConnected) return;
-        const failures = result.errors || [];
-        q("[data-value-status]", dialog).textContent =
-          "已刷新官方价格与历史汇率" +
-          (result.official ? " " + officialBrief(result.official) : "") +
-          (failures.length ? " · 部分来源读取失败，沿用已保存的价格" : "");
-      } catch (error) {
-        if (dialog.isConnected) status.textContent = error.message;
-      } finally {
-        button.disabled = false;
-      }
-    };
-    try {
-      await paint();
-    } catch (error) {
-      if (dialog.isConnected)
-        q("[data-value-status]", dialog).textContent = error.message;
-    }
-  }
-  /**
-   * What the last official-page read changed, in one line.
-   *
-   * The backend prices from the vendor table it read most recently, so this line
-   * reports the fact, not a review queue: added models, changed numbers and models
-   * the vendor dropped are all applied on that read.
-   */
-  function officialBrief(official) {
-    if (!official || typeof official !== "object") return "官方定价页：本次未读取，沿用上次结果";
-    const added = (official.added || []).map((r) => r.model).filter(Boolean);
-    const drift = official.drift || [];
-    const partial = official.partial || [];
-    const withdrawn = (official.withdrawn || []).map((r) => r.model).filter(Boolean);
-    const readAt = String(official.readAt || "").slice(0, 10);
-    const parts = [];
-    if (added.length) parts.push(`新增 ${added.slice(0, 4).join("、")}${added.length > 4 ? ` 等 ${added.length} 个模型` : ""}`);
-    if (drift.length) parts.push(`${drift.length} 项调价已按官方页更新`);
-    if (withdrawn.length) parts.push(`官方已下架 ${withdrawn.slice(0, 3).join("、")}`);
-    if (partial.length) parts.push(`${partial.length} 个模型价格未能完整读取，保持未知`);
-    const when = readAt ? `官方定价页读取于 ${readAt}` : "官方定价页";
-    return parts.length ? `${when} · ${parts.join(" · ")}` : `${when} · 价格表与官方一致`;
-  }
   function heat(root, state, animate = false) {
     const s = state.snapshot;
     if (!s) return;
     const valued = valueSnapshot(state),
       currency = valued?.costCurrency || s.costCurrency;
     const money = (n) => window.usageCharts.money(n, currency);
-    const cash = !!valued && state.metrics.heat,
+    const duration=state.activityMetric==="duration",cash = !!valued && (state.activityMetric==="cost"||state.metrics.heat),
       activity = window.usageCharts.heatSeries(
         cash
           ? costRows(
@@ -473,16 +256,20 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
               currency,
               agentScope(state.scope),
             )
-          : s.activity || s.daily,
+          : duration?(s.activity||s.daily).map(row=>({...row,total:row.durationMs,provided:row.durationMs!=null,unknown:row.durationMs==null?1:0})):s.activity || s.daily,
         state.heat,
       ),
       map = q(".usage-heatmap", root),
       max = Math.max(Number.EPSILON, ...activity.map((r) => r.total || 0));
-    q(".usage-activity h3", root).textContent = cash
-      ? agentScope(state.scope)
-        ? "API 等价值活动 · 实验"
-        : "费用活动"
-      : "Token 活动";
+    q('.usage-activity h3',root).textContent=duration?'每日记录时长':cash?'每日预估费用':'每日 Token 活动';
+    root.dataset.activityMetric=state.activityMetric;root.dataset.activityView=state.activityView;
+    const skyline=q('.usage-skyline',root),flat=q('.usage-activity-flat',root),reset=q('.usage-skyline-reset',root);
+    const durationText=ms=>ms==null?'未报告时长':ms<60000?(ms/1000).toFixed(1)+' 秒':Math.floor(ms/3600000)+'h '+Math.floor(ms%3600000/60000)+'m';
+    const activityLabel=row=>row.date+'\n'+(row.total==null?(duration?'未报告时长':cash?'费用未知':'用量未知'):duration?durationText(row.total):cash?money(row.total):formatCount(row.total)+' Token');
+    q('.usage-heat-legend',root).dataset.unknown=String(state.activityView==='3d'&&activity.some(row=>row.total==null));
+    skyline.hidden=state.activityView!=='3d';flat.hidden=!skyline.hidden;reset.hidden=skyline.hidden;
+    if(!skyline.hidden){const controller=mountUsageSkyline(skyline,activity,activityLabel);reset.onclick=()=>controller.resetCamera();q('[data-heat-start]',root).textContent=activity[0]?.date||'—';q('[data-heat-end]',root).textContent=activity.at(-1)?.date||'—';window.usageRadios?.sync(root);return;}
+    disposeUsageSkyline(skyline);
     all("[data-heat-mode]", root).forEach((b) => {
       const selected = b.dataset.heatMode === state.heat;
       b.classList.toggle("selected", selected);
@@ -557,7 +344,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     const paint = (cell, r, motion) => {
       const before = cell.style.backgroundColor || surface,
         color = r.total ? heatColor(r.total / max) : surface;
-      const label = `${r.caption || r.date}\n${r.provided === false ? (r.total ? "已知 " + (cash ? money(r.total) : fmt(r.total) + " Token") : "未返回" + (cash ? "费用" : "用量")) : cash ? money(r.total) : fmt(r.total) + " Token"}`;
+      const label = duration?activityLabel(r):`${r.caption || r.date}\n${r.provided === false ? (r.total ? "已知 " + (cash ? money(r.total) : fmt(r.total) + " Token") : "未返回" + (cash ? "费用" : "用量")) : cash ? money(r.total) : fmt(r.total) + " Token"}`;
       const renderKey = color + "\n" + label;
       if (cell.dataset.heatRenderKey === renderKey) return;
       cell.dataset.heatRenderKey = renderKey;
@@ -663,7 +450,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     const trendDaily = daily,
       plot = q(".usage-plot", root),
       button = q("[data-chart-mode]", root),
-      pie = q(".usage-interactive-pie", root),
+      pie = q(".usage-charts .usage-interactive-pie", root),
       series = trendDaily.map((r) => ({
         ...r,
         date: r.date,
@@ -741,7 +528,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       state.signatures.pie = pieKey;
     }
     const pieRows = JSON.parse(models);
-    const center = q(".usage-donut strong", root);
+    const center = q(".usage-charts .usage-donut strong", root);
     number(
       center,
       window.usageCharts.sum(pieRows.map(r=>r.total)),
@@ -1058,11 +845,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
             ? "当前连续"
             : "最长连续";
     });
-    q(".usage-value-tools", root).hidden = q(
-      ".usage-value-coverage",
-      root,
-    ).hidden = true;
-    window.AgentValuation?.update(root, s);
+
     const summary = ["total", "input", "output", "cached"].map((k) =>
       unknown ||
       (s.summary.requests &&
@@ -1070,6 +853,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
         ? null
         : s.summary[k],
     );
+    summary[1]=s.summary.input==null||s.summary.cached==null||s.summary.unknownFields?.input||s.summary.unknownFields?.cached?null:(BigInt(s.summary.input)-BigInt(s.summary.cached)).toString();
     summary.push(
       unknown
         ? null
@@ -1080,11 +864,18 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
             : s.summary.requests,
     );
     all("[data-summary]", root).forEach((el, i) => {
-      number(el, summary[i], true, "", entering);
+      if(i<4){el.textContent=compactCount(summary[i]);el.title=full(summary[i]);}else number(el,summary[i],true,"",entering);
       el.nextElementSibling.textContent =
-        summary[i] >= 10000 ? formatCount(summary[i]) : "";
+        "";
       if(i===0)el.title=tokenCountTitle(s.summary);
     });
+    const formatDuration=ms=>ms==null?'—':ms<60000?Math.floor(ms/1000)+'s':Math.floor(ms/3600000)+'h '+Math.floor(ms%3600000/60000)+'m';
+    q('[data-stat=active]',root).textContent=formatDuration(s.duration?.activeMs);q('[data-stat=work]',root).textContent=formatDuration(s.duration?.workMs);
+    for(const key of ['active','work'])q('[data-stat='+key+']',root).title='仅明确起止时间；'+(s.duration?.intervals||0)+' 个区间。并行区间在活跃时长中合并，AI工时分别累加。';
+    number(q('[data-stat=sessions]',root),s.summary.sessions??null,true);q('[data-stat=sessions]',root).title=s.summary.unknownSessions?'仅已识别会话；部分请求未报告会话标识':'';
+    number(q('[data-stat=days]',root),(s.daily||[]).filter(row=>row.requests>0).length,true);
+    const cost=valued?.summary,amount=cost?.pricedRequests?cost.costs?.[currency]:null;q('[data-summary-cost]',root).textContent=amount==null?'—':money(amount,currency);q('[data-summary-cost]',root).title=cost?`${cost.pricedRequests} / ${cost.requests} 条可估算；所有日期按当前模型表，非实际账单`:'暂无可估算费用';
+    overview(root,state);
     const mainBound = performance.now();
     heat(root, state, entering);
     const heatBound = performance.now();
@@ -1112,6 +903,13 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
         hour12: false,
       });
   }
+  function overview(root,state){
+    const block=q('.usage-overview-extras',root);block.hidden=state.scope!=='overview';if(block.hidden)return;
+    const snapshot=state.snapshot,valued=valueSnapshot(state),host=q('.usage-agent-distributions',root),labels={codex:'Codex',zcode:'ZCode',dsh:'DeepSeek Harness',claude:'Claude Code',copilot:'GitHub Copilot',opencode:'OpenCode',antigravity:'Antigravity'};
+    const token=(snapshot.agentTotals||[]).map(row=>({provider:row.source,model:labels[row.source]||row.source,total:row.total})),cost=(valued?.agentTotals||[]).map(row=>({provider:row.source,model:labels[row.source]||row.source,total:row.costs?.[valued.costCurrency]}));
+    const signature=JSON.stringify([token,cost,valued?.costCurrency]);if(host.dataset.signature!==signature){window.usageCharts.dispose(host);host.innerHTML='<section class="control-section"><h3>工具 Token 占比</h3>'+window.usageCharts.donut(token)+'</section><section class="control-section"><h3>工具费用占比</h3>'+(cost.some(row=>row.total!=null)?window.usageCharts.donut(cost):'<p class="empty">暂无已定价用量</p>')+'<span class="usage-agent-cost-note">已知预估费用</span></section>';host.querySelectorAll('section').forEach((section,i)=>{const pie=section.querySelector('.usage-pie-layout');if(pie){pie.dataset.metric=i?'cost':'token';pie.dataset.currency=valued?.costCurrency||'CNY';}section.dataset.metric=i?'cost':'token';section.dataset.currency=valued?.costCurrency||'CNY';});window.usageCharts.mount(host);host.dataset.signature=signature;}
+    const bars=q('[data-quota-bars]',root),series=snapshot.quotaDaily?.series||[],max=Math.max(1,...series.map(row=>row.total||0)),barKey=JSON.stringify(series);if(bars.dataset.signature!==barKey){bars.innerHTML=(series.length?'<div class="usage-quota-bars" role="list">':'<p class="empty">尚无周额度观测记录，读取 Codex 后开始累计。</p><div hidden>')+series.map(row=>'<div role="listitem" class="usage-quota-day" tabindex="0" title="'+e(row.date+' · '+(row.total==null?'未观测':row.total.toFixed(2)+'%（已观测）'))+'"><span>'+(row.total==null?'—':row.total.toFixed(1)+'%')+'</span><i style="--bar-height:'+(row.total==null?0:row.total/max*100)+'%"></i><small>'+e(row.date.slice(5))+'</small></div>').join('')+'</div><p class="meta">只累计实际观测的周额度增量；未记录时段保留缺口。</p>';bars.dataset.signature=barKey;}
+  }
   function heatColor(value) {
     const t = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0,
       index = heatStops.findIndex(
@@ -1124,25 +922,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * p)).join(", ") + ")"
     );
   }
-  function policy(root, features) {
-    const state = states.get(root);
-    if (
-      !state?.snapshot ||
-      !agentScope(state.scope) ||
-      state.scope === "codex" || features[state.scope + "ValuationEnabled"]
-    )
-      return;
-    for (const key of Object.keys(state.metrics)) state.metrics[key] = false;
-    all("[data-metric],[data-table-money]", root).forEach((b) =>
-      b.setAttribute("aria-pressed", "false"),
-    );
-
-    update(root, {
-      ...state.snapshot,
-      pricing: { ...state.snapshot.pricing, enabled: false },
-      valuation: null,
-    });
-  }
+  function policy() {}
   window.addEventListener("workbench:usage-enter",()=>{document.querySelectorAll("#usage-body").forEach(root=>{const state=states.get(root);if(state?.snapshot){state.entryPending=true;update(root,state.snapshot);}});});
-  window.usageView = { init, update, updateSessions, number, options, heatColor, policy };
+  window.usageView = { init, update, updateSessions, number, options, heatColor, policy,setActivity(root,metric,view){const state=states.get(root);if(!state)return;if(metric)state.activityMetric=metric;if(view)state.activityView=view;state.metrics.heat=state.activityMetric==="cost";heat(root,state,true);} };
 })();

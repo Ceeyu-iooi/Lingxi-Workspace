@@ -82,7 +82,7 @@ export class Agents {
         if(prior && ["claude","opencode"].includes(source)) {
           const previous=parseExact(prior.raw);
           const oldTotal=BigInt(previous.usage?.total??0),newTotal=BigInt(record.usage?.total??0);
-          if(oldTotal>newTotal || oldTotal===newTotal && (prior.reason === "conflicting_evidence" || canonical(previous.usage)===canonical(record.usage) && prior.reason===reason))continue;
+          if(oldTotal>newTotal || oldTotal===newTotal && (prior.reason === "conflicting_evidence" || canonical(previous.usage)===canonical(record.usage) && prior.reason===reason && previous.cacheWriteTokens===record.evidence.cacheWriteTokens && previous.cacheWrite1hTokens===record.evidence.cacheWrite1hTokens && previous.durationMs===record.evidence.durationMs))continue;
           if(oldTotal===newTotal && canonical(previous.usage)!==canonical(record.usage)){
             reason="conflicting_evidence";
             record.evidence={...record.evidence,conflictingUsage:[previous.usage,record.usage]};
@@ -111,10 +111,11 @@ export class Agents {
           source,
           raw,
           hash(raw),
-          isExtraAgent(source)?"local-v4":source==="dsh"?"harness-v21":"usage-v19",
+          isExtraAgent(source)?"local-v5":source==="dsh"?"harness-v21":"usage-v19",
           Number(verified),
           reason,
         );
+        db.prepare("DELETE FROM usage_activity WHERE owner=? AND id=?").run(owner,"request:"+id);
         if (verified) {
           const meta = Object.fromEntries(
             Object.entries(record).filter(
@@ -156,7 +157,7 @@ export class Agents {
       unverifiedLegacy: 0,
       message: "仅统计已核验的本机消费证据；缺失与冲突记录未补数",
       source,
-      parserVersion: isExtraAgent(source)?"local-v4":source==="dsh"?"harness-v21":"usage-v19",
+      parserVersion: isExtraAgent(source)?"local-v5":source==="dsh"?"harness-v21":"usage-v19",
     };
   }
   get running() {
@@ -204,9 +205,9 @@ export class Agents {
     for (const file of files) {
       if (!this.allowed(source)) throw Error("日志监测已停止");
       const version = signature(file), prior = known.get(file);
-      if (prior?.readerVersion === 'local-v4' && prior?.signature === version && (!prior.error || Date.now() - Number(prior.checkedAt) < 300000)) continue;
+      if (prior?.readerVersion === 'local-v5' && prior?.signature === version && (!prior.error || Date.now() - Number(prior.checkedAt) < 300000)) continue;
       if (reads.length >= 32) { pending++; continue; }
-      const state: JsonObject = { signature: version, checkedAt: Date.now(), readerVersion:"local-v4" };
+      const state: JsonObject = { signature: version, checkedAt: Date.now(), readerVersion:"local-v5" };
       try {
         const result = await readLocalAgent(source, file);
         if (signature(file) !== version) throw Error("文件仍在写入，下次重试");
@@ -611,6 +612,7 @@ export class Agents {
           project: r.project || "",
           status: r.status || "success",
           duration_ms: r.duration_ms || null,
+          started_at:r.duration_ms>0?at:null,ended_at:r.duration_ms>0?new Date(Date.parse(at)+Number(r.duration_ms)).toISOString():null,
           auth_mode: "unconfirmed",
           usage: counts,
           evidence,
@@ -630,9 +632,9 @@ export class Agents {
                 ]
               : null,
           ),
-        state: JsonObject = { files: stats() },
+        state: JsonObject = { files: stats(),readerVersion:"zcode-timing-v1" },
         prior = known.get(database) || {};
-      if (canonical(prior.files) !== canonical(state.files) || prior.error) {
+      if (prior.readerVersion!=="zcode-timing-v1" || canonical(prior.files) !== canonical(state.files) || prior.error) {
         const temp = join(p.root, "runtime", "zcode-read-" + uid());
         mkdirSync(temp, { recursive: true });
         try {

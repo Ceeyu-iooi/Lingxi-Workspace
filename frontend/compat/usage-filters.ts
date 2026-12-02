@@ -47,7 +47,9 @@
   function range(root, changed, options = {}) {
     const select = root.querySelector(options.selector || "#usage-days"),
       label = select.parentElement;
-    select.innerHTML = presets
+    if(options.segmented)for(const node of [...label.childNodes])if(node.nodeType===3)node.textContent="";
+    const rangePresets=options.segmented?[["today","今天"],["week","本周"],["month","本月"],["24h","24H"],["7","7D"],["30","30D"],["90","90D"],["all","全部"],["custom","自定义"]]:presets;
+    select.innerHTML = rangePresets
       .map(([v, t]) => `<option value="${v}">${t}</option>`)
       .join("");
     select.value = options.initial || "30";
@@ -70,26 +72,32 @@
       start: new Date(today().slice(0, 8) + "01T00:00:00Z"),
       end: new Date(today().slice(0, 8) + "01T00:00:00Z"),
     };
-    const panelWidth=()=>{const rect=button.getBoundingClientRect(),scale=rect.width/Math.max(1,button.offsetWidth);return popup.dataset.custom==='true'?Math.min(720*scale,innerWidth-24):rect.width;};
+    const panelWidth=()=>{const target=chips||button,rect=target.getBoundingClientRect(),scale=rect.width/Math.max(1,target.offsetWidth);return popup.dataset.custom==='true'?Math.min(720*scale,innerWidth-24):rect.width;};
     body.inert = true;body.hidden=true;
     const expand = (value) => {
       popup.dataset.custom = String(value);
       body.inert = !value;body.hidden=!value;
       body.setAttribute("aria-hidden", String(!value));
-      if(!popup.hidden)window.WorkbenchOverlay.place(popup,button,panelWidth());
+      if(!popup.hidden)window.WorkbenchOverlay.place(popup,chips||button,panelWidth());
     };
     const close = (focus = false) => {
       releaseOverlay?.();releaseOverlay=null;popup.hidden = true;
       button.setAttribute("aria-expanded", "false");
-      if (focus) button.focus({ preventScroll: true });
+      if (focus) (chips?.querySelector('[aria-checked="true"]')||button).focus({ preventScroll: true });
     };
+    const chips=options.segmented?document.createElement("div"):null;
+    if(chips){chips.className="usage-period-chips";chips.setAttribute("role","group");chips.setAttribute("aria-label","时间范围");label.prepend(chips);}
+    let revealFrame=0;
+    const revealSelected=()=>{if(!chips)return;cancelAnimationFrame(revealFrame);revealFrame=requestAnimationFrame(()=>{const selected=chips.querySelector('[aria-checked="true"]');if(!selected||!chips.isConnected)return;const rail=chips.getBoundingClientRect(),item=selected.getBoundingClientRect();if(item.left<rail.left)chips.scrollLeft-=rail.left-item.left;else if(item.right>rail.right)chips.scrollLeft+=item.right-rail.right;});};
+    if(chips){const observer=new MutationObserver(revealSelected);observer.observe(chips,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-checked']});const resize=new ResizeObserver(revealSelected);resize.observe(chips);window.usageCharts.track(root,()=>{observer.disconnect();resize.disconnect();cancelAnimationFrame(revealFrame);});}
     const title = () => {
       button.innerHTML = caption(
         select.value === "custom" && applied
           ? `${applied.start_date} — ${applied.end_date}`
-          : presets.find(([v]) => v === select.value)?.[1] || "时间范围",
+          : rangePresets.find(([v]) => v === select.value)?.[1] || "时间范围",
       );
       button.title = button.textContent;
+      if(chips){window.WorkbenchUI.radio(chips,{label:"时间范围",items:rangePresets,value:select.value,onChange:value=>{if(value==="custom"){select.value="custom";title();button.click();expand(true);if(monthPicker){monthPicker.hidden=false;calendars.hidden=true;renderMonths();}render();}else{select.value=value;close();title();changed();}}});shell.dataset.segmented="true";button.hidden=select.value!=="custom";revealSelected();}
     };
     const validEnd = (d) =>
       !!start &&
@@ -108,7 +116,7 @@
       if (different) changed();
     };
     const presetList = shell.querySelector(".usage-date-presets");
-    presetList.innerHTML = presets
+    presetList.innerHTML = rangePresets
       .map(
         ([v, t]) =>
           `<button type="button" data-preset="${v}" aria-pressed="false">${t}</button>`,
@@ -236,7 +244,7 @@
       expand(false);
       render();
       popup.hidden = false;
-      releaseOverlay=window.WorkbenchOverlay.follow(popup,button,panelWidth,()=>close());
+      releaseOverlay=window.WorkbenchOverlay.follow(popup,chips||button,panelWidth,()=>close());
       button.setAttribute("aria-expanded", "true");
     };
     select.addEventListener("change", () => {
@@ -248,7 +256,7 @@
       escape = (ev) => {
         if (ev.key === "Escape") {
           close();
-          button.focus();
+          (chips?.querySelector('[aria-checked="true"]')||button).focus();
         }
       };
     document.addEventListener("pointerdown", outside);
@@ -258,6 +266,7 @@
     window.usageCharts.track(root, () =>
       document.removeEventListener("pointerdown", outside),
     );
+    title();
     return {
       params: () =>
         select.value === "custom" && applied

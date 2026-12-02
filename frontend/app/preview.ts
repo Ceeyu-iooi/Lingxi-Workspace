@@ -98,9 +98,9 @@ q('[data-reduced]').checked=window.WorkbenchMotion.quiet();
 q('[data-reduced]').onchange=event=>{document.documentElement.dataset.motion=event.target.checked?'reduced':'full';};
 const scrollHost=q('.preview-scroll');
 let parallaxFrame=0;
-const paintParallax=()=>{parallaxFrame=0;const offset=window.WorkbenchMotion.quiet()?0:Math.min(420,scrollHost.scrollTop);q('.preview-hero-copy-inner').style.transform=`translate3d(0,${offset*.08}px,0)`;q('.brand-visual-inner').style.transform=`translate3d(0,${offset*-.12}px,0)`;};
+const paintParallax=()=>{parallaxFrame=0;const offset=window.WorkbenchMotion.quiet()?0:Math.min(420,Math.max(scrollHost.scrollTop,window.scrollY));q('.preview-hero-copy-inner').style.transform=`translate3d(0,${offset*.08}px,0)`;q('.brand-visual-inner').style.transform=`translate3d(0,${offset*-.12}px,0)`;};
 const queueParallax=()=>{if(!parallaxFrame)parallaxFrame=requestAnimationFrame(paintParallax);};
-scrollHost.addEventListener('scroll',queueParallax,{passive:true,signal});
+scrollHost.addEventListener('scroll',queueParallax,{passive:true,signal});window.addEventListener('scroll',queueParallax,{passive:true,signal});
 const quietMedia=matchMedia('(prefers-reduced-motion: reduce)');quietMedia.addEventListener('change',queueParallax,{signal});q('[data-reduced]').addEventListener('change',queueParallax,{signal});
 cleanups.push(()=>cancelAnimationFrame(parallaxFrame));paintParallax();
 

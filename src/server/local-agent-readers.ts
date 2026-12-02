@@ -24,14 +24,14 @@ export async function readLocalAgent(source: ExtraAgentSource, file: string) {
     if (!usage) { missing++; return; }
     const legacyId = source + ":v1:" + hash(canonical(source === "claude" ? [identity] : [session, identity]));
     const id = source === "claude" && call?.requestId ? "claude:v2:" + hash(canonical([identity,call.requestId])) : legacyId;
-    const evidence = { identity, session, model: model || "未识别模型", at, provider: provider || "未标注", project, usage, ...(call ? {...call, supersedes:id!==legacyId?[legacyId]:[]} : {}) };
+    const evidence = { cacheWriteTokens:fields.cache_write_input_tokens ?? null,cacheWrite1hTokens:fields.cache_write_1h_tokens??0,durationMs:fields.duration_ms??null,startedAt:fields.started_at??null,endedAt:fields.ended_at??null, identity, session, model: model || "未识别模型", at, provider: provider || "未标注", project, usage, ...(call ? {...call, supersedes:id!==legacyId?[legacyId]:[]} : {}) };
     const previous = found.get(id);
     const changing = source === "claude" || source === "opencode";
     const score = (value:JsonObject) => BigInt(value.total ?? 0);
     if (previous && canonical(previous.usage) !== canonical(usage) && (!changing || score(previous.usage)===score(usage))) {conflict.add(id);conflictingUsage.set(id,[previous.usage,usage]);}
     if (changing && previous && score(usage)>score(previous.usage)) {conflict.delete(id);conflictingUsage.delete(id);}
     if (!previous || changing && score(usage)>score(previous.usage) || canonical(previous.usage)===canonical(usage) && at<previous.at)
-      found.set(id, { id, source, agent: source, at, session, project, model: evidence.model, provider: evidence.provider, usage,
+      found.set(id, { id, source, agent: source, at,duration_ms:fields.duration_ms,started_at:fields.started_at,ended_at:fields.ended_at, session, project, model: evidence.model, provider: evidence.provider, usage,
         evidence: { ...evidence, at: undefined } });
   };
   const openCode = (row: JsonObject, session?: string, id?: string, project?: string) => {
@@ -40,6 +40,7 @@ export async function readLocalAgent(source: ExtraAgentSource, file: string) {
     const t = message.tokens;
     add(id || text(message.id), session || text(message.sessionID), text(message.model?.id || message.model?.modelID || message.modelID), text(message.model?.provider || message.model?.providerID || message.providerID),
       Number(message.time.completed), project || text(message.path?.cwd), {
+        duration_ms:Number(message.time.completed)-Number(message.time.created),started_at:message.time.created?new Date(Number(message.time.created)).toISOString():null,ended_at:new Date(Number(message.time.completed)).toISOString(),
         input: sum(t.input, t.cache?.read, t.cache?.write), output: sum(t.output, t.reasoning),
         cached: t.cache?.read, cache_write_input_tokens: t.cache?.write, reasoning: t.reasoning,
       });
@@ -58,6 +59,8 @@ export async function readLocalAgent(source: ExtraAgentSource, file: string) {
     const spanId = item.spanId || item.spanContext?.spanId;
     const request = trace && spanId && (otlp || typeof item.name === "string") ? trace + ":" + spanId : "";
     add(request, text(attrs["gen_ai.conversation.id"]), text(attrs["gen_ai.response.model"] || attrs["gen_ai.request.model"]), text(attrs["gen_ai.provider.name"]), at, "", {
+      duration_ms:item.startTimeUnixNano?at-Number(BigInt(item.startTimeUnixNano)/1000000n):Array.isArray(item.startTime)?at-(Number(item.startTime[0])*1000+Math.floor(Number(item.startTime[1])/1e6)):null,
+      started_at:item.startTimeUnixNano?new Date(Number(BigInt(item.startTimeUnixNano)/1000000n)).toISOString():Array.isArray(item.startTime)?new Date(Number(item.startTime[0])*1000+Math.floor(Number(item.startTime[1])/1e6)).toISOString():null,ended_at:at?new Date(at).toISOString():null,
       input: exact(attrs["gen_ai.usage.input_tokens"]), output: exact(attrs["gen_ai.usage.output_tokens"]),
       cached: exact(attrs["gen_ai.usage.cache_read.input_tokens"]), cache_write_input_tokens: exact(attrs["gen_ai.usage.cache_write.input_tokens"]),
       reasoning: exact(attrs["gen_ai.usage.reasoning.output_tokens"]),
@@ -73,7 +76,7 @@ export async function readLocalAgent(source: ExtraAgentSource, file: string) {
       const write = u.cache_creation_input_tokens === undefined ? u.cache_creation ? sum(u.cache_creation.ephemeral_5m_input_tokens ?? 0,u.cache_creation.ephemeral_1h_input_tokens ?? 0) : 0 : u.cache_creation_input_tokens;
       add(text(m.id)||text(row.requestId)||text(row.uuid), text(row.sessionId), text(m.model), "anthropic", text(row.timestamp), text(row.cwd), {
         input: sum(u.input_tokens, read, write),
-        output: u.output_tokens, cached: read, cache_write_input_tokens: write,
+        output: u.output_tokens, cached: read, cache_write_input_tokens: write, cache_write_1h_tokens:u.cache_creation?.ephemeral_1h_input_tokens??0,
       },{messageId:text(m.id),requestId:text(row.requestId)});
     } else if (source === "opencode") openCode(row);
     else if (source === "copilot") {

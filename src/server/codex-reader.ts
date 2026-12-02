@@ -87,6 +87,7 @@ export async function parseCodexFile(file: string) {
       observations: JsonObject[] = [],
       readerState = { offset: 0 };
     let pendingMirror: JsonObject | null = null;
+    const timings:JsonObject[]=[],turns=new Map<string,JsonObject>();
     for await (let record of records(file, {
       allowLargeResponse: true,
       codexUsageOnly: true,
@@ -104,6 +105,11 @@ export async function parseCodexFile(file: string) {
       }
       const payload = record.payload || {};
       if (typeof payload !== "object" || Array.isArray(payload)) continue;
+      if(record.type==='event_msg'&&['task_started','turn_started'].includes(payload.type)){
+        const at=Date.parse(record.timestamp);if(Number.isFinite(at))turns.set(String(payload.turn_id||'active'),{startAt:new Date(at).toISOString(),models:new Set<string>()});
+      }else if(record.type==='event_msg'&&['task_complete','task_completed','turn_completed','turn_aborted'].includes(payload.type)){
+        const key=String(payload.turn_id||'active'),turn=turns.get(key),end=Date.parse(record.timestamp);if(turn&&Number.isFinite(end)&&(!state.lineage.parent||end>Date.parse(state.lineage.before))){const models=[...turn.models];timings.push({id:'codex-turn:'+hash(canonical(payload.turn_id?[payload.turn_id]:[state.session,turn.startAt,record.timestamp])),source:'codex',session:state.session,project:state.project,provider:state.provider,model:models.length===1?models[0]:'',startAt:turn.startAt,endAt:new Date(end).toISOString(),kind:'turn'});}turns.delete(key);
+      }
       if (record.type === "session_meta") {
         state.session = String(payload.id || payload.session_id || "");
         state.provider = String(payload.model_provider || "未标注");
@@ -187,6 +193,7 @@ export async function parseCodexFile(file: string) {
           usage = null;
         }
         const model=String(info.model || payload.model || state.model || '未识别模型');
+        for(const turn of turns.values())turn.models.add(model);
         if (!state.session) {
           reason = "missing_session";
           usage = null;
@@ -250,7 +257,7 @@ export async function parseCodexFile(file: string) {
       path: file,
       offset: file.toLowerCase().endsWith('.zst') ? Number(stat.size) : readerState.offset,
       state: {
-        scannerVersion: 5,
+        scannerVersion: 6,
         mtime: String(stat.mtimeNs),
         size: Number(stat.size),
         session: state.session,
@@ -258,6 +265,6 @@ export async function parseCodexFile(file: string) {
         lineage: state.lineage,
         headerParent: state.headerParent,
       },
-      observations,
+      observations,timings,
     };
   }

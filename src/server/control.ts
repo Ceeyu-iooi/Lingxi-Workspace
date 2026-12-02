@@ -13,6 +13,7 @@ import {
 export const FEATURES = {
   codexValuationEnabled: false,
   codexPricingAutoUpdate: true,
+  fxAutoUpdate:true,
   promptAutosave: true,
   promptAIEnabled: true,
 };

@@ -190,7 +190,7 @@ export async function* records(
     if(!['session_meta','turn_context','event_msg','token_usage_record'].includes(envelope[1]))return true;
     if(envelope[1]!=='event_msg')return false;
     const kind=/^\s*\{\s*"type"\s*:\s*"([^"\\]+)"\s*[,}]/.exec(text.slice(envelope[0].length));
-    return !!kind&&!['token_count','thread_settings_applied','task_started','turn_started'].includes(kind[1]);
+    return !!kind&&!['token_count','thread_settings_applied','task_started','turn_started','task_complete','task_completed','turn_completed','turn_aborted'].includes(kind[1]);
   };
   try {
     for await (const chunk of stream as AsyncIterable<Buffer>) {
@@ -215,7 +215,7 @@ export async function* records(
                   // Inspect only record kind using the native parser. Exact-number
                   // revival remains mandatory for every retained usage record.
                   const header = JSON.parse(line);
-                  if (['session_meta','turn_context'].includes(header?.type) || header?.type==='event_msg' && ['thread_settings_applied','task_started','turn_started'].includes(header.payload?.type)) yield header;
+                  if (['session_meta','turn_context'].includes(header?.type) || header?.type==='event_msg' && ['thread_settings_applied','task_started','turn_started','task_complete','task_completed','turn_completed','turn_aborted'].includes(header.payload?.type)) yield header;
                   else if (header?.type === 'token_usage_record' || header?.type === 'event_msg' && header.payload?.type === 'token_count') {
                     // Any unsafe integer must have at least sixteen digits.
                     // False positives inside strings only use the exact fallback.

@@ -1,3 +1,4 @@
+import "./current-prices-host";
 import "./motion";
 import "./overlay";
 import "./surfaces";
