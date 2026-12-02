@@ -36,6 +36,8 @@ export const encode = (value: unknown) =>
   JSON.stringify(value, (_key, v) =>
     typeof v === "bigint" ? (JSON as any).rawJSON(v.toString()) : v,
   );
+/** Browser/IPC transport uses decimal strings for unsafe integers; storage stays numeric and lossless. */
+export const encodeApi = (value: unknown) => JSON.stringify(value, (_key,v) => typeof v === "bigint" ? v <= BigInt(Number.MAX_SAFE_INTEGER) && v >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(v) : v.toString() : v);
 export const parseExact = (value: string) =>
   JSON.parse(value, (key, v, context?: { source?: string }) =>
     typeof v === "number" &&

@@ -9,7 +9,8 @@ import {
   stamp,
   type JsonObject,
 } from "./profile.ts";
-import { Dataset, FIELDS, dateRange, shanghaiDay } from "./usage-summary.ts";
+import { Dataset, EVENT_FIELDS, dateRange, shanghaiDay } from "./usage-summary.ts";
+import {usageView, sourceUsage} from '../shared/usage-metrics.ts';
 import { UsageCube } from "./usage-cube.ts";
 import { isUsageEventRecord } from "../shared/contracts.ts";
 import { ResponseCache } from "./response-cache.ts";
@@ -36,6 +37,7 @@ const pick = (value: JsonObject, keys: string[], fallback: any = null) => {
 };
 export function integer(value: any): number | bigint | null {
   if (value == null) return null;
+  if(typeof value === "string" && /^\d{1,19}$/.test(value))return integer(BigInt(value));
   if (typeof value === "bigint") {
     if (value < 0n || value > 9223372036854775807n)
       throw new Error("Token 必须是有效范围内的非负整数");
@@ -226,7 +228,7 @@ export class Monitor {
       status: "success",
     }))
       row[key] = String(meta[key] ?? value).slice(0, 300);
-    for (const key of FIELDS) row[key] = counts?.[key] ?? null;
+    for (const key of EVENT_FIELDS) row[key] = counts?.[key] ?? null;
     for (const key of ["connection_id", "requested_model", "auth_mode"])
       row[key] = String(meta[key] || "").slice(0, 300);
     row.duration_ms = Math.max(0, Math.trunc(Number(meta.duration_ms) || 0));
@@ -349,7 +351,7 @@ export class Monitor {
     if (accounting) data.accounting = accounting;
     if (enabled && this.valuation) {
       const currency = params.value_currency || "USD",
-        valued = rowsOverride?this.valuation(dataset.rows,currency):this.usageCube.rows(scope,currency);
+        valued = rowsOverride?this.valuation(dataset.rows.map(sourceUsage),currency):this.usageCube.rows(scope,currency);
       data.valuation = {
         ...new Dataset(valued, currency, params.range_earliest).snapshot(
           params,
@@ -359,7 +361,7 @@ export class Monitor {
         experimental: true,
       };
     }
-    if(data.valuation&&!rowsOverride)data.valuation.events=this.valuation!(data.events,data.valuation.costCurrency);
+    if(data.valuation&&!rowsOverride)data.valuation.events=this.valuation!(data.events.map(sourceUsage),data.valuation.costCurrency).map(usageView);
     data.pricing = { enabled };
     if(!params.include_all)this.responseCache.put(key, data);
     return data;
@@ -369,7 +371,7 @@ export class Monitor {
       throw new Error("用量记录格式不正确或数量过多");
     const clean = records.map((r) => {
       if (!r || typeof r !== "object") throw new Error("用量记录格式不正确");
-      const counts = normalizeTokens(r.usage || r),
+      const counts = normalizeTokens(r.usage || sourceUsage(r)),
         at = iso(r.at || r.timestamp),
         source = String(r.source || "import");
       if (

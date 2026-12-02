@@ -187,10 +187,10 @@ export async function* records(
     }
     const envelope=/^\s*\{\s*"timestamp"\s*:\s*"[0-9T:.+\-Z]+"\s*,\s*"type"\s*:\s*"([^"\\]+)"\s*,\s*"payload"\s*:/.exec(text);
     if(!envelope)return false;
-    if(!['session_meta','turn_context','event_msg'].includes(envelope[1]))return true;
+    if(!['session_meta','turn_context','event_msg','token_usage_record'].includes(envelope[1]))return true;
     if(envelope[1]!=='event_msg')return false;
     const kind=/^\s*\{\s*"type"\s*:\s*"([^"\\]+)"\s*[,}]/.exec(text.slice(envelope[0].length));
-    return !!kind&&kind[1]!=='token_count';
+    return !!kind&&!['token_count','thread_settings_applied','task_started','turn_started'].includes(kind[1]);
   };
   try {
     for await (const chunk of stream as AsyncIterable<Buffer>) {
@@ -215,8 +215,8 @@ export async function* records(
                   // Inspect only record kind using the native parser. Exact-number
                   // revival remains mandatory for every retained usage record.
                   const header = JSON.parse(line);
-                  if (['session_meta','turn_context'].includes(header?.type)) yield header;
-                  else if (header?.type === 'event_msg' && header.payload?.type === 'token_count') {
+                  if (['session_meta','turn_context'].includes(header?.type) || header?.type==='event_msg' && ['thread_settings_applied','task_started','turn_started'].includes(header.payload?.type)) yield header;
+                  else if (header?.type === 'token_usage_record' || header?.type === 'event_msg' && header.payload?.type === 'token_count') {
                     // Any unsafe integer must have at least sixteen digits.
                     // False positives inside strings only use the exact fallback.
                     yield /\d{16,}/.test(line) ? parseExact(line) : header;
@@ -224,7 +224,7 @@ export async function* records(
                 } else yield parseExact(line);
               } catch (error) {
                 if (
-                  line.slice(0, 500).includes('"token_count"') ||
+                  /"(?:token_count|token_usage_record)"/.test(line.slice(0, 500)) ||
                   !options.allowLargeResponse
                 )
                   throw new Error("用量记录 JSON 损坏");

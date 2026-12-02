@@ -15,6 +15,10 @@ import {modelBrand} from "../../src/shared/model-brand";
           "'": "&#39;",
         })[c],
     );
+  const integerMetric=v=>typeof v==="string"&&/^\d+$/.test(v)||typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
+  const metricAdd=(a,b)=>{if(integerMetric(a)&&integerMetric(b)){const n=BigInt(a)+BigInt(b);return n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):n.toString();}return Number(a)+Number(b);};
+  const metricSum=values=>values.reduce((sum,value)=>metricAdd(sum,value??0),0);
+  const metricCompare=(a,b)=>{if(integerMetric(a)&&integerMetric(b)){const x=BigInt(a),y=BigInt(b);return x===y?0:x>y?1:-1;}return Number(a)-Number(b);};
   const integerFormat = new Intl.NumberFormat("zh-CN");
   const full = (n) => integerFormat.format(typeof n==="bigint"?n:typeof n==="string"&&/^\d+$/.test(n)?BigInt(n):Number(n||0));
   const moneyFormats = new Map();
@@ -156,7 +160,7 @@ import {modelBrand} from "../../src/shared/model-brand";
         d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
         r.week = d.toISOString().slice(0, 10);
         const w = weeks.get(r.week) || { total: 0, requests: 0, unknown: 0 };
-        w.total += r.total || 0;
+        w.total = metricAdd(w.total,r.total ?? 0);
         w.requests += r.requests || 0;
         w.unknown += r.provided === false ? 1 : 0;
         weeks.set(r.week, w);
@@ -173,7 +177,7 @@ import {modelBrand} from "../../src/shared/model-brand";
         requests = 0,
         unknown = 0;
       for (const row of rows) {
-        total += row.total || 0;
+        total = metricAdd(total,row.total ?? 0);
         requests += row.requests || 0;
         unknown += row.unknown || 0;
         Object.assign(row, {
@@ -736,7 +740,7 @@ import {modelBrand} from "../../src/shared/model-brand";
       if (g.total <= 0) continue;
       const key = JSON.stringify([g.provider, g.model]),
         old = models.get(key);
-      if (old) old.total += g.total;
+      if (old) old.total = metricAdd(old.total,g.total);
       else
         models.set(key, {
           provider: g.provider,
@@ -749,10 +753,10 @@ import {modelBrand} from "../../src/shared/model-brand";
     );
     const rows = [...models.values()]
         .sort(
-          (a, b) => b.total - a.total || modelKey(a).localeCompare(modelKey(b)),
+          (a, b) => metricCompare(b.total,a.total) || modelKey(a).localeCompare(modelKey(b)),
         )
         .map((r) => ({ ...r, color: modelColor(modelKey(r)) })),
-      total = rows.reduce((sum, r) => sum + r.total, 0);
+      total = metricSum(rows.map(r=>r.total));
     if (!total) return [];
     let angle = 0;
     rows.forEach((row) => {
@@ -763,7 +767,7 @@ import {modelBrand} from "../../src/shared/model-brand";
     return rows;
   }
   function legendHTML(rows, host = { dataset: {} }) {
-    const total = rows.reduce((sum, r) => sum + r.total, 0),
+    const total = metricSum(rows.map(r=>r.total)),
       max = Math.max(1, ...rows.map((r) => r.total));
     return rows
       .map(
@@ -774,7 +778,7 @@ import {modelBrand} from "../../src/shared/model-brand";
   }
   function donut(groups) {
     const rows = donutModels(groups),
-      total = rows.reduce((sum, r) => sum + r.total, 0);
+      total = metricSum(rows.map(r=>r.total));
     if (!total) return "";
     return `<div class="usage-pie-layout usage-interactive-pie" data-models="${escape(JSON.stringify(rows))}"><div class="usage-donut interactive"><svg viewBox="0 0 200 200" role="group" aria-label="模型 Token 占比">${rows.map((r, i) => `<path class="usage-segment" data-pie-index="${i}" tabindex="0" role="img" aria-label="${escape(r.model)}，${num(r.total)} Token" d="${ring(r.start, r.end)}" fill="${r.color}"/>`).join("")}</svg><strong>${num(total)}</strong></div><div class="usage-legend">${legendHTML(rows)}</div></div>`;
   }
@@ -1015,6 +1019,7 @@ import {modelBrand} from "../../src/shared/model-brand";
     trend,
     donut,
     models: donutModels,
+    sum: metricSum,
     heatSeries,
     mount,
     dispose,

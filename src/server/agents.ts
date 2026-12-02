@@ -48,6 +48,16 @@ export class Agents {
       updated = 0;
     p.transaction(() => {
       for (const record of items) {
+        if(source==='claude' && record.evidence.requestId)for(const legacy of record.evidence.supersedes||[]) {
+          const old=db.prepare('SELECT * FROM events WHERE owner=? AND id=?').get(owner,legacy);
+          const prior=db.prepare('SELECT raw FROM agent_evidence WHERE owner=? AND id=?').get(owner,legacy);
+          if(!prior)continue;
+          const e=parseExact(prior.raw);
+          if(e.identity!==record.evidence.messageId || e.model!==record.evidence.model || !["input","output","cached","reasoning","total"].every(key=>e.usage?.[key]==null||record.usage?.[key]!=null&&BigInt(e.usage[key])<=BigInt(record.usage[key])) || old && old.at!==record.at)continue;
+          if(old){db.prepare('INSERT OR REPLACE INTO agent_retired VALUES(?,?,?,?)').run(owner,legacy,canonical(old),'stable_request_identity');db.prepare('DELETE FROM events WHERE owner=? AND id=?').run(owner,legacy);updated++;}
+          db.prepare("UPDATE agent_evidence SET verified=0,reason='stable_request_identity' WHERE owner=? AND id=?").run(owner,legacy);
+        }
+
         for(const id of record.evidence.supersedes||[]){
           const prior=db.prepare('SELECT raw FROM agent_evidence WHERE owner=? AND id=?').get(owner,id);
           if(!prior)continue;
@@ -57,10 +67,8 @@ export class Agents {
           if(old){db.prepare('INSERT OR REPLACE INTO agent_retired VALUES(?,?,?,?)').run(owner,id,canonical(old),'duplicate_retry_signal');db.prepare('DELETE FROM events WHERE owner=? AND id=?').run(owner,id);updated++;}
           db.prepare("UPDATE agent_evidence SET verified=0,reason='duplicate_retry_signal' WHERE owner=? AND id=?").run(owner,id);
         }
-        const raw = canonical(record.evidence),
-          reason = record.reason || "verified",
-          verified = reason === "verified",
-          id = record.id,
+        let reason = record.reason || "verified";
+        const id = record.id,
           prior = db
             .prepare("SELECT * FROM agent_evidence WHERE owner=? AND id=?")
             .get(owner, id) as JsonObject | undefined;
@@ -71,6 +79,16 @@ export class Agents {
           record.evidence.origin !== "database"
         )
           continue;
+        if(prior && ["claude","opencode"].includes(source)) {
+          const previous=parseExact(prior.raw);
+          const oldTotal=BigInt(previous.usage?.total??0),newTotal=BigInt(record.usage?.total??0);
+          if(oldTotal>newTotal || oldTotal===newTotal && (prior.reason === "conflicting_evidence" || canonical(previous.usage)===canonical(record.usage) && prior.reason===reason))continue;
+          if(oldTotal===newTotal && canonical(previous.usage)!==canonical(record.usage)){
+            reason="conflicting_evidence";
+            record.evidence={...record.evidence,conflictingUsage:[previous.usage,record.usage]};
+          }
+        }
+        const raw=canonical(record.evidence),verified=reason==="verified";
         if (prior && prior.raw === raw && prior.reason === reason) continue;
         const old = db
           .prepare("SELECT * FROM events WHERE owner=? AND id=?")
@@ -93,7 +111,7 @@ export class Agents {
           source,
           raw,
           hash(raw),
-          "usage-v19",
+          isExtraAgent(source)?"local-v4":source==="dsh"?"harness-v21":"usage-v19",
           Number(verified),
           reason,
         );
@@ -138,7 +156,7 @@ export class Agents {
       unverifiedLegacy: 0,
       message: "仅统计已核验的本机消费证据；缺失与冲突记录未补数",
       source,
-      parserVersion: "usage-v19",
+      parserVersion: isExtraAgent(source)?"local-v4":source==="dsh"?"harness-v21":"usage-v19",
     };
   }
   get running() {
@@ -186,9 +204,9 @@ export class Agents {
     for (const file of files) {
       if (!this.allowed(source)) throw Error("日志监测已停止");
       const version = signature(file), prior = known.get(file);
-      if (prior?.signature === version && (!prior.error || Date.now() - Number(prior.checkedAt) < 300000)) continue;
+      if (prior?.readerVersion === 'local-v4' && prior?.signature === version && (!prior.error || Date.now() - Number(prior.checkedAt) < 300000)) continue;
       if (reads.length >= 32) { pending++; continue; }
-      const state: JsonObject = { signature: version, checkedAt: Date.now() };
+      const state: JsonObject = { signature: version, checkedAt: Date.now(), readerVersion:"local-v4" };
       try {
         const result = await readLocalAgent(source, file);
         if (signature(file) !== version) throw Error("文件仍在写入，下次重试");
@@ -378,14 +396,14 @@ export class Agents {
           derived: string | null = null;
         if (input != null && cached != null && written != null)
           complete = addCount(input, cached, written);
-        else if (typeof total === "number" && typeof output === "number") {
-          const prompt = total - output;
+        else if (total != null && output != null) {
+          const prompt = BigInt(total) - BigInt(output);
           if (
             prompt >= 0 &&
             (cached == null || cached <= prompt) &&
             (written == null || written <= prompt)
           ) {
-            complete = prompt;
+            complete = integer(prompt);
             derived = "total_tokens - output_tokens";
           }
         }
@@ -461,7 +479,7 @@ export class Agents {
       if (
         prior.size === fingerprint.size &&
         prior.mtime === fingerprint.mtime &&
-        prior.readerVersion === "harness-v20" &&
+        prior.readerVersion === "harness-v21" &&
         !prior.error
       )
         continue;
@@ -470,7 +488,7 @@ export class Agents {
         continue;
       }
       try {
-        fingerprint.readerVersion = "harness-v20";
+        fingerprint.readerVersion = "harness-v21";
         if (fingerprint.size > 128 * 1024 * 1024)
           throw new Error("Harness 文件超过单次读取限制");
         items.push(...(await this.parseDSH(file, fingerprint)));

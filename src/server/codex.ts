@@ -95,7 +95,7 @@ export class Codex {
         prior &&
         prior.offset === Number(stat.size) &&
         state.mtime === String(stat.mtimeNs) &&
-        state.scannerVersion === 4
+        state.scannerVersion === 5
       )
         continue;
       if (changed.size >= (cursors.size?256:32)) {
@@ -232,6 +232,7 @@ export class Codex {
             e.reason = "inherited_copy";
             retire(e.id, "inherited_copy");
           }
+          if(e.reason==='duplicate_usage_mirror')retire(e.id,'duplicate_usage_mirror');
           const existing = existingById.get(e.id);
           if (existing?.verified && e.verified) {
             if (
@@ -252,7 +253,7 @@ export class Codex {
             }
           } else if (
             existing &&
-            e.reason !== "inherited_copy" &&
+            !["inherited_copy","duplicate_usage_mirror"].includes(e.reason) &&
             (existing.verified ||
               ["conflicting_evidence", "conflicting_snapshot"].includes(
                 existing.reason,

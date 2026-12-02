@@ -7,7 +7,7 @@
  * - `null` means "not reported by the source"; `0` means a verified zero. They are never
  *   collapsed into each other, and an unknown field is never counted as zero.
  * - `cached`/`reasoning` are subsets of `input`/`output`; they are never added into
- *   `total` a second time.
+ *   `fullTotal` a second time. `total` excludes cached reads (Vibe Usage basis).
  */
 export type Count = number | string | null;
 
@@ -17,6 +17,7 @@ export interface SessionUsageUnknown {
   cached: number;
   reasoning: number;
   total: number;
+  fullTotal: number;
 }
 
 export interface SessionUsageCost {
@@ -36,6 +37,7 @@ export interface SessionUsageModelTotal {
   input: Count;
   cached: Count;
   total: Count;
+  fullTotal?: Count;
   /** cached/input for this model only; `null` when either side is unknown. */
   cacheHitRate: number | null;
 }
@@ -63,6 +65,7 @@ export interface SessionUsageRow {
   /** `null` when the source never reports reasoning, otherwise the known sum. */
   reasoning: Count;
   total: Count;
+  fullTotal?: Count;
   unknownFields: SessionUsageUnknown;
   /** Cache share `cached/input` (input already includes the cache reads), 0..1.
    *  Measured only on rows that reported both sides; `null` when none did. */
@@ -75,7 +78,7 @@ export interface SessionUsageRow {
   failures: number;
 }
 
-export type ProjectSession = Pick<SessionUsageRow, "session" | "title" | "unknownIdentity" | "total" | "requests" | "cacheHitRate" | "cacheCoverage" | "lastAt"> & {
+export type ProjectSession = Pick<SessionUsageRow, "session" | "title" | "unknownIdentity" | "total" | "fullTotal" | "requests" | "cacheHitRate" | "cacheCoverage" | "lastAt"> & {
   modelTotals: Pick<SessionUsageModelTotal, "provider" | "model" | "total">[];
 };
 
@@ -83,6 +86,7 @@ export interface SessionUsageGroupSummary {
   sessions: number;
   requests: number;
   total: Count;
+  fullTotal?: Count;
   cached: Count;
   activeDays: number;
   /** Group-level cached/input share over rows that reported both sides. */
@@ -102,7 +106,7 @@ export interface SessionUsageResult {
   /** Aggregate over all sessions in range, before any UI-side page limit. */
   summary: SessionUsageGroupSummary;
   projects?: {
-    project: string; total: Count; requests: number; lastAt: string | null;
+    project: string; total: Count; fullTotal?: Count; requests: number; lastAt: string | null;
     cacheHitRate: number | null; cacheCoverage: number | null; sessions: ProjectSession[];
   }[];
   /** Distribution buckets used by the chart, already sorted by usage desc. */
@@ -148,4 +152,9 @@ export function compactCount(value: Count): string {
 
 export function formatRate(rate: number | null): string {
   return rate == null ? "—" : (rate * 100).toFixed(1) + "%";
+}
+
+/** Shared explanation for the primary metric and its original source total. */
+export function tokenCountTitle(row: {total?: Count; fullTotal?: Count}): string {
+  return `统计 Token（不含缓存命中）：${formatCount(row.total ?? null)}\n完整处理量（含缓存）：${formatCount(row.fullTotal ?? null)}`;
 }

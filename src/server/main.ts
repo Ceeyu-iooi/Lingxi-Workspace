@@ -14,6 +14,7 @@ import {
   readJson,
   atomicJson,
   encode,
+  encodeApi,
   parseExact,
   uid,
   type JsonObject,
@@ -243,7 +244,7 @@ export async function startServer(
         "; HttpOnly; SameSite=Strict; Path=/",
     );
   app.addHook("onRequest", async (request, reply) => {
-    reply.serializer(encode);
+    reply.serializer(encodeApi);
     reply.header("Cache-Control", "no-store");
     const route = request.url.split("?")[0];
     if (!route.startsWith("/api/")) return;
@@ -1073,7 +1074,8 @@ export async function startServer(
           : monitor.snapshot(params);
     return {
       format: "workbench-ai-usage",
-      version: 2,
+      version: 3,
+      tokenBasis: "vibe-usage",
       records: result.events,
       ...(result.valuation
         ? {
@@ -1272,7 +1274,7 @@ export async function startServer(
         };
       bucket.endDate = row.date;
       if (total == null||metric==='value'&&row.costUnknown) bucket.unknown = true;
-      bucket.unknownRequests+=Number(metric==='value'?row.costUnknown||0:0);
+      bucket.unknownRequests+=Number(metric==='value'?row.costUnknown||0:row.unknownFields?.total||0);
       if(total!=null){bucket.total = bucket.total.plus(String(total));bucket.known++;}
       for (const model of row.models || []) {
         const id = JSON.stringify([model.provider || "", model.model || ""]),
@@ -1293,17 +1295,18 @@ export async function startServer(
       }
       buckets.set(key, bucket);
     }
+    const tokenCount=(value:Decimal)=>{const exact=BigInt(value.toFixed(0));return exact<=BigInt(Number.MAX_SAFE_INTEGER)?Number(exact):exact.toString();};
     return {
       series: [...buckets.values()].map((b) => ({
         date: b.date,
         endDate: b.endDate,
-        total: metric==='value'?(b.known?b.total.toNumber():null):(b.unknown?null:b.total.toNumber()),
+        total: metric==='value'?(b.known?b.total.toNumber():null):(b.unknown?null:tokenCount(b.total)),
         unknownRequests:b.unknownRequests,
         partial:b.unknown&&b.known>0,
         models: [...b.models.values()].map((m) => ({
           provider: m.provider,
           model: m.model,
-          total: metric==='value'?(m.known?m.total.toNumber():null):(m.unknown?null:m.total.toNumber()),
+          total: metric==='value'?(m.known?m.total.toNumber():null):(m.unknown?null:tokenCount(m.total)),
           partial:m.unknown&&m.known>0,
         })),
         provided: !b.unknown,

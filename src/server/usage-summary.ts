@@ -1,7 +1,9 @@
 import { Decimal } from "decimal.js";
 import { ExactSum } from "./exact-sum.ts";
 import { stamp, type JsonObject } from "./profile.ts";
-export const FIELDS = ["input", "output", "cached", "reasoning", "total"];
+import {usageView, TOKEN_BASIS} from '../shared/usage-metrics.ts';
+export const EVENT_FIELDS = ["input", "output", "cached", "reasoning", "total"];
+export const FIELDS = [...EVENT_FIELDS, 'fullTotal'];
 const shanghaiFormatter=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"});
 export const shanghaiDay = (at: string | number | Date) => shanghaiFormatter.format(new Date(at));
 const dayTime = (day: string) => Date.parse(day + "T00:00:00Z");
@@ -77,6 +79,7 @@ export function summaryAccumulator(currency = "CNY") {
     requests = 0,
     requestsKnown = true,observations=0,pairedInput=0n,pairedCached=0n,pairedRequests=0;
   return {add(row:JsonObject){
+    row=usageView(row);
     const aggregated=row._aggregate;const count=aggregated?.observations??1;observations+=count;
     if(aggregated){pairedInput+=BigInt(aggregated.pairedInput??0);pairedCached+=BigInt(aggregated.pairedCached??0);pairedRequests+=aggregated.pairedRequests??0;for(const key of FIELDS){totals[key]+=BigInt(row[key]??0);missing[key]+=aggregated.unknownFields[key]||0;}failures+=aggregated.failures;unknown+=aggregated.unknown;priced+=aggregated.pricedRequests;costUnknown+=aggregated.costUnknown;requests+=count;for(const [key,value] of Object.entries(aggregated.valueIssues||{}))issues[key]=(issues[key]||0)+Number(value);if(aggregated.pricedRequests)(costs[row.currency]||(costs[row.currency]=new ExactSum())).add(row.cost);for(const [key,value] of Object.entries(row.valueParts||{}))(parts[key]||(parts[key]=new ExactSum())).add(value);return;}
     for (const key of FIELDS) {
@@ -108,11 +111,13 @@ export function summaryAccumulator(currency = "CNY") {
     }
   },result():JsonObject{
   for (const key of FIELDS)
-    result[key] = totals[key] <= BigInt(Number.MAX_SAFE_INTEGER)
+    result[key] = ["total", "fullTotal"].includes(key) && missing[key] ? null : totals[key] <= BigInt(Number.MAX_SAFE_INTEGER)
       ? Number(totals[key])
       : totals[key];
   return {
     ...result,
+    tokenBasis: TOKEN_BASIS,
+    knownTotal: totals.total <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(totals.total) : totals.total,
     requests: observations,
     observations,
     cacheHitRate: pairedInput > 0n ? Math.min(1, Number(pairedCached) / Number(pairedInput)) : null,
@@ -148,10 +153,7 @@ export class Dataset {
     readonly currency = "CNY",
     readonly rangeEarliest?: string,
   ) {
-    this.rows = rows.map((r) => r.local_date ? r : ({
-      ...r,
-      local_date: shanghaiDay(r.at),
-    }));
+      this.rows = rows.map(r => usageView({...r,local_date:r.local_date || shanghaiDay(r.at)}));
   }
   snapshot(params: JsonObject = {}, days = 30) {
     if (
@@ -222,7 +224,7 @@ export class Dataset {
         this.currency,
       ),
       running = {
-        total: older.total,
+        total: older.knownTotal,
         requests: older.requests,
         unknown: older.unknown,
       };
@@ -233,7 +235,7 @@ export class Dataset {
       const day = addDays(activityEnd, i - 365),
         s = dayValues.get(day) || empty;
       for (const key of ["total", "requests", "unknown"] as const) {
-        const value=BigInt(running[key])+BigInt(s[key]);
+        const value=BigInt(running[key])+BigInt(key === "total" ? s.knownTotal : s[key]);
         running[key]=value<=BigInt(Number.MAX_SAFE_INTEGER)?Number(value):value;
       }
       money.add(s.costExact[this.currency] || 0);
@@ -241,7 +243,8 @@ export class Dataset {
       activity.push({
         date: day,
         ...s,
-        cumulativeTotal: running.total,
+        cumulativeTotal: running.unknown ? null : running.total,
+        cumulativeKnownTotal: running.total,
         cumulativeRequests: running.requests,
         cumulativeUnknown: running.unknown,
         cumulativeCost: Number(money.result()),
@@ -250,7 +253,7 @@ export class Dataset {
       });
     }
     const active = [...dayValues]
-      .filter(([day, value]) => value.total > 0 && day <= end)
+      .filter(([day, value]) => value.requests > 0 && day <= end)
       .map(([day]) => day)
       .sort();
     let longest = 0,
@@ -282,7 +285,7 @@ export class Dataset {
       summary: summarize(within, this.currency),
       lifetime: {
         ...summarize(picked, this.currency),
-        peak: active.reduce(
+        peak: [...dayValues.values()].some(day => day.unknown) ? null : active.reduce(
           (max, day) =>
             dayValues.get(day)!.total > max ? dayValues.get(day)!.total : max,
           0,
