@@ -20,7 +20,7 @@ export class CurrentPrices{
    const quote=encode(Object.fromEntries(components.map(key=>[key,'0']))),now=new Date().toISOString();
    for(const model of ['codex-auto-review','codex-autoreview','gpt-auto-review','auto-review','autoreview'])db.prepare('INSERT OR REPLACE INTO current_model_prices VALUES(?,?,?,?,?,?)').run(model,'OpenAI','USD',quote,'user-configured:autoreview-zero',now);
    db.prepare("INSERT INTO app_meta VALUES('autoreview_zero_price_v1','user-request')").run();
-   if(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='radar_meta'").get()){db.prepare('UPDATE radar_meta SET version=version+1 WHERE id=1').run();if(profile.owner&&db.prepare("SELECT 1 FROM sqlite_schema WHERE name='valuation_dirty'").get())this.changed();}
+   if(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='radar_meta'").get()){db.prepare('UPDATE radar_meta SET version=version+1 WHERE id=1').run();if(profile.owner&&db.prepare("SELECT 1 FROM sqlite_schema WHERE name='valuation_dirty'").get()){const names=['codex-auto-review','codex-autoreview','gpt-auto-review','auto-review','autoreview'],where='owner=? AND model IN ('+names.map(()=>'?').join(',')+')',args=[profile.owner,...names];db.prepare('DELETE FROM radar_values WHERE owner=? AND id IN (SELECT id FROM events WHERE '+where+')').run(profile.owner,...args);db.prepare('INSERT OR IGNORE INTO valuation_dirty SELECT owner,id FROM events WHERE '+where).run(...args);db.prepare("INSERT OR IGNORE INTO usage_dirty SELECT owner,source,date(at,'+8 hours') FROM events WHERE "+where+" GROUP BY owner,source,date(at,'+8 hours')").run(...args);}}
   });
   if(db.prepare("SELECT 1 FROM app_meta WHERE key='current_model_prices_initialized'").get())return;
   profile.transaction(()=>{

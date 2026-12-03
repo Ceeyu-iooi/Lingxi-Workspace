@@ -164,6 +164,7 @@ export async function startServer(
     });
     monitor.valuation = (rows, currency) => pricing.rows(rows, currency, true, true);
     monitor.priceVersion = () => pricing.version();
+    monitor.cachedValuation = (rows,currency) => pricing.cachedRows(rows,currency);
     monitor.accounting = (scope) =>
       scope === "codex"
         ? codex.coverage()

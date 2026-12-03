@@ -13,7 +13,11 @@ export class Codex {
   private scanning: Promise<JsonObject> | null = null;
   private rootJobs = new Map<string,Promise<JsonObject>>();
   private failedReads = new Map<string, { version: string; retryAt: number }>();
-  constructor(readonly monitor: Monitor,private allowed=()=>true) {}
+  private coverageCache:{key:string;value:JsonObject}|null=null;
+  constructor(readonly monitor: Monitor,private allowed=()=>true) {
+    const db=monitor.profile.db;db.exec('CREATE TABLE IF NOT EXISTS codex_coverage_versions(owner TEXT PRIMARY KEY,version INTEGER NOT NULL)');
+    for(const table of [db.usageStorage?'compact_codex_evidence':'codex_evidence','codex_reads'])for(const op of ['INSERT','UPDATE','DELETE']){const row=op==='DELETE'?'OLD':'NEW',owner=table.startsWith('compact_')?'(SELECT value FROM usage_strings WHERE k='+row+'.owner)':row+'.owner';db.exec(`CREATE TRIGGER IF NOT EXISTS coverage_${table}_${op.toLowerCase()} AFTER ${op} ON ${table} BEGIN INSERT INTO codex_coverage_versions VALUES(${owner},1) ON CONFLICT(owner) DO UPDATE SET version=version+1; END;`);}
+  }
   parse(file:string){return parseCodexFile(file);}
   get running() {
     return !!this.scanning;
@@ -390,44 +394,18 @@ export class Codex {
     };
   }
   coverage() {
-    const db = this.monitor.profile.db,
-      owner = this.monitor.profile.owner,
-      rows = db
-        .prepare(
-          "SELECT session,cumulative,baseline,reason FROM codex_evidence WHERE owner=?",
-        )
-        .all(owner) as JsonObject[],
-      known = new Set(rows.map((r) => canonical([r.session, r.cumulative]))),
-      issues: JsonObject = {};
-    for (const row of rows) {
-      if (
-        row.reason === "history_gap" &&
-        known.has(canonical([row.session, row.baseline]))
-      )
-        continue;
-      if (
-        ![
-          "verified",
-          "context_estimate",
-          "empty_snapshot",
-          "inherited_copy",
-        ].includes(row.reason)
-      )
-        issues[row.reason] = (issues[row.reason] || 0) + 1;
+    const p=this.monitor.profile,db=p.db,owner=p.owner;
+    const version=db.prepare('SELECT version FROM codex_coverage_versions WHERE owner=?').get(owner)?.version||0,key=owner+':'+version;
+    if(this.coverageCache?.key===key)return structuredClone(this.coverageCache.value);
+    // Most evidence is verified. Read its hot reason counts without decompressing cumulative snapshots.
+    const compact=db.usageStorage,groups=(compact?db.prepare('SELECT s.value reason,COUNT(*) n FROM compact_codex_evidence e JOIN usage_strings s ON s.k=e.reason WHERE e.owner=(SELECT k FROM usage_strings WHERE value=?) GROUP BY e.reason'):db.prepare('SELECT reason,COUNT(*) n FROM codex_evidence WHERE owner=? GROUP BY reason')).all(owner) as JsonObject[];
+    const issues:JsonObject={};for(const row of groups)if(!['verified','context_estimate','empty_snapshot','inherited_copy','history_gap'].includes(row.reason))issues[row.reason]=Number(row.n);
+    if(groups.some(row=>row.reason==='history_gap')){
+      // Only sessions with gaps need cumulative/baseline comparison; preserve exact previous semantics.
+      const rows=(compact?db.prepare("SELECT e.session,lingxi_read_payload(p.delta,p.pack,p.ordinal,0) cumulative,lingxi_read_payload(p.delta,p.pack,p.ordinal,3) baseline,s.value reason FROM compact_codex_evidence e JOIN usage_payloads p ON p.k=e.payload JOIN usage_strings s ON s.k=e.reason WHERE e.owner=(SELECT k FROM usage_strings WHERE value=?) AND e.session IN (SELECT session FROM compact_codex_evidence WHERE owner=(SELECT k FROM usage_strings WHERE value=?) AND reason=(SELECT k FROM usage_strings WHERE value='history_gap'))"):db.prepare("SELECT session,cumulative,baseline,reason FROM codex_evidence WHERE owner=? AND session IN (SELECT session FROM codex_evidence WHERE owner=? AND reason='history_gap')")).all(owner,owner) as JsonObject[];
+      const known=new Set(rows.map(row=>canonical([row.session,row.cumulative])));let missing=0;for(const row of rows)if(row.reason==='history_gap'&&!known.has(canonical([row.session,row.baseline])))missing++;if(missing)issues.history_gap=missing;
     }
-    const failed = (
-      db
-        .prepare("SELECT count(*) count FROM codex_reads WHERE owner=?")
-        .get(owner) as JsonObject
-    ).count;
-    if (failed) issues.unreadable_sources = failed;
-    return {
-      version: 4,
-      incomplete: !!Object.keys(issues).length,
-      issues,
-      message: Object.keys(issues).length
-        ? "历史记录不完整，仅统计已核验用量"
-        : "",
-    };
+    const failed=Number(db.prepare('SELECT count(*) count FROM codex_reads WHERE owner=?').get(owner)?.count||0);if(failed)issues.unreadable_sources=failed;
+    const value={version:4,incomplete:!!Object.keys(issues).length,issues,message:Object.keys(issues).length?'历史记录不完整，仅统计已核验用量':''};this.coverageCache={key,value};return structuredClone(value);
   }
 }
