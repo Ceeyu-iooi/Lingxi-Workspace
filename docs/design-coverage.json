@@ -423,5 +423,13 @@
   "dailyUsage": {
     "granularity": "day",
     "hourly": "removed;unsupported-request-rejected"
+  },
+  "usageRefinement": {
+    "toolbar": "one-row-wide;natural-wrap-narrow;actual-range-visible;no-period-scroll",
+    "models": "collapsible-families-concrete-models-keyboard;wide-wrapping-popup",
+    "counts": "full-integer-rolling;wan-yi-secondary;exact-beyond-safe-integer",
+    "skyline": "shared-blue-scale;scaled-hit;three-axes;plain-unknown-cells;220ms-view-transition",
+    "annotations": "help.ts;hover-focus-escape;errors-unknown-permissions-visible",
+    "updates": "36px-circle-icon"
   }
 }

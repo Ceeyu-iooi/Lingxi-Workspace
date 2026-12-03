@@ -16,6 +16,12 @@ const claudeDefaults=[
 export class CurrentPrices{
  constructor(private profile:ProfileStore,rates:readonly OfficialRate[]){
   const db=profile.db;db.exec('CREATE TABLE IF NOT EXISTS current_model_prices(model TEXT PRIMARY KEY,provider TEXT NOT NULL,currency TEXT NOT NULL,quote TEXT NOT NULL,source TEXT NOT NULL,updated_at TEXT NOT NULL);');
+  if(!db.prepare("SELECT 1 FROM app_meta WHERE key='autoreview_zero_price_v1'").get())profile.transaction(()=>{
+   const quote=encode(Object.fromEntries(components.map(key=>[key,'0']))),now=new Date().toISOString();
+   for(const model of ['codex-auto-review','codex-autoreview','gpt-auto-review','auto-review','autoreview'])db.prepare('INSERT OR REPLACE INTO current_model_prices VALUES(?,?,?,?,?,?)').run(model,'OpenAI','USD',quote,'user-configured:autoreview-zero',now);
+   db.prepare("INSERT INTO app_meta VALUES('autoreview_zero_price_v1','user-request')").run();
+   if(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='radar_meta'").get()){db.prepare('UPDATE radar_meta SET version=version+1 WHERE id=1').run();if(profile.owner&&db.prepare("SELECT 1 FROM sqlite_schema WHERE name='valuation_dirty'").get())this.changed();}
+  });
   if(db.prepare("SELECT 1 FROM app_meta WHERE key='current_model_prices_initialized'").get())return;
   profile.transaction(()=>{
    const save=db.prepare('INSERT OR IGNORE INTO current_model_prices VALUES(?,?,?,?,?,?)'),now=new Date().toISOString();

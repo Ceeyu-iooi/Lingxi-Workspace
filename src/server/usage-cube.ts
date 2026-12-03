@@ -40,10 +40,20 @@ export class UsageCube {
    return base;
   });
  }
- recent(params:JsonObject,range:{start:string;end:string}):JsonObject[]{
+ private selection(params:JsonObject,range:{start:string;end:string}){
   const where=['owner=?','at>=?','at<?',"source NOT IN ('codex-cumulative','unverified')","NOT(source='codex' AND id LIKE 'codex:%' AND id NOT LIKE 'codex:v4:%')"],args:any[]=[this.profile.owner,addDays(range.start,-1)+'T16:00:00',range.end+'T16:00:00'];
   if(isLocalAgent(params.scope)){where.push('source=?');args.push(params.scope);}else if(params.scope==='overview'){where.push('source IN ('+localAgentIds.map(()=>'?').join(',')+')');args.push(...localAgentIds);}
   else if(params.scope==='api'){where.push('source NOT IN ('+localAgentIds.map(()=>'?').join(',')+')');args.push(...localAgentIds);}for(const key of ['source','provider','project','connection_id'])if(params[key]){where.push(key+'=?');args.push(params[key]);}const models=params.models|| (params.model?[params.model]:[]);if(models.length){where.push('model IN ('+models.map(()=>'?').join(',')+')');args.push(...models);}
+  if(params.period==='24h'){where.push('at>=?');args.push(new Date(Date.now()-86400000).toISOString());}
+  return {where,args};
+ }
+ sessionCounts(params:JsonObject,range:{start:string;end:string}){
+  const {where,args}=this.selection(params,range);let sessions=0,unknownSessions=0;
+  for(const row of this.profile.db.prepare('SELECT source,session,COUNT(*) AS n FROM events WHERE '+where.join(' AND ')+' GROUP BY source,session').all(...args) as JsonObject[]){if(row.session)sessions++;else unknownSessions+=Number(row.n);}
+  return {sessions,unknownSessions};
+ }
+ recent(params:JsonObject,range:{start:string;end:string}):JsonObject[]{
+  const {where,args}=this.selection(params,range);
   return this.profile.db.prepare('SELECT * FROM events WHERE '+where.join(' AND ')+' ORDER BY at DESC'+(params.include_all?'':' LIMIT 100')).safeIntegers().all(...args).map((row:JsonObject)=>Object.fromEntries(Object.entries(row).filter(([key])=>key!=='owner').map(([key,value])=>[key,typeof value==='bigint'&&value<=BigInt(Number.MAX_SAFE_INTEGER)?Number(value):value]))).map(usageView);
  }
 }

@@ -952,16 +952,22 @@ export async function startServer(
       },
     );
   });
+  const usageSettlements=new Map<string,{key:string,pending:boolean,error?:string,at:number}>();
+  function settleUsage(source:string){
+    const id=profile.owner+'\0'+source,key=String(monitor.version())+':'+pricing.version(),previous=usageSettlements.get(id);
+    if(previous?.pending||previous?.key===key&&(!previous.error||Date.now()-previous.at<60000))return previous;
+    const state:{key:string,pending:boolean,error?:string,at:number}={key,pending:true,at:Date.now()};usageSettlements.set(id,state);
+    setImmediate(()=>{if(closing){state.pending=false;return;}void pricing.settleLocal(source,()=>{if(closing)throw Error('服务正在关闭');}).then(()=>{if(closing)return;monitor.refreshSnapshots();state.key=String(monitor.version())+':'+pricing.version();},error=>{state.error=String(error.message||error);}).finally(()=>{state.pending=false;});});
+    return state;
+  }
   app.get("/api/usage",async request=>{
     if(qs(request).source==='official')throw Error('请在总览查看官方账户额度；Token来自本机日志');
     const params=qs(request),scope=params.scope||'overview';if(scope==='api')throw Object.assign(Error('API供应商用量模块已取消'),{statusCode:410});
     if(!isLocalAgent(scope)&&scope!=='overview')throw Error('用量来源不正确');
     params.scope=scope;params.valuation_enabled=true;
-    for(const source of scope==='overview'?localAgentIds:[scope])await pricing.settleLocal(source);
+    const settlement=(scope==='overview'?localAgentIds:[scope]).map(settleUsage);
     const result=monitor.snapshot(params);result.priceVersion=pricing.version();if(result.valuation)result.valuation.priceVersion=pricing.version();
-    const requestRows=monitor.dataset(scope,params).snapshot({...params,include_all:true}).events;
-    result.summary.sessions=new Set(requestRows.filter(row=>row.session).map(row=>row.source+'\0'+row.session)).size;
-    result.summary.unknownSessions=requestRows.filter(row=>!row.session).length;
+    result.warming=settlement.some(job=>job?.pending);result.valuationPending=result.warming;result.valuationErrors=settlement.map(job=>job?.error).filter(Boolean);
     if(scope==='overview')result.quotaDaily=codexLogin.daily(result.range.start,result.range.end);
     return {...result,query:Object.fromEntries(Object.entries(params).filter(([key])=>key!=='valuation_enabled'))};
   });
@@ -1464,6 +1470,7 @@ export async function startServer(
         await new Promise((resolve) => setTimeout(resolve, 25));
       await Promise.all([
         jobs.idle(),
+        pricing.idle(),
         valuation.idle(),
         codex.idle(),
         agents.idle(),

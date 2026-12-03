@@ -432,6 +432,7 @@ export class Pricing {
     const fail=(reason:string,proof:JsonObject={})=>({cost:null,currency,valueReason:reason,valueProof:proof,valueParts:{},valueVersion:version});
     if(row.total!=null&&BigInt(row.total)===0n)return {cost:'0',currency,valueReason:'priced',valueProof:{policy:CURRENT_PRICE_POLICY},valueParts:{},valueVersion:version};
     if(!price)return fail('missing_current_price',{model,policy:CURRENT_PRICE_POLICY});
+    if(Object.values(price.quote).every(value=>value==='0'))return {cost:'0',currency,valueReason:'priced',valueProof:{policy:CURRENT_PRICE_POLICY,model,source:price.source,quote:price.quote},valueParts:{input:'0',cached:'0',write:'0',output:'0'},valueVersion:version};
     if(!raw)return fail('missing_usage_evidence');
     const u=raw.last_token_usage&&Object.keys(raw.last_token_usage).length?raw.last_token_usage:raw.usage;
     if(!u)return fail('missing_usage_evidence');
@@ -518,7 +519,14 @@ export class Pricing {
     return after - before;
   }
   /** 后台消化本地来源的待计价队列；返回处理是否仍有剩余。 */
-  async settleLocal(scope: string, check: () => void = () => {}) {
+  private settlements=new Map<string,Promise<boolean>>();
+  async idle(){await Promise.allSettled([...this.settlements.values()]);}
+  settleLocal(scope:string,check:()=>void=()=>{}):Promise<boolean>{
+    const key=this.monitor.profile.owner+'\0'+scope,old=this.settlements.get(key);if(old)return old;
+    const pending=this.settleLocalRows(scope,check);this.settlements.set(key,pending);
+    void pending.finally(()=>{if(this.settlements.get(key)===pending)this.settlements.delete(key);this.monitor.refreshSnapshots();}).catch(()=>{});return pending;
+  }
+  private async settleLocalRows(scope: string, check: () => void = () => {}) {
     const queued = this.backfillQueue(scope);
     if (!queued && !this.hasPending(scope)) return false;
     await this.prepareRows(scope, check);

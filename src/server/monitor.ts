@@ -153,6 +153,7 @@ export class Monitor {
   readonly responseCache = new ResponseCache();
   private datasets = new Map<string, Dataset>();
   private cube?:UsageCube;
+  refreshSnapshots(){this.datasets.clear();this.responseCache.clear();}
   invalidateDerived(){this.cube?.invalidate();this.datasets.clear();this.responseCache.clear();}
   private get usageCube(){return this.cube||(this.cube=new UsageCube(this.profile));}
   readonly activity:UsageActivity;
@@ -326,6 +327,7 @@ export class Monitor {
     const datasetKey = canonical([
       this.profile.owner,
       version,
+      this.priceVersion?.() || 0,
       scope,
       params.cost_currency || "CNY",
       params.range_earliest || null,
@@ -345,7 +347,7 @@ export class Monitor {
       );
       if (!rowsOverride && !rolling) {
         this.datasets.set(datasetKey, dataset);
-        while (this.datasets.size > 1)
+        while (this.datasets.size > 16)
           this.datasets.delete(this.datasets.keys().next().value!);
       }
     }
@@ -354,15 +356,19 @@ export class Monitor {
       Number(params.days) || 30,
     ) as JsonObject;
     if(!rowsOverride)data.events=this.usageCube.recent(params,data.range).filter(row=>!rolling||Date.parse(row.at)>=Date.now()-86400000);
+    if(!rowsOverride)Object.assign(data.summary,this.usageCube.sessionCounts(params,data.range));
     this.activity.enrich(data,params);
     data.dataVersion = String(this.version());
     const accounting = this.accounting?.(scope);
     if (accounting) data.accounting = accounting;
     if (enabled && this.valuation) {
       const currency = params.value_currency || "USD",
-        valued = rowsOverride||rolling?this.valuation(dataset.rows.map(sourceUsage),currency):this.usageCube.rows(scope,currency);
+        valued = rowsOverride||rolling?this.valuation(dataset.rows.map(sourceUsage),currency):this.datasets.has(canonical([datasetKey,this.priceVersion?.()||0,currency,'valued']))?[]:this.usageCube.rows(scope,currency);
+      const valuedKey=canonical([datasetKey,this.priceVersion?.()||0,currency,'valued']);
+      let valuedDataset=!rowsOverride&&!rolling?this.datasets.get(valuedKey):undefined;
+      if(!valuedDataset){valuedDataset=new Dataset(valued,currency,params.range_earliest);if(!rowsOverride&&!rolling){this.datasets.set(valuedKey,valuedDataset);while(this.datasets.size>16)this.datasets.delete(this.datasets.keys().next().value!);}}
       data.valuation = {
-        ...new Dataset(valued, currency, params.range_earliest).snapshot(
+        ...valuedDataset.snapshot(
           params,
           Number(params.days) || 30,
         ),
