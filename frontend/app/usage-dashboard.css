@@ -1,4 +1,4 @@
-.usage-dashboard{min-inline-size:0;display:flex;flex-direction:column;gap:24px}.usage-dashboard>.usage-toolbar{order:0;margin:0;display:grid;grid-template-columns:minmax(280px,1.8fr) 225px minmax(110px,.65fr) minmax(130px,.9fr) minmax(120px,.8fr);align-items:center;gap:8px}
+.usage-dashboard{container-type:inline-size;container-name:usage-dashboard;min-inline-size:0;display:flex;flex-direction:column;gap:24px}.usage-dashboard>.usage-toolbar{order:0;margin:0;display:grid;grid-template-columns:minmax(280px,1.8fr) 225px minmax(110px,.65fr) minmax(130px,.9fr) minmax(120px,.8fr);align-items:center;gap:8px}
 .usage-dashboard>.usage-toolbar>label{margin:0;display:flex;flex-direction:row;align-items:center;white-space:nowrap;gap:6px;min-width:0;font-size:var(--text-caption)}
 .usage-dashboard .usage-period-chips{inline-size:100%;max-inline-size:100%;min-inline-size:0;overflow:visible}
 .usage-period-chips .jelly-radio{display:flex;flex-wrap:nowrap;inline-size:100%;min-inline-size:0;background:var(--surface-soft);padding:3px;gap:0}
@@ -23,3 +23,6 @@
 @media(max-width:600px){.usage-dashboard>.usage-toolbar{grid-template-columns:minmax(0,1fr)}.usage-dashboard .usage-period-chips .jelly-radio{flex-wrap:wrap}.usage-dashboard .usage-stat-card>strong{font-size:clamp(13px,calc(150cqw / var(--number-chars,12)),24px)}}
 
 @media(min-width:761px) and (max-width:1250px){.usage-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+@container usage-dashboard (max-width:920px){.usage-dashboard>.usage-toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}.usage-dashboard>.usage-toolbar>label:first-child{grid-column:1/-1}.usage-dashboard>.usage-toolbar>.usage-date-range{grid-column:1/-1;max-width:240px}}
+@container usage-dashboard (max-width:450px){.usage-dashboard>.usage-toolbar{grid-template-columns:minmax(0,1fr)}.usage-dashboard .usage-period-chips .jelly-radio{flex-wrap:wrap}}
