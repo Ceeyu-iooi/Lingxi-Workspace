@@ -3,7 +3,7 @@ import { ExactSum } from "./exact-sum.ts";
 import { stamp, type JsonObject } from "./profile.ts";
 import {usageView, TOKEN_BASIS} from '../shared/usage-metrics.ts';
 export const EVENT_FIELDS = ["input", "output", "cached", "reasoning", "total"];
-export const FIELDS = [...EVENT_FIELDS, 'fullTotal'];
+export const FIELDS = [...EVENT_FIELDS, 'fullTotal', 'nonCachedTotal'];
 const shanghaiFormatter=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"});
 export const shanghaiDay = (at: string | number | Date) => shanghaiFormatter.format(new Date(at));
 const dayTime = (day: string) => Date.parse(day + "T00:00:00Z");
@@ -21,6 +21,8 @@ export function dateRange(
   if (period === "all") start = earliest && earliest < today ? earliest : today;
   else if (period === "today") start = today;
   else if (period === "yesterday") start = end = addDays(today, -1);
+  else if (period === "week") { const weekday=new Date(today+"T00:00:00Z").getUTCDay();start=addDays(today,-((weekday+6)%7)); }
+  else if(period === "24h")start=shanghaiDay(Date.now()-86400000);
   else if (period === "month") start = today.slice(0, 7) + "-01";
   else if (period === "last-month") {
     end = addDays(today.slice(0, 7) + "-01", -1);
@@ -111,7 +113,7 @@ export function summaryAccumulator(currency = "CNY") {
     }
   },result():JsonObject{
   for (const key of FIELDS)
-    result[key] = ["total", "fullTotal"].includes(key) && missing[key] ? null : totals[key] <= BigInt(Number.MAX_SAFE_INTEGER)
+    result[key] = ["total", "fullTotal", "nonCachedTotal"].includes(key) && missing[key] ? null : totals[key] <= BigInt(Number.MAX_SAFE_INTEGER)
       ? Number(totals[key])
       : totals[key];
   return {
@@ -194,6 +196,8 @@ export class Dataset {
         byDay.get(row.local_date) ||
         byDay.set(row.local_date, []).get(row.local_date)!
       ).push(row);
+    const windowStart=params.period==="24h"?Date.now()-86400000:null;
+    if(windowStart!=null)for(const [day,rows] of byDay)byDay.set(day,rows.filter(row=>Date.parse(row.at)>=windowStart));
     const dayValues = new Map(
         [...byDay].map(([day, rows]) => [day, summarize(rows, this.currency)]),
       ),
@@ -269,7 +273,7 @@ export class Dataset {
           ? current
           : 0,
       within = picked.filter(
-        (r) => r.local_date >= start && r.local_date <= end,
+        (r) => r.local_date >= start && r.local_date <= end && (windowStart==null||Date.parse(r.at)>=windowStart),
       ),
       groups = new Map<string, JsonObject[]>();
     for (const row of within) {
@@ -283,6 +287,7 @@ export class Dataset {
         ? params.scope
         : "observed",
       summary: summarize(within, this.currency),
+      agentTotals: [...new Set(within.map(row=>row.source))].map(source=>({source,...summarize(within.filter(row=>row.source===source),this.currency)})),
       lifetime: {
         ...summarize(picked, this.currency),
         peak: [...dayValues.values()].some(day => day.unknown) ? null : active.reduce(

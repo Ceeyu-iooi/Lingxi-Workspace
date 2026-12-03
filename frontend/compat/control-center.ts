@@ -221,6 +221,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
   const logPath = id => data.config[id + "Path"] ?? data.localAgentPaths?.[id] ?? data[{codex:"defaultCodexPath",zcode:"defaultZcodePath",dsh:"defaultDshPath"}[id]] ?? "";
   function usageSettings(root) {
     const scopes = [
+      ["overview", "总览"],
       ["codex", "Codex"],
       ["zcode", "ZCode"],
       ["dsh", "DeepSeek Harness"],
@@ -826,7 +827,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     let valueCurrency =
       window.wbLayoutStorage.getItem("wb-usage-value-currency") || "CNY";
     if (!["USD", "CNY"].includes(valueCurrency)) valueCurrency = "CNY";
-    let scope = restored?.scope || window.wbLayoutStorage.getItem("wb-usage-scope") || "codex",
+    let scope = restored?.scope || window.wbLayoutStorage.getItem("wb-usage-scope") || "overview",
       connections = [],
       generation = 0,
       paintedKey = "",
@@ -862,7 +863,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         while (cache.size > 32) cache.delete(cache.keys().next().value);
       };
     let accountsGeneration = 0;
-    if (!["codex", "zcode", "dsh", "api", ...extraAgentIds.filter(id => data.config[id + "Visible"] !== false)].includes(scope)) scope = "codex";
+    if (!["overview", "codex", "zcode", "dsh", ...extraAgentIds.filter(id => data.config[id + "Visible"] !== false)].includes(scope)) scope = "overview";
     window.usageCharts.track(root, () => {
       generation++;
       accountsGeneration++;
@@ -875,11 +876,12 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     });
     root.classList.add("usage-stable");
     root.innerHTML = `<div class="usage-tabs"><div class="usage-tab-list" role="tablist" aria-label="用量来源">${[
+      ["overview", "总览"],
       ["codex", "Codex"],
       ["zcode", "ZCode"],
       ["dsh", "DeepSeek Harness"],
       ...extraScopes.filter(([id]) => data.config[id + "Visible"] !== false),
-      ["api", "API供应商"],
+
     ]
       .map(
         ([id, name]) =>
@@ -887,7 +889,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       )
       .join(
         "",
-      )}</div><button type="button" class="btn ghost usage-manage-button" id="usage-account-add">管理供应商</button></div><div class="usage-surface" id="usage-panel" role="tabpanel"><div class="usage-account-slot" data-open="false"><div id="usage-accounts"></div></div><div class="usage-toolbar"><label>时间范围<select id="usage-days">${[
+      )}</div></div><div class="usage-surface" id="usage-panel" role="tabpanel"><div class="usage-account-slot" data-open="false"><div id="usage-accounts"></div></div><div class="usage-toolbar"><label>时间范围<select id="usage-days">${[
       [7, "近 7 天"],
       [30, "近 30 天"],
       [90, "近 90 天"],
@@ -918,7 +920,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       },
       () => "wb-usage-models:" + scope,
     );
-    const dateFilter = window.usageFilters.range(root, () => request()),
+    const dateFilter = window.usageFilters.range(root, () => request(),{segmented:true}),
       keyFilter = window.usageFilters.keys(root, () => {
         remember();
         request();
@@ -1063,6 +1065,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       );
     const refreshAccounts = async (preferred) => {
       const ticket = ++accountsGeneration;
+      if(scope!=="overview"){accounts.hidden=true;await update();return [];}
       accounts.dataset.scope = "codex";
       const next =
         (await window.usageAccounts.render(
@@ -1150,9 +1153,9 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       body.dataset.usageScope = scope;
       window.usageAccounts.scope?.(accounts);
       const slot = q(".usage-account-slot", root);
-      slot.dataset.open = String(scope === "codex");
-      slot.inert = scope !== "codex";
-      slot.setAttribute("aria-hidden", String(scope !== "codex"));
+      slot.dataset.open = String(scope === "overview");
+      slot.inert = scope !== "overview";
+      slot.setAttribute("aria-hidden", String(scope !== "overview"));
       q("#usage-panel", root).setAttribute(
         "aria-labelledby",
         "usage-tab-" + scope,
@@ -1166,14 +1169,15 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       select("source").hidden = scope === "api";
       q(".usage-account-select", root).hidden = scope !== "api";
       select("project").closest("label").hidden = scope === "api";
-      q(".usage-connect", root).hidden = scope === "api";
+      q(".usage-connect", root).hidden = scope === "api"||scope==="overview";
       accountLogo();
+      q(".usage-source-slot",root).hidden=true;
       q("#usage-source-label", root).textContent =
         scope === "api" ? "供应商" : "来源";
       select("provider").closest("label").hidden = scope === "api";
       keySlot.hidden = scope !== "api";
       select("project").disabled = scope === "api";
-      const local = scope === "api" ? "codex" : scope;
+      const local = scope === "api"||scope==="overview" ? "codex" : scope;
       q("#codex-path", root).value = logPath(local);
       q("#codex-path", root).parentElement.firstChild.textContent = extraAgentSources[local]?.input || "日志目录";
       q("#codex-path", root).disabled = scope === "api";
@@ -1229,6 +1233,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
           keyFilter.update(groupRows());
           keyFilter.set(saved.keys || []);
           configure();
+          if(scope==="overview")void refreshAccounts();
           request();
         }),
     );
@@ -1333,6 +1338,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       window.usageView.policy(body, event.detail);
       request();
     };
+    const priceChanged=event=>{if(event.key!=="lingxi-current-prices")return;cache.clear();cacheVersions.clear();request();};window.addEventListener("storage",priceChanged);window.usageCharts.track(root,()=>window.removeEventListener("storage",priceChanged));
     window.addEventListener("workbench:features", featureChange);
     window.usageCharts.track(root, () =>
       window.removeEventListener("workbench:features", featureChange),
@@ -1348,36 +1354,20 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     await refreshAccounts();
     if(restored&&body.isConnected){keyFilter.set(restored.filters?.find(([key])=>key===scope)?.[1]?.keys||[]);await update();}
     if (!body.isConnected) return;
-    const warmDates = dateFilter.params(),
-      warmAccount = select("account").value;
-    ["codex", "zcode", "dsh", "api"]
-      .filter((x) => x !== scope)
-      .forEach((x) => {
-        const params = new URLSearchParams({ scope: x, ...warmDates });
-        if (x !== "api") params.set("value_currency", valueCurrency);
-        if (x === "codex") params.set("source", "codex");
-        if (x === "api" && warmAccount) params.set("supplier", warmAccount);
-        const key = params.toString();
-        call("GET", "/api/usage?" + key)
-          .then((result) => {
-            if (!cache.has(key)) putCache(key, result);
-          })
-          .catch(() => {});
-      });
-    let refreshing=false,collectionKey='';
+    let refreshing=false,collectionKey='',snapshotAt=Date.now();
     const timer=setInterval(async()=>{
       if(!body.isConnected){clearInterval(timer);clearTimeout(scheduled);return;}
       if(document.hidden||refreshing||(!body.closest('dialog[open]')&&!location.hash.startsWith('#/usage')))return;
       refreshing=true;try{const activeScope=scope,collection=await call('GET','/api/usage/collection');
         if(activeScope!==scope||!body.isConnected)return;
         const current=collection[scope];const note=q('#usage-sync-result',root);
-        const nextCollectionKey=JSON.stringify([scope,current]);if(collectionKey!==nextCollectionKey)collectionKey=nextCollectionKey;
+        const nextCollectionKey=JSON.stringify([scope,current]);const changed=collectionKey!==nextCollectionKey;collectionKey=nextCollectionKey;
         if(current?.status==='collecting')note.textContent='正在自动读取日志，已出现的用量会继续补齐历史…';
         else if(current?.status==='error')note.textContent=current.error;
         else if(current?.status==='ready')note.textContent=current.error||'已自动同步 '+new Date(current.syncedAt).toLocaleTimeString();
         // Keep the previous snapshot so update() can avoid repainting an
         // unchanged result. request() still fetches the latest data.
-        request();
+        if(changed||Date.now()-snapshotAt>=60000){snapshotAt=Date.now();request();}
       }catch(_){}finally{refreshing=false;}
     },2000);
     usageTimer = timer;

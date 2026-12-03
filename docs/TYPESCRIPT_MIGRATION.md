@@ -10,7 +10,7 @@
 | 项目、待办、记账、总结、通知 | business.ts、parsers.ts | 编辑、完成、筛选、导入精度与去重 |
 | 提示词、模板、技能、热点 | prompts.ts、market.ts、skills.ts、news.ts | 版本冲突、原始草稿、只读扫描、来源和数据边界 |
 | 用量与供应商 | monitor.ts、codex.ts、agents.ts、usage-accounts.ts、provider-*.ts | 未知≠零、最小证据、归属、去重、Key隔离及真实账单 |
-| 历史计价 | pricing.ts、usage-summary.ts | 历史价格与汇率、Decimal、分项、双币种、准备完成才开启 |
+| 当前参考计价 | current-prices.ts、pricing.ts、usage-summary.ts | 当前单价统一重估、使用日汇率、Decimal分项、双币种、未知缺口 |
 | Profile、备份与维护 | profile.ts、backups.ts、maintenance.ts | 单实例身份、独占写入、口令加密、事务恢复与停写迁移 |
 | 前端页面与交互 | frontend/app、frontend/compat | React壳和路由，既有编辑器/图表/保存/焦点通过适配保留 |
 | 桌面与安装 | desktop、scripts/stage_backend.cjs | 独立随机端口、安全原生桥、程序旁资料、安装版 |
@@ -18,7 +18,7 @@
 ## 执行顺序
 
 1. 从旧实现捕获合成业务与用量基准，独立记录 API、金额、日期和证据契约。
-2. 建立共享接口与 Node 服务，逐模块对照业务、提示词、日志、供应商与历史计价；保留旧实现直到正式切换。
+2. 建立共享接口与 Node 服务，逐模块对照业务、提示词、日志、供应商与当前参考计价；保留旧实现直到正式切换。
 3. React接管应用壳、路由与页面入口，通过compat保留现有交互；新入口与后端严格类型检查，compat尚未全面严格类型化，不把文件后缀当作类型安全证明。
 4. 替换桌面后台，验证版本、PID、Profile与service身份，完善程序旁资料、更新缓存和加密备份。
 5. 在独立公开导出目录安装、构建与启动，复查样式、交互、浅深色、窄屏、字号/缩放、失败保留与性能。网页与真实原生验收分别记录。

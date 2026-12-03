@@ -254,14 +254,15 @@ export function aggregateSessions(
     const recordedSession = typeof row.session === "string" ? row.session.trim() : "";
     const session = rootSession(recordedSession);
     const requests = Number(row.platform_requests ?? 1);
-    const b = buckets.get(session) || buckets.set(session, bucket(session)).get(session)!;
+    const sessionKey=options.scope==='overview'&&session?row.source+'\0'+session:session;
+    const b = buckets.get(sessionKey) || buckets.set(sessionKey, bucket(session)).get(sessionKey)!;
     addRow(b, row, currency, requests);
     if (options.projectTree) {
       const inherited = hasChildren.has(session);
       const project = session ? options.metadata?.(session)?.project || (inherited ? inheritedProjects.get(session) : undefined) || row.project || "" : "";
       if (inherited && project) inheritedProjects.set(session,project);
       const sessions = projects.get(project) || projects.set(project, new Map()).get(project)!;
-      const entry = sessions.get(session) || sessions.set(session, bucket(session)).get(session)!;
+      const entry = sessions.get(sessionKey) || sessions.set(sessionKey, bucket(session)).get(sessionKey)!;
       addRow(entry, row, currency, requests);
     }
     const day = String(row.local_date);
@@ -460,7 +461,7 @@ export function sessionUsage(
 ): SessionUsageResult {
   const params = options.params || {};
   const earliest = dataset.rows.reduce((day, row) => row.local_date < day ? row.local_date : day, shanghaiDay(options.now ?? Date.now()));
-  return aggregateSessions(dataset.rows, {
+  return aggregateSessions(params.period==='24h'?dataset.rows.filter(row=>Date.parse(row.at)>=(options.now??Date.now())-86400000):dataset.rows, {
     ...options,
     currency: String(params.cost_currency || dataset.currency || "CNY"),
     range: dateRange(options.days ?? 30, params, earliest, shanghaiDay(options.now ?? Date.now())),

@@ -194,3 +194,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## Token Monitor activity skyline
+
+The 3D activity renderer is adapted from [Javis603/token-monitor](https://github.com/Javis603/token-monitor), commit 077889572f738a7dedd26f0cc05165f7207e3952. Copyright (c) 2026 Javis. MIT license and source record are included in static/vendor/token-monitor.

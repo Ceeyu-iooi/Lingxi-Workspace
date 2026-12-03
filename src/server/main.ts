@@ -1,3 +1,4 @@
+import {addDays,shanghaiDay} from './usage-summary.ts';
 import {isLocalAgent, isExtraAgent, extraAgentIds, localAgentIds} from "../shared/local-agent-sources.ts";
 import Fastify from "fastify";
 import {RuntimeResources} from "./runtime-resources.ts";
@@ -951,27 +952,18 @@ export async function startServer(
       },
     );
   });
-  app.get("/api/usage", (request) => {
-    const params = qs(request),
-      scope = params.scope || "";
-    // 费用对所有来源开放：本地事件（dsh/zcode/agent）按官方价格表与峰谷规则逐条计价，
-    // 缺价格或缺用量证据的行会保留 cost=null 并写明原因，绝不以猜测值代替。
-    // codex 额外要求准备任务已产出覆盖范围，因为它依赖账号侧证据。
-    params.valuation_enabled =
-      scope === "api" ? false : scope === "codex" ? !!valuation.status("codex").coverage : true;
-    const result =
-      scope === "api"
-        ? accounts.providerSnapshot(params)
-        : scope === "codex"
-          ? accounts.codexSnapshot(params)
-          : monitor.snapshot(params);
-    return {
-      ...result,
-      ...(scope==='codex'?{pricing:{...result.pricing,enabled:control.state().config.codexValuationEnabled===true,autoUpdate:control.state().config.codexPricingAutoUpdate===true,available:!!valuation.status('codex').coverage}}:{}),
-      query: Object.fromEntries(
-        Object.entries(params).filter(([k]) => k !== "valuation_enabled"),
-      ),
-    };
+  app.get("/api/usage",async request=>{
+    if(qs(request).source==='official')throw Error('请在总览查看官方账户额度；Token来自本机日志');
+    const params=qs(request),scope=params.scope||'overview';if(scope==='api')throw Object.assign(Error('API供应商用量模块已取消'),{statusCode:410});
+    if(!isLocalAgent(scope)&&scope!=='overview')throw Error('用量来源不正确');
+    params.scope=scope;params.valuation_enabled=true;
+    for(const source of scope==='overview'?localAgentIds:[scope])await pricing.settleLocal(source);
+    const result=monitor.snapshot(params);result.priceVersion=pricing.version();if(result.valuation)result.valuation.priceVersion=pricing.version();
+    const requestRows=monitor.dataset(scope,params).snapshot({...params,include_all:true}).events;
+    result.summary.sessions=new Set(requestRows.filter(row=>row.session).map(row=>row.source+'\0'+row.session)).size;
+    result.summary.unknownSessions=requestRows.filter(row=>!row.session).length;
+    if(scope==='overview')result.quotaDaily=codexLogin.daily(result.range.start,result.range.end);
+    return {...result,query:Object.fromEntries(Object.entries(params).filter(([key])=>key!=='valuation_enabled'))};
   });
   app.get('/api/runtime/resources',(request,reply)=>{
     if(!local(request))return reply.code(403).send({error:'资源统计仅允许本机读取'});
@@ -1061,22 +1053,22 @@ export async function startServer(
     }
     return monitor.importRecords(rows);
   });
-  app.get("/api/usage/export", (request) => {
-    const params: JsonObject = { ...qs(request), include_all: true },
-      scope = params.scope;
-    params.valuation_enabled =
-      scope === "api" ? false : scope === "codex" ? !!valuation.status("codex").coverage : true;
-    const result =
-      scope === "api"
-        ? accounts.providerSnapshot(params)
-        : scope === "codex"
-          ? accounts.codexSnapshot(params)
-          : monitor.snapshot(params);
+  app.get("/api/usage/export", async (request) => {
+    const params: JsonObject = { ...qs(request), include_all: true,valuation_enabled:true },scope=params.scope||'overview';
+    if(scope!=='overview'&&!isLocalAgent(scope))throw Error('来源不正确');
+    params.scope=scope;
+    for(const source of scope==='overview'?localAgentIds:[scope])await pricing.settleLocal(source);
+    const result=monitor.snapshot(params);
     return {
       format: "workbench-ai-usage",
       version: 3,
-      tokenBasis: "vibe-usage",
-      records: result.events,
+      tokenBasis: "complete-input-output",
+      records: result.events.map((row:JsonObject)=>{
+        const evidence=profile.db.prepare('SELECT raw FROM '+(row.source==='codex'?'codex_evidence':'agent_evidence')+' WHERE owner=? AND id=? AND verified=1').get(profile.owner,row.id) as JsonObject|undefined;
+        const raw=evidence?parseExact(evidence.raw):{};
+        const interval=profile.db.prepare('SELECT start_at,end_at FROM usage_activity WHERE owner=? AND id=?').get(profile.owner,'request:'+row.id) as JsonObject|undefined;
+        return {...row,cacheWriteTokens:raw.cacheWriteTokens??raw.usage?.cache_write_input_tokens??raw.usage?.cache_creation_input_tokens??null,cacheWrite1hTokens:raw.cacheWrite1hTokens??null,...(interval?{started_at:interval.start_at,ended_at:interval.end_at}:{})};
+      }),
       ...(result.valuation
         ? {
             valuation: {
@@ -1129,9 +1121,13 @@ export async function startServer(
       provider: params.provider ? String(params.provider) : undefined,
     });
   });
+  app.get("/api/pricing/fx/current",()=>pricing.fxCurrent());
+  app.post("/api/pricing/fx/refresh",()=>{const end=shanghaiDay(new Date()),start=pricing.requirements().map(row=>shanghaiDay(row.at)).sort()[0]||end;return pricing.sync(start,end,{force:true});});
   app.get("/api/pricing/catalog", (request) => pricing.catalog(qs(request)));
   app.get('/api/pricing/details',request=>pricing.details(qs(request)));
-  app.get('/api/pricing/history',request=>pricing.history(qs(request)));
+  app.get('/api/pricing/history',()=>{throw Object.assign(Error('模型价格历史已取消，请查看当前模型价表'),{statusCode:410});});
+  app.post('/api/pricing/current',request=>pricing.saveCurrent(body(request)));
+  app.post('/api/pricing/current/remove',request=>pricing.removeCurrent(String(body(request).model||''),Number(body(request).version)));
   app.get('/api/pricing/auto-update',()=>valuation.autoStatus());
   app.post('/api/pricing/auto-update',request=>valuation.setAuto(body(request).enabled));
   app.get("/api/pricing/fx", (request) => pricing.fxSeries(qs(request)));
@@ -1205,26 +1201,12 @@ export async function startServer(
   app.post("/api/valuation/disable", (request) =>
     valuation.disable(body(request).scope || "codex"),
   );
-  app.get("/api/usage/chart", (request) => {
-    const params = qs(request),
-      scope = params.scope || "codex",
-      metric = params.metric || "tokens";
-    if (params.granularity === "hour")
-      throw new Error("已取消按小时趋势，请使用按日视图");
-    params.valuation_enabled =
-      scope === "codex" && !!valuation.status("codex").coverage;
-    const snapshot =
-        scope === "api"
-          ? accounts.providerSnapshot({ ...params, period: "all" })
-          : scope === "codex"
-            ? accounts.codexSnapshot({ ...params, period: "all", value_currency: params.currency || "USD" })
-            : monitor.snapshot({
-              ...params,
-              source: scope,
-              scope,
-              period: "all",
-              value_currency: params.currency || "USD",
-            }),
+  app.get("/api/usage/chart", async (request) => {
+    const params=qs(request),scope=params.scope||'overview',metric=params.metric||'tokens';
+    if(params.granularity==='hour')throw Error('已取消按小时趋势，请使用按日视图');
+    if(scope!=='overview'&&!isLocalAgent(scope))throw Error('来源不正确');
+    for(const source of scope==='overview'?localAgentIds:[scope])await pricing.settleLocal(source);
+    const snapshot=monitor.snapshot({...params,scope,period:'all',valuation_enabled:true,value_currency:params.currency||'USD'}),
       data =
         metric === "value"
           ? scope === "api"
@@ -1324,7 +1306,7 @@ export async function startServer(
   app.get("/api/usage/sessions", (request, reply) => {
     const params = qs(request),
       scope = params.scope || "codex";
-    if (!isLocalAgent(scope) && scope !== "api" && scope !== "")
+    if (!isLocalAgent(scope) && scope !== "overview" && scope !== "api" && scope !== "")
       throw new Error("来源不正确");
     // Reuse the same filtered rows as /api/usage so session totals always reconcile with
     // the daily summary; there is no second accounting path.
@@ -1405,7 +1387,7 @@ export async function startServer(
   app.get("/*", staticFile);
   // 本地来源计价：每次启动先补一遍，之后只在用量版本变化或每 10 分钟兜底时再扫，
   // 避免每 30 秒扫全库。
-  const localValuation = ["dsh", "zcode"] as const;
+  const localValuation = localAgentIds;
   const localValuationSeed = new Set<string>(localValuation);
   const localValuationVersion = new Map<string, number>();
   const localValuationSettled = new Map<string, number>();
@@ -1424,7 +1406,7 @@ export async function startServer(
     try {
       const config = control.state().config;
       scheduler.trigger();
-      accounts.tick();
+
       valuation.tickAuto();
       // 本地采集来源（dsh/zcode）的逐条计价不需要联网准备：官方价格表随应用内置，
       // 这里只把待计价队列按批消化掉，缺证据/缺价格的行会保留原因，不阻塞其它任务。

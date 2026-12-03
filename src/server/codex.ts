@@ -95,7 +95,7 @@ export class Codex {
         prior &&
         prior.offset === Number(stat.size) &&
         state.mtime === String(stat.mtimeNs) &&
-        state.scannerVersion === 5
+        state.scannerVersion === 6
       )
         continue;
       if (changed.size >= (cursors.size?256:32)) {
@@ -204,6 +204,7 @@ export class Codex {
         }
       }
       for (const item of parsed) {
+        for(const timing of item.timings||[])this.monitor.activity.put(timing);
         db.prepare("DELETE FROM codex_reads WHERE owner=? AND path=?").run(
           owner,
           item.path,

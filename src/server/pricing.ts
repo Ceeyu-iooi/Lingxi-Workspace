@@ -1,3 +1,5 @@
+import {CurrentPrices,CURRENT_PRICE_POLICY} from './current-prices.ts';
+import {localAgentIds,isLocalAgent} from '../shared/local-agent-sources.ts';
 import { Decimal } from 'decimal.js';
 import { deflateSync, inflateSync } from 'node:zlib';
 import {writeCompactValuation,writeCompactValuationBatch,packPendingUsage,compactEventProjection} from './usage-storage.ts';
@@ -25,14 +27,7 @@ import {
 import {get as httpsGet,Agent} from 'node:https';
 import {HttpsProxyAgent} from 'https-proxy-agent';
 
-/**
- * Bumped because the pricing rules changed, not merely the code: every stored
- * amount that was derived from a mirror catalogue must be re-derived from the
- * official table, and a day that can only be estimated must carry that label.
- * The version is owned by the price table itself, so expanding the table always
- * re-derives the stored amounts instead of keeping older quotes silently.
- */
-const VALUATION_POLICY = OFFICIAL_POLICY;
+const VALUATION_POLICY = CURRENT_PRICE_POLICY;
 
 /**
  * The price table read from the vendors' own pages, kept per Profile.
@@ -259,6 +254,7 @@ class BudgetMap<V> extends Map<string,V> {
   override clear(){super.clear();this.sizes.clear();this.bytes=0;}
 }
 export class Pricing {
+  private current!:CurrentPrices;
   private preparedUpdates:Map<string,JsonObject>|null=null;
   /** Table in force for this profile, read once per instance. */
   private rates:readonly OfficialRate[]|null=null;
@@ -275,40 +271,28 @@ export class Pricing {
   private rawCache=new BudgetMap<JsonObject>(1024*1024,512);
   private historyCache=new BudgetMap<JsonObject|null>(2*1024*1024,2048);
   /** Only official rows are indexed: a mirror row can never be reached by a lookup. */
-  private lookupDay(day:string){
-    const cached=this.dayCache.get(day);if(cached)return cached.models;
-    const row=this.monitor.profile.db.prepare("SELECT * FROM radar_days WHERE day=?").get(day) as JsonObject|undefined;
-    if(!row){const models=new Map<string,JsonObject>();this.dayCache.set(day,{digest:"",bytes:128,models});this.dayBytes+=128;this.trimDays();return models;}
-    const old=this.dayCache.get(day);if(old && old.digest===row.digest){this.dayCache.delete(day);this.dayCache.set(day,old);return old.models;}
-    // Keep only the native-provider reference fields in the hot index. Detailed
-    // dimensions remain in lossless evidence and are loaded by the catalogue.
-    const body=this.body(row.body),models=new Map<string,JsonObject>();
-    for(const price of validatePrices(body,day).models.filter(p=>p.sourceType==='official')){
-      const {dimensions,...compact}=price,value={...compact,day,digest:row.digest,observed:row.observed,snapshotSource:row.source};
-      models.set(price.model.toLowerCase(),value);
-      const native=price.model.replace(new RegExp('^'+price.provider+'/','i'),'').toLowerCase();
-      if(!models.has(native))models.set(native,value);
-    }
-    if(old)this.dayBytes-=old.bytes;const bytes=Buffer.byteLength(encode([...models]))*2+128;this.dayCache.set(day,{digest:row.digest,bytes,models});this.dayBytes+=bytes;
-    this.trimDays();
-    return models;
+  private lookupDay(_day:string){
+    const cached=this.dayCache.get("current");if(cached)return cached.models;
+    const index=this.current.index();for(const rate of this.liveRates()){const target=index.get(rate.modelName.toLowerCase())||(rate.alias?.routing?index.get(rate.alias.routing.toLowerCase()):undefined);if(target){index.set(rate.modelName.toLowerCase(),target);index.set(rate.model.toLowerCase(),target);index.set(rate.id.toLowerCase(),target);}}
+    const bytes=encode([...index]).length*2;this.dayCache.set("current",{digest:String(this.version()),bytes,models:index});this.dayBytes=bytes;return index;
   }
-  private trimDays(){while((this.dayBytes>6*1024*1024||this.dayCache.size>512)&&this.dayCache.size){const key=this.dayCache.keys().next().value!;this.dayBytes-=this.dayCache.get(key)!.bytes;this.dayCache.delete(key);}}
+
   private lookupFx(at:string){const day=shanghaiDay(at);if(this.fxCache.has(day))return this.fxCache.get(day);const result=this.monitor.profile.db.prepare("SELECT * FROM value_fx WHERE day>=? AND day<=? ORDER BY day DESC LIMIT 1").get(addDays(day,-7),day) as JsonObject|undefined;this.fxCache.set(day,result);return result;}
   resources(){return {cacheBytes:this.dayBytes+this.proofBytes+this.fxCache.allocatedBytes+this.formulaCache.allocatedBytes+this.rawCache.allocatedBytes+this.historyCache.allocatedBytes,budgetBytes:16*1024*1024};}
   constructor(readonly monitor: Monitor) {
     monitor.profile.db.exec(
       `CREATE TABLE IF NOT EXISTS app_meta(key TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS registry_file_cache(blob TEXT PRIMARY KEY,body TEXT,source TEXT);CREATE TABLE IF NOT EXISTS radar_days(day TEXT PRIMARY KEY,body TEXT,digest TEXT,source TEXT,observed TEXT);CREATE TABLE IF NOT EXISTS radar_meta(id INTEGER PRIMARY KEY,version INTEGER);INSERT OR IGNORE INTO radar_meta VALUES(1,0);CREATE TABLE IF NOT EXISTS radar_fetches(url TEXT PRIMARY KEY,etag TEXT,attempt REAL,success REAL,failures INTEGER,error TEXT);CREATE TABLE IF NOT EXISTS value_fx(day TEXT PRIMARY KEY,usd_cad TEXT,cny_cad TEXT,source TEXT,observed TEXT,digest TEXT);CREATE TABLE IF NOT EXISTS radar_values(owner TEXT,id TEXT,currency TEXT,fingerprint TEXT,result TEXT,PRIMARY KEY(owner,id,currency));CREATE TABLE IF NOT EXISTS radar_observations(url TEXT,digest TEXT,body TEXT,observed TEXT,PRIMARY KEY(url,digest));CREATE TABLE IF NOT EXISTS evidence_blobs(digest TEXT PRIMARY KEY,codec TEXT NOT NULL,raw_size INTEGER NOT NULL,body BLOB NOT NULL);`,
     );
-    const db=monitor.profile.db;db.exec("CREATE TABLE IF NOT EXISTS valuation_dirty(owner TEXT,id TEXT,PRIMARY KEY(owner,id));CREATE TABLE IF NOT EXISTS valuation_rule(owner TEXT PRIMARY KEY,rule TEXT);");
+    this.current=new CurrentPrices(monitor.profile,this.liveRates());
+    const db=monitor.profile.db;db.exec("CREATE TABLE IF NOT EXISTS usage_dirty(owner TEXT,source TEXT,day TEXT,PRIMARY KEY(owner,source,day));CREATE TABLE IF NOT EXISTS valuation_dirty(owner TEXT,id TEXT,PRIMARY KEY(owner,id));CREATE TABLE IF NOT EXISTS valuation_rule(owner TEXT PRIMARY KEY,rule TEXT);");
     // 计价队列覆盖所有本地采集来源：codex 依赖账号证据，dsh/zcode 依赖 agent_evidence。
     // 缺证据的行不会静默被跳过，而是由 evaluate() 记下 valueReason。
-    for(const op of ['INSERT','UPDATE']){db.exec('DROP TRIGGER IF EXISTS value_event_'+op.toLowerCase());db.exec(`CREATE TRIGGER IF NOT EXISTS value_event_${op.toLowerCase()} AFTER ${op} ON events WHEN NEW.source IN ('codex','zcode','dsh') BEGIN INSERT OR IGNORE INTO valuation_dirty VALUES(NEW.owner,NEW.id); END;`);}
+    for(const op of ['INSERT','UPDATE']){db.exec('DROP TRIGGER IF EXISTS value_event_'+op.toLowerCase());db.exec(`CREATE TRIGGER IF NOT EXISTS value_event_${op.toLowerCase()} AFTER ${op} ON events WHEN NEW.source IN ('codex','zcode','dsh','claude','copilot','opencode','antigravity') BEGIN INSERT OR IGNORE INTO valuation_dirty VALUES(NEW.owner,NEW.id); END;`);}
     for(const op of ['INSERT','UPDATE','DELETE'])db.exec('DROP TRIGGER IF EXISTS value_agent_evidence_'+op.toLowerCase());
     for(const table of ['codex_evidence','agent_evidence'])for(const op of ['INSERT','UPDATE','DELETE']){const row=op==='DELETE'?'OLD':'NEW';db.exec(`CREATE TRIGGER IF NOT EXISTS value_${table}_${op.toLowerCase()} AFTER ${op} ON ${table} BEGIN INSERT OR IGNORE INTO valuation_dirty VALUES(${row}.owner,${row}.id); END;`);}
     for(const table of ['radar_days','value_fx'])for(const op of ['INSERT','UPDATE']){
       const condition=table==='radar_days'?"e.at>=NEW.day||'T00:00:00' AND e.at<date(NEW.day,'+2 days')||'T00:00:00'":"e.at>=date(NEW.day,'-1 day')||'T16:00:00' AND e.at<date(NEW.day,'+7 days')||'T16:00:00'";
-      const name=`value_${table}_${op.toLowerCase()}`,sql=`CREATE TRIGGER ${name} AFTER ${op} ON ${table} BEGIN INSERT OR IGNORE INTO valuation_dirty SELECT e.owner,e.id FROM usage_versions u CROSS JOIN events e ON e.owner=u.owner WHERE e.source IN ('codex','zcode','dsh') AND ${condition}; END`;
+      const name=`value_${table}_${op.toLowerCase()}`,sql=`CREATE TRIGGER ${name} AFTER ${op} ON ${table} BEGIN INSERT OR IGNORE INTO valuation_dirty SELECT e.owner,e.id FROM usage_versions u CROSS JOIN events e ON e.owner=u.owner WHERE e.source IN ('codex','zcode','dsh','claude','copilot','opencode','antigravity') AND ${condition}; END`;
       const old=db.prepare("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name=?").get(name);
       if(old?.sql!==sql){db.exec('DROP TRIGGER IF EXISTS '+name);db.exec(sql);}
     }
@@ -318,69 +302,11 @@ export class Pricing {
       db.prepare("DELETE FROM valuation_dirty WHERE owner=? AND id IN (SELECT id FROM events WHERE owner=? AND source IN ('zcode','dsh'))").run(monitor.profile.owner,monitor.profile.owner);
       // Existing daily cubes must not serve poisoned cached amounts until the
       // next explicit network refresh. Invalidate only affected local results.
-      this.quarantineCachedPrices();
-      db.prepare("INSERT OR IGNORE INTO valuation_dirty SELECT owner,id FROM events WHERE owner=? AND source IN ('codex','zcode','dsh')").run(monitor.profile.owner);
+      db.prepare('DELETE FROM radar_values WHERE owner=?').run(monitor.profile.owner);
+      db.prepare("INSERT OR IGNORE INTO usage_dirty SELECT owner,source,date(at,'+8 hours') FROM events WHERE owner=? GROUP BY owner,source,date(at,'+8 hours')").run(monitor.profile.owner);
+      db.prepare("INSERT OR IGNORE INTO valuation_dirty SELECT owner,id FROM events WHERE owner=? AND source IN ('codex','zcode','dsh','claude','copilot','opencode','antigravity')").run(monitor.profile.owner);
       db.prepare('INSERT OR REPLACE INTO valuation_rule VALUES(?,?)').run(monitor.profile.owner,VALUATION_POLICY);
     });
-  }
-  private quarantineCachedPrices(day?: string) {
-    const p=this.monitor.profile, db=p.db;
-    this.refreshLookups();
-    const groups=db.prepare("SELECT DISTINCT substr(e.at,1,10) day,e.model FROM events e WHERE e.owner=? AND e.source='codex' AND EXISTS(SELECT 1 FROM radar_values v WHERE v.owner=e.owner AND v.id=e.id)"+(day?' AND e.at>=? AND e.at<?':'')+' ORDER BY day,e.model').all(...(day?[p.owner,day+'T00:00:00',addDays(day,1)+'T00:00:00']:[p.owner]));
-    // Rows whose stored amount must be re-derived by rows(), even when the official
-    // row looks fine: a policy upgrade may have changed the rule, not the price.
-    // char(0) 而不是 "\0"：后者在 JS 里是真正的 NUL 字节，会把 SQL 字面量截断。
-    const dirty=new Set<string>((db.prepare("SELECT owner||char(0)||id AS k FROM valuation_dirty").all() as JsonObject[]).map(row=>String(row.k)));
-    const affected:JsonObject[]=[];
-    for(const group of groups) {
-      const model=String(group.model).replace(STRIP_PREFIX,''), price=this.lookupDay(group.day).get(model.toLowerCase()),
-        // A policy upgrade can leave a usable official row behind a stale amount:
-        // the stored number belongs to the old rule, so it is re-derived anyway.
-        stale=db.prepare("SELECT 1 FROM valuation_dirty WHERE owner=? AND id IN (SELECT id FROM events WHERE owner=? AND source='codex' AND model=?) LIMIT 1").get(p.owner,p.owner,group.model);
-      if(!stale && (!price || price.sourceType==='official'&&!price.unsupported&&['USD','CNY'].includes(price.currency)&&price.tableEffective)) continue;
-      const compact=db.usageStorage;
-      const select=compact?
-        'SELECT '+compactEventProjection()+',e.owner storage_owner,e.id storage_id FROM compact_events e WHERE e.owner=(SELECT k FROM usage_strings WHERE value=?) AND e.source=(SELECT k FROM usage_strings WHERE value=\'codex\') AND e.model=(SELECT k FROM usage_strings WHERE value=?) AND e.at>=? AND e.at<? AND EXISTS(SELECT 1 FROM compact_valuations v WHERE v.owner=e.owner AND v.id=e.id) ORDER BY e.at':
-        "SELECT e.* FROM events e WHERE e.owner=? AND e.source='codex' AND e.model=? AND e.at>=? AND e.at<? AND EXISTS(SELECT 1 FROM radar_values v WHERE v.owner=e.owner AND v.id=e.id) ORDER BY e.at";
-      let cursor:{at:string;id:any}|undefined;
-      while(true) {
-        const sql=select.replace(' ORDER BY e.at', (cursor?' AND (e.at>? OR (e.at=? AND e.id>?))':'')+' ORDER BY e.at,e.id LIMIT 256');
-        const rows=db.prepare(sql).safeIntegers().all(p.owner,group.model,group.day+'T00:00:00',addDays(group.day,1)+'T00:00:00',...(cursor?[cursor.at,cursor.at,cursor.id]:[]));
-        if(!rows.length) break;
-        const last=rows.at(-1)!;cursor={at:last.at,id:compact?last.storage_id:last.id};
-        const batch=rows.map(row=>compact?{...row,_storageKeys:{owner:row.storage_owner,id:row.storage_id}}:row);
-        // Re-derive this batch right after it is loaded: the official day cache is
-        // replaced per snapshot day, so a deferred row could read a stale lookup.
-        for(const row of batch) if(dirty.has(String(row.owner)+'\0'+String(row.id))) affected.push(row);
-        const segment=affected.splice(0);
-        if(!compact) { if(segment.length)for(const currency of ['USD','CNY']) this.rows(segment,currency); continue; }
-        if(!segment.length) continue;
-        this.preparedUpdates=new Map();
-        try {
-          for(const currency of ['USD','CNY']) this.rows(segment,currency);
-          const updates=[...this.preparedUpdates.values()];
-          writeCompactValuationBatch(db,p.owner,updates);
-          const dirty=db.prepare('INSERT OR IGNORE INTO usage_dirty VALUES(?,?,?)');
-          for(const row of updates) dirty.run(p.owner,row.source,row.day);
-        } finally { this.preparedUpdates=null; }
-      }
-    }
-  }
-  /**
-   * Write the official snapshot for the given local days when missing and unchanged.
-   * Returns the set of days whose stored body actually changed.
-   */
-  private ensureOfficialDays(days:string[],version=this.version()){
-    const p=this.monitor.profile,db=p.db,touched=new Set<string>();
-    for(const day of days){
-      const snapshot=officialSnapshot(day,this.liveRates()),prior=db.prepare('SELECT digest FROM radar_days WHERE day=?').get(day) as JsonObject|undefined;
-      if(prior?.digest===hash(snapshot.body))continue;
-      db.prepare('INSERT OR REPLACE INTO radar_days VALUES(?,?,?,?,?)').run(day,this.store(snapshot.body),hash(snapshot.body),snapshot.source,iso());
-      db.prepare('UPDATE radar_meta SET version=version+1 WHERE id=1').run();
-      touched.add(day);
-    }
-    if(touched.size&&version!==this.version())this.lookupVersion=-1;
-    return touched;
   }
   private refreshLookups(version=this.version()) {
     if(this.lookupVersion!==version){this.lookupVersion=version;this.dayCache.clear();this.dayBytes=0;this.fxCache.clear();this.formulaCache.clear();}
@@ -447,118 +373,11 @@ export class Pricing {
         .get() as JsonObject
     ).version;
   }
-  index() {
-    const version = this.version();
-    {
-      const prices = new Map<string, JsonObject>(),
-        db = this.monitor.profile.db;
-      for (const row of db
-        .prepare("SELECT * FROM radar_days")
-        .all() as JsonObject[]) {
-        const parsed = validatePrices(this.body(row.body), row.day);
-        for (const p of parsed.models.filter((m) => m.sourceType === 'official'))
-          prices.set(row.day + "\0" + p.model, {
-            ...p,
-            day: row.day,
-            digest: row.digest,
-            observed: row.observed,
-            snapshotSource: row.source,
-          });
-      }
-      const fx = new Map(
-        (db.prepare("SELECT * FROM value_fx").all() as JsonObject[]).map(
-          (r) => [r.day, r],
-        ),
-      );
-      return {prices,fx,version};
-    }
-  }
-  /**
-   * Catalogue view for the evidence dialog.
-   *
-   * Only official rows are returned. `compact` drops the per-interval raw
-   * `dimensions` block and keeps what the dialog renders; `limit` caps the
-   * returned interval count after a stable sort, and the response reports the
-   * true total so the UI can say "showing N of M" instead of truncating silently.
-   * Two intervals of the same model merge only when the whole quote, including its
-   * peak/off-peak block, is unchanged.
-   */
-  state(
-    options: { compact?: boolean; limit?: number; model?: string; provider?: string } = {},
-  ) {
-    const index = this.index(),
-      compact = options.compact === true,
-      model = options.model?.trim(),
-      provider = options.provider?.trim(),
-      intervals: JsonObject[] = [],
-      same = (a: JsonObject, b: JsonObject) =>
-        ["quote", "currency", "sourceType", "unsupported", "peakQuote", "offPeakQuote", "estimated", "estimatedFrom"].every(
-          (k) => canonical(a[k]) === canonical(b[k]),
-        );
-    for (const price of [...index.prices.values()].sort(
-      (a, b) => a.model.localeCompare(b.model) || a.day.localeCompare(b.day),
-    )) {
-      if (model && price.model !== model) continue;
-      if (provider && String(price.provider || "") !== provider) continue;
-      const item: JsonObject = {
-          ...price,
-          id: price.model + ":" + price.day,
-          start: price.day + "T00:00:00+00:00",
-          end: addDays(price.day, 1) + "T00:00:00+00:00",
-        },
-        previous = intervals.at(-1);
-      if (previous && previous.model === item.model && previous.end === item.start && same(previous, item))
-        previous.end = item.end;
-      else intervals.push(item);
-    }
-    const totalIntervals = intervals.length;
-    let rows = intervals;
-    if (compact) {
-      const byModel = new Map<string, JsonObject[]>();
-      for (const item of intervals) {
-        const list = byModel.get(String(item.model)) || [],
-          last = list.at(-1);
-        if (last && same(last, item)) {
-          last.end = item.end;
-          last.digest = item.digest;
-          (last as any).observed = item.observed;
-          continue;
-        }
-        const { dimensions, ...rest } = item;
-        list.push({ ...rest, dimensionCount: Array.isArray(dimensions) ? dimensions.length : 0 });
-        byModel.set(String(item.model), list);
-      }
-      rows = [...byModel.values()].flat();
-    }
-    const limit = Number(options.limit);
-    if (Number.isFinite(limit) && limit > 0 && rows.length > limit)
-      rows = rows.slice(0, Math.trunc(limit));
-    return {
-      experimental: true,
-      mode: SCENARIO,
-      source: OFFICIAL_SOURCES.deepseekPricing.url,
-      policy: OFFICIAL_POLICY,
-      officialOnly: true,
-      sources: Object.values(OFFICIAL_SOURCES).map((source) => ({vendor: source.vendor, url: source.url, kind: source.kind, fetchedAt: source.fetchedAt, sha256: source.sha256})),
-      links: officialLinks(),
-      timezone: 'Asia/Shanghai',
-      agentCalculationEnabled:
-        process.env.WORKBENCH_AGENT_VALUE_ENABLED === "1",
-      prices: rows,
-      totalIntervals,
-      truncated: rows.length < totalIntervals,
-      compact,
-      fxDays: index.fx.size,
-      historicalAPI: false,
-      refreshing: this.refreshing,
-      task: { ...this.task },
-      // What the last official-page read reported, so the dialog can say which
-      // models were added or repriced instead of showing a static table date.
-      official: liveTable(this.monitor.profile.db)?.report ?? null,
-      version: index.version,
-      assumptions: "参考等价值=DeepSeek 官方峰谷价表（北京时间峰段 9:00-12:00、14:00-18:00 的工作日；其余时间为谷时）与官方币种；不是实际账单，也不替代供应商流水。",
-    };
-  }
+  index(){const fx=new Map(this.monitor.profile.db.prepare('SELECT * FROM value_fx').all().map((r:JsonObject)=>[r.day,r]));return {prices:this.current.index(),fx,version:this.version()};}
+  fxCurrent(){this.refreshLookups();const row=this.lookupFx(new Date().toISOString());return row?{day:row.day,usdCny:new Decimal(row.usd_cad).div(row.cny_cad).toString(),source:row.source,observed:row.observed}: {day:null,usdCny:null};}
+  state(_options:JsonObject={}){const models=this.current.rows();return {version:this.version(),policy:CURRENT_PRICE_POLICY,models,totalIntervals:models.length,fxDays:this.index().fx.size,refreshing:this.refreshing,task:this.task,currentOnly:true};}
+  saveCurrent(value:JsonObject){const result=this.current.save(value,this.version());this.refreshLookups();this.monitor.responseCache.clear();return {...result,version:this.version()};}
+  removeCurrent(model:string,version:number){const result=this.current.remove(model,version,this.version());this.refreshLookups();this.monitor.responseCache.clear();return {...result,version:this.version()};}
   sync(
     start: string,
     end: string,
@@ -584,14 +403,6 @@ export class Pricing {
       .catch(() => {});
     return next;
   }
-  /**
-   * Build the official snapshots for the days this profile actually used, then
-   * read the official pages and the hidden mirrors.
-   *
-   * The official table is local and deterministic, so a cache hit needs no
-   * network. The mirrors are optional: their failure never fails a sync, because
-   * no amount depends on them.
-   */
   private async collect(
     start: string,
     end: string,
@@ -605,361 +416,43 @@ export class Pricing {
       check?: () => void;
     },
   ) {
-    const today = new Date().toISOString().slice(0, 10);
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(start) ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(end) ||
-      start > end ||
-      end > today ||
-      (!options.rows && (Date.parse(end) - Date.parse(start)) / 86400000 > 1096)
-    )
-      throw new Error("价格日期范围不正确，不能查询未来");
-    const p=this.monitor.profile,owner=p.owner,db=p.db,rows=options.catalogDate?[]:options.rows||this.requirements(options.scope);
-    const used=new Set<string>();
-    for(const row of rows){const day=new Date(row.at).toISOString().slice(0,10);if(day>=start&&day<=end){used.add(day);used.add(addDays(day,-1));}}
-    if(!rows.length){used.add(start);used.add(end);}
-    const observed=iso(),network=options.loader||loadPrice;
-    const check=()=>{options.check?.();if(owner!==p.owner)throw Error('Profile 已切换');};
-    const evidence=(url:string,body:string)=>{check();p.transaction(()=>db.prepare('INSERT OR IGNORE INTO radar_observations VALUES(?,?,?,?)').run(url,hash(body),this.store(body),observed));};
-    const errors:JsonObject[]=[],gaps:JsonObject[]=[];
-    options.progress?.({phase:'prices',completed:0,total:2});
-    // 1. Official table: transcribed rates, cited page, unreadable pages recorded
-    //    as links. A change on the cited page is a review task, not a new price.
-    // A sync without an injected loader is a real refresh: it must read the
-    // vendors' pages. Passing no loader here reported "not checked" forever.
-    const official=await collectOfficial({loader:async(url:string)=>network(url),evidence,check});
-    errors.push(...official.errors);gaps.push(...official.gaps);
-    // What the page said today is the price, not a review queue: finished rows
-    // replace the transcription (or are added), so a vendor publishing a model or
-    // changing a number is priced from today on without waiting for a release.
-    const review=p.transaction(()=>{
-      const merged=this.liveReview(official.published);
-      if(merged)db.prepare('INSERT OR REPLACE INTO app_meta VALUES(?,?)').run(LIVE_TABLE_KEY,JSON.stringify(merged));
-      if(merged)this.rates=merged.rates;
-      return merged;
-    });
-    // Every day the batch needs (including the previous day kept for the
-    // previous-rate comparison) and today get a snapshot, so a cached row is
-    // re-derived against its own day.
-    const table=this.liveRates();
-    const snapshotDays=new Set<string>(used);snapshotDays.add(today);
-    const officialQuarantine:string[]=[];
-    for(const day of [...snapshotDays].sort()){
-      check();
-      const snapshot=officialSnapshot(day,table),prior=db.prepare('SELECT * FROM radar_days WHERE day=?').get(day) as JsonObject|undefined;
-      if(prior?.digest===hash(snapshot.body))continue;
-      db.prepare('INSERT OR REPLACE INTO radar_days VALUES(?,?,?,?,?)').run(day,this.store(snapshot.body),hash(snapshot.body),snapshot.source,observed);
-      db.prepare('UPDATE radar_meta SET version=version+1 WHERE id=1').run();
-      officialQuarantine.push(day);
-    }
-    options.progress?.({phase:'prices',completed:1,total:2});
-    this.refreshLookups();
-    // 2. Hidden mirrors. Compared and stored for evidence only.
-    const compared:JsonObject[]=[];
-    if(options.loader){
-      try{
-        const mirror=await collectMirror({days:[...used].filter(day=>day<today).sort().slice(-30),loader:network,evidence,check});
-        gaps.push(...mirror.gaps);errors.push(...mirror.errors);
-        for(const item of mirror.snapshots){
-          check();
-          const day=item.day,parsed=validatePrices(item.body,day);
-          for(const rate of parsed.models){
-            const officialRate=officialRateByModel(rate.model,this.liveRates());if(!officialRate)continue;
-            const result=compareMirror({id:officialRate.id,model:officialRate.modelName,currency:officialRate.currency,quote:officialRateQuote(officialRate,day)},[rate],'mirror_registry');
-            compared.push({day,model:officialRate.model,basis:'mirror_registry',...result});
-          }
-        }
-        const catalogue=await collectCurrentCatalogue({loader:network,evidence,check});
-        gaps.push(...catalogue.snapshot?[]:[]);
-        if(catalogue.snapshot){
-          const parsed=validatePrices(catalogue.snapshot.body,today);
-          for(const item of parsed.models){
-            const officialRate=officialRateByModel(item.model,this.liveRates());if(!officialRate)continue;
-            const result=compareMirror({id:officialRate.id,model:officialRate.modelName,currency:officialRate.currency,quote:officialRateQuote(officialRate,today)},[item],'mirror_catalog');
-            compared.push({day:today,model:officialRate.model,basis:'mirror_catalog',...result});
-          }
-        }
-      }catch(error:any){
-        gaps.push({source:CURRENT_PRICES,error:'mirror_unavailable',message:String(error?.message||'社区对照目录读取失败，不影响官方定价')});
-      }
-    }
-    // Never store a mirror row where a lookup could find it: the comparison runs on
-    // the parsed rows and only its verdict is kept.
-    this.mirrorComparisons=compared;
-    options.progress?.({phase:'prices',completed:2,total:2});
-    // 3. Gaps the user should know about: an official table that could not be read,
-    //    a page awaiting review, or a day outside the published table.
-    const missing=new Set<string>();
-    for(const row of rows){
-      const day=new Date(row.at).toISOString().slice(0,10),model=String(row.model||'').replace(STRIP_PREFIX,''),key=day+':'+model;
-      if(day<start||day>end||missing.has(key))continue;missing.add(key);
-      const price=this.lookupDay(day).get(model.toLowerCase()),
-        error=!price?'missing_historical_price':price.unsupported?'unsupported_pricing_rules':!price.tableEffective?'official_table_not_published':null;
-      if(error)gaps.push({day,model,error});
-    }
-    check();
-    let fxDays = 0;
-    try {
-      options.check?.();
-      const latestFx=db.prepare("SELECT max(day) AS day FROM value_fx WHERE day>=? AND day<=?").get(addDays(start,-10),end) as JsonObject;
-      const fxStart=options.force?addDays(start,-10):latestFx.day?addDays(latestFx.day,1):addDays(start,-10);
-      if(fxStart>end){options.progress?.({phase:"fx",completed:1,total:1});return {pricesChecked:snapshotDays.size,pricesAdded:snapshotDays.size,errors,gaps,fxDays,observed,official:official.published,mirror:this.mirrorSummary(compared)};}
-      options.progress?.({ phase: "fx", completed: 0, total: 1 });
-      const { body } = await network(
-        FX_URL + "?start_date=" + fxStart + "&end_date=" + end,
-      );
-      if (!body) throw new Error();
-      const response = parseExact(body);
-      if (!Array.isArray(response.observations)) throw new Error();
-      const fxRows: JsonObject[] = [];
-      let last = "";
-      for (const r of response.observations) {
-        const day = r.d,
-          usd = new Decimal(String(r.FXUSDCAD.v)),
-          cny = new Decimal(String(r.FXCNYCAD.v));
-        if (
-          !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
-          day < addDays(start, -10) ||
-          day > end ||
-          (last && day <= last) ||
-          [usd, cny].some((n) => !n.isFinite() || n.lte(".001") || n.gte(100))
-        )
-          throw new Error();
-        last = day;
-        fxRows.push({day,usd_cad:usd.toString(),cny_cad:cny.toString(),source:FX_URL,observed,digest:hash(body)});
-      }
-      options.check?.();
-      p.transaction(() => {
-        for (const row of fxRows) {
-          const old = db.prepare("SELECT usd_cad,cny_cad FROM value_fx WHERE day=?").get(row.day) as JsonObject | undefined;
-          if (!old || old.usd_cad !== row.usd_cad || old.cny_cad !== row.cny_cad) fxDays++;
-          else continue;
-          db.prepare("INSERT OR REPLACE INTO value_fx VALUES(?,?,?,?,?,?)").run(row.day,row.usd_cad,row.cny_cad,row.source,row.observed,row.digest);
-        }
-        if (fxDays) db.prepare("UPDATE radar_meta SET version=version+1 WHERE id=1").run();
-      });
-      options.progress?.({ phase: "fx", completed: 1, total: 1 });
-    } catch {
-      options.check?.();
-      errors.push({ source: FX_URL, error: "历史汇率读取失败，保留已有数据" });
-    }
-    // Cached amounts are re-derived only after both the official table and the
-    // historical FX rows are in place: a cross-currency row priced before the
-    // exchange rate landed would be quarantined by its own missing rate.
-    for(const day of officialQuarantine) {
-      check();
-      this.quarantineCachedPrices(day);
-    }
-    options.check?.();
-    return {
-      pricesChecked: snapshotDays.size,
-      pricesAdded: snapshotDays.size,
-      fxDays,
-      errors,
-      gaps,
-      observed,
-      official: {
-        pricePolicy: OFFICIAL_POLICY,
-        readAt: String(review?.report.readAt ?? new Date().toISOString().slice(0, 10)),
-        sources: review?.report.sources ?? [],
-        added: review?.report.added ?? [],
-        withdrawn: review?.report.withdrawn ?? [],
-        drift: review?.report.drift ?? [],
-        partial: review?.report.partial ?? [],
-      },
-      mirror: this.mirrorSummary(compared),
-    };
+    const today=shanghaiDay(new Date());if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end||end>today)throw Error('汇率日期范围不正确');
+    const p=this.monitor.profile,db=p.db,network=options.loader||loadPrice,observed=iso(),errors:JsonObject[]=[];let fxDays=0;
+    try{options.check?.();const latest=db.prepare('SELECT max(day) day,min(day) first FROM value_fx WHERE day>=? AND day<=?').get(addDays(start,-7),end) as JsonObject;
+      const first=options.force||!latest.first||latest.first>start?addDays(start,-7):latest.day?addDays(latest.day,-2):addDays(start,-7);
+      const {body}=await network(FX_URL+'?start_date='+first+'&end_date='+end);const response=parseExact(body||'{}');if(!Array.isArray(response.observations))throw Error('汇率格式不正确');
+      const rows:JsonObject[]=[];let last='';for(const r of response.observations){const day=r.d,usd=new Decimal(String(r.FXUSDCAD?.v)),cny=new Decimal(String(r.FXCNYCAD?.v));if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<first||day>end||last&&day<=last||[usd,cny].some(n=>!n.isFinite()||n.lte('.001')||n.gte(100)))throw Error('汇率数据不正确');last=day;rows.push({day,usd_cad:usd.toString(),cny_cad:cny.toString(),source:FX_URL,observed,digest:hash(body!)});}
+      options.check?.();p.transaction(()=>{for(const row of rows){const old=db.prepare('SELECT usd_cad,cny_cad FROM value_fx WHERE day=?').get(row.day);if(old&&old.usd_cad===row.usd_cad&&old.cny_cad===row.cny_cad)continue;db.prepare('INSERT OR REPLACE INTO value_fx VALUES(?,?,?,?,?,?)').run(row.day,row.usd_cad,row.cny_cad,row.source,row.observed,row.digest);fxDays++;}if(fxDays){db.prepare('UPDATE radar_meta SET version=version+1 WHERE id=1').run();db.prepare('INSERT OR IGNORE INTO valuation_dirty SELECT owner,id FROM events WHERE owner=?').run(p.owner);}});
+    }catch(error){options.check?.();errors.push({source:FX_URL,error:'汇率更新失败，保留已有汇率',detail:(error as Error).message});}
+    this.refreshLookups();return {pricesChecked:0,pricesAdded:0,fxDays,errors,gaps:[],observed,currentOnly:true};
   }
-  private mirrorComparisons:JsonObject[]=[];
-  private mirrorSummary(compared:JsonObject[]){
-    const counts:JsonObject={};
-    for(const item of compared)counts[String(item.status)]=(counts[String(item.status)]||0)+1;
-    return {total:compared.length,counts,note:'社区目录仅作隐藏对照，不参与计价与展示'};
-  }
-  /**
-   * Value one consumption record.
-   *
-   * The official table is per calendar day in Asia/Shanghai; the rate that
-   * applies depends on the absolute instant, so the peak decision uses
-   * `events.at`. A day that can only be estimated is priced and labelled, never
-   * silently: `estimated` and `estimatedFrom` travel with the proof.
-   */
-  /** Days already checked against the current table version by this evaluator. */
-  private officialDaysVerified = new Map<string, number>();
-  evaluate(row: JsonObject, raw: JsonObject | undefined, currency: string, version=this.version()) {
+  evaluate(row:JsonObject,raw:JsonObject|undefined,currency:string,version=this.version()){
     this.refreshLookups(version);
-    // Pure valuation must not depend on a previous collect(): the official table is
-    // local and deterministic, so the day's snapshot is verified, not merely
-    // created. A table expansion changes the snapshot digest, so a stale day is
-    // replaced here instead of hiding the new rows behind an older lookup.
-    const day = shanghaiDay(row.at);
-    if (this.officialDaysVerified.get(day) !== version) {
-      this.ensureOfficialDays([day], version);
-      this.officialDaysVerified.set(day, version);
-    }
-    const model = String(row.model).replace(STRIP_PREFIX, ""),
-      basePrice = this.lookupDay(day).get(model.toLowerCase()),
-      fail = (reason: string, proof: JsonObject = {}) => ({
-        cost: null,
-        currency,
-        valueReason: reason,
-        valueProof: proof,
-        valueParts: {},
-        valueVersion: version,
-      });
-    if ((row.total != null && String(row.total) === "0") ||
-        (!basePrice && row.source === "codex" && model.toLowerCase() === "codex-auto-review")) {
-      return {cost:"0",currency,valueReason:"priced",
-        valueProof:{model,priceDate:day,policy:row.total != null && String(row.total) === "0" ? "zero_usage" : "auto_review_zero_reference"},
-        valueParts:{},valueVersion:version};
-    }
-    if (!basePrice) return fail("missing_historical_price", { model, priceDate: day, official: true });
-    const price:JsonObject={...basePrice};
-    if (price.unsupported) return fail("unsupported_pricing_rules", { model, priceDate: day, source: price.source, sourceUrl: price.source });
-    if (!price.tableEffective || !price.peakQuote || !price.offPeakQuote)
-      return fail('official_table_not_published', { model, priceDate: day, source: price.source, tableEffective: price.tableEffective ?? null });
-    const peak = price.peakTimezone && Array.isArray(price.peakWindows)
-      ? shanghaiPeak(row.at, { timezone: 'Asia/Shanghai', windows: price.peakWindows, holidays: 'off-peak', offPeakFraction: String(price.offPeakFraction || '0.5') })
-      : null;
-    if (!peak) return fail('official_peak_rule_missing', { model, priceDate: day, source: price.source });
-    price.quote = peak.peak ? { ...price.peakQuote } : { ...price.offPeakQuote };
-    if (!raw) return fail("missing_usage_evidence");
-    const u =
-        raw.last_token_usage && Object.keys(raw.last_token_usage).length
-          ? raw.last_token_usage
-          : raw.usage || {},
-      reportedWrite =
-        u.cache_write_input_tokens ??
-        u.cache_creation_input_tokens ??
-        u.cacheWriteTokens ?? u.input_tokens_details?.cache_write_tokens,
-      written = reportedWrite ?? 0;
-    if ([row.input, row.output, row.cached, written].some((v) => v == null))
-      return fail("missing_usage_details");
-    if (
-      (typeof written !== "number" && typeof written !== "bigint") ||
-      (typeof written === "number" && !Number.isInteger(written)) ||
-      written < 0 ||
-      BigInt(row.cached) + BigInt(written) > BigInt(row.input)
-    )
-      return fail("conflicting_usage_evidence");
-    let incoming = u.input_tokens ?? u.input ?? u.inputTokens;
-    const outgoing = u.output_tokens ?? u.output ?? u.outputTokens,
-      cached = u.cached_input_tokens ?? u.cached ?? u.cacheReadTokens,
-      total = u.total_tokens ?? u.total ?? u.totalTokens;
-    if (
-      "inputTokens" in u &&
-      [incoming, cached, written].every((v) => v != null)
-    )
-      incoming = BigInt(incoming) + BigInt(cached) + BigInt(written);
-    else if (
-      [incoming, outgoing, total, cached, written].every((v) => v != null) &&
-      BigInt(incoming) + BigInt(outgoing) !== BigInt(total) &&
-      BigInt(incoming) + BigInt(cached) + BigInt(written) + BigInt(outgoing) ===
-        BigInt(total)
-    )
-      incoming = BigInt(incoming) + BigInt(cached) + BigInt(written);
-    // Sources that omit the prompt total still report total and output, and their
-    // total is prompt + output (verified for codex/zcode/dsh), so the prompt total is
-    // recoverable exactly. Ambiguity keeps the row unpriced instead of guessing.
-    if (incoming == null && total != null && outgoing != null) {
-      const recovered = BigInt(total) - BigInt(outgoing);
-      if (
-        recovered >= 0n &&
-        (cached == null || recovered >= BigInt(cached)) &&
-        (written == null || recovered >= BigInt(written))
-      )
-        incoming = recovered;
-    }
-    if (
-      [row.input, row.output, row.cached, row.total].some(
-        (expected, i) =>
-          [incoming, outgoing, cached, total][i] == null ||
-          BigInt(expected) !== BigInt([incoming, outgoing, cached, total][i]),
-      )
-    )
-      return fail("conflicting_usage_evidence");
-    if (raw.model && String(raw.model).replace(STRIP_PREFIX, "") !== model)
-      return fail("conflicting_model_evidence");
-    const quantities: JsonObject = {
-      input: BigInt(row.input) - BigInt(row.cached) - BigInt(written),
-      cached: row.cached,
-      write: written,
-      output: row.output,
-    };
-    if (
-      Object.entries(quantities).some(
-        ([k, v]) => BigInt(v) !== 0n && price.quote[k] === null,
-      )
-    )
-      return fail("missing_component_price");
-    const proof: JsonObject = {
-        model,
-        source: price.source,
-        sourceUrl: price.source,
-        snapshotSource: price.snapshotSource,
-        priceDate: price.day,
-        priceCurrency: price.currency,
-        digest: price.digest,
-        policy: OFFICIAL_POLICY,
-        scenario: SCENARIO,
-        basis: price.basis,
-        // The row's own identity and the row whose table supplies the numbers, so
-        // an aliased id (deepseek-v4.1-flash-1017) never claims a table for itself.
-        rateId: price.id || null,
-        aliasRouting: price.aliasRouting,
-        tableEffective: price.tableEffective,
-        estimated: price.estimated === true,
-        estimatedFrom: price.estimatedFrom ?? null,
-        gapDays: price.gapDays ?? 0,
-        peak: peak.peak,
-        peakWindow: peak.window,
-        timezone: peak.timezone,
-        localTime: peak.local,
-        weekday: peak.weekday,
-        holidayCalendar: peak.holidayCalendar,
-        quote: price.quote,
-        offPeakFraction: price.offPeakFraction,
-        fetchedAt: price.fetchedAt,
-        fetchedSha256: price.fetchedSha256,
-        assumptions:['北京时间工作日 9:00-12:00、14:00-18:00 为高峰，其余时间为空闲；法定节假日按官方说明属空闲时段，但本机未内置节假日日历，工作日节假日按高峰价估算',...(price.estimated?['该日期早于现行官方价格表的生效日，按最近官方价估计，不是当日实际报价']:[]),'官方页面未公布的模型价格保持未知，不以第三方价格代替',...(reportedWrite==null?['日志未报告缓存写入；按未写入估算，非已核验实际扣费']:[])],
-      },
-      parts: Record<string, Decimal> = Object.fromEntries(
-        Object.entries(quantities).map(([k, v]) => [
-          k,
-          new Decimal(String(v)).times(price.quote[k] || "0").div(1000000),
-        ]),
-      );
-    if (currency !== price.currency) {
-      const usageDate = shanghaiDay(row.at);
-      const rate=this.lookupFx(row.at);
-            if (!rate) return fail("missing_historical_fx", proof);
-      const ratio = new Decimal(rate.usd_cad).div(rate.cny_cad);
-      for (const k of Object.keys(parts))
-        parts[k] =
-          price.currency === "USD"
-            ? parts[k].times(ratio)
-            : parts[k].div(ratio);
-      proof.fx = {
-        rate: ratio.toString(),
-        rateDate: rate.day,
-        usageDate,
-        carried: rate.day !== usageDate,
-        source: rate.source,
-        digest: rate.digest,
-      };
-    }
-    return {
-      cost: Object.values(parts)
-        .reduce((n, v) => n.plus(v), new Decimal(0))
-        .toString(),
-      currency,
-      valueReason: "priced",
-      valueProof: proof,
-      valueParts: Object.fromEntries(
-        Object.entries(parts).map(([k, v]) => [k, v.toString()]),
-      ),
-      valueVersion: version,
-    };
+    const model=String(row.model).replace(STRIP_PREFIX,''),price=this.lookupDay('current').get(model.toLowerCase());
+    const fail=(reason:string,proof:JsonObject={})=>({cost:null,currency,valueReason:reason,valueProof:proof,valueParts:{},valueVersion:version});
+    if(row.total!=null&&BigInt(row.total)===0n)return {cost:'0',currency,valueReason:'priced',valueProof:{policy:CURRENT_PRICE_POLICY},valueParts:{},valueVersion:version};
+    if(!price)return fail('missing_current_price',{model,policy:CURRENT_PRICE_POLICY});
+    if(!raw)return fail('missing_usage_evidence');
+    const u=raw.last_token_usage&&Object.keys(raw.last_token_usage).length?raw.last_token_usage:raw.usage;
+    if(!u)return fail('missing_usage_evidence');
+    const write=raw.cacheWriteTokens??u.cache_write_input_tokens??u.cache_creation_input_tokens??u.cacheWriteTokens??0,write1h=raw.cacheWrite1hTokens??0;
+    if([row.input,row.output,row.cached].some(n=>n==null))return fail('missing_usage_details');
+    let written:bigint,oneHour:bigint;try{written=BigInt(write);oneHour=BigInt(write1h);}catch{return fail('conflicting_usage_evidence');}
+    if(written<0n||oneHour<0n||oneHour>written||BigInt(row.cached)+written>BigInt(row.input))return fail('conflicting_usage_evidence');
+    let incoming=u.input??u.input_tokens??u.inputTokens,outgoing=u.output??u.output_tokens??u.outputTokens,cached=u.cached??u.cached_input_tokens??u.cacheReadTokens,total=u.total??u.total_tokens??u.totalTokens;
+    if('inputTokens' in u&&incoming!=null&&cached!=null)incoming=BigInt(incoming)+BigInt(cached)+written;
+    if(incoming==null&&total!=null&&outgoing!=null)incoming=BigInt(total)-BigInt(outgoing);
+    if(total==null&&incoming!=null&&outgoing!=null)total=BigInt(incoming)+BigInt(outgoing);
+    if([incoming,outgoing,total,cached].every(v=>v!=null)&&BigInt(incoming)+BigInt(outgoing)!==BigInt(total)&&BigInt(incoming)+BigInt(cached)+written+BigInt(outgoing)===BigInt(total))incoming=BigInt(incoming)+BigInt(cached)+written;
+    if([row.input,row.output,row.total,row.cached].some((v,i)=>v==null||[incoming,outgoing,total,cached][i]==null||BigInt(v)!==BigInt([incoming,outgoing,total,cached][i])))return fail('conflicting_usage_evidence');
+    if(raw.model&&String(raw.model).replace(STRIP_PREFIX,'').toLowerCase()!==model.toLowerCase())return fail('conflicting_model_evidence');
+    const quantities:JsonObject={input:BigInt(row.input)-BigInt(row.cached)-written,cached:row.cached,output:row.output,write:written-oneHour,write1h:oneHour};
+    if(Object.entries(quantities).some(([k,v])=>BigInt(v)!==0n&&price.quote[k]==null))return fail('missing_component_price',{model});
+    const parts:Record<string,Decimal>=Object.fromEntries(Object.entries(quantities).map(([key,value])=>[key,new Decimal(String(value)).times(price.quote[key]||'0').div(1000000)]));
+    const proof:JsonObject={policy:CURRENT_PRICE_POLICY,model,source:price.source,priceDate:'current',updatedAt:price.updatedAt,quote:price.quote,priceCurrency:price.currency,assumptions:['所有日期按当前模型表单价估算，非实际账单',...(write===0&&raw.cacheWriteTokens==null&&u.cache_write_input_tokens==null?['未报告缓存写入，按未写入情景估算']:[])]};
+    if(price.currency!==currency){const fx=this.lookupFx(row.at);if(!fx)return fail('missing_historical_fx',proof);const ratio=new Decimal(fx.usd_cad).div(fx.cny_cad);for(const key in parts)parts[key]=price.currency==='USD'?parts[key].times(ratio):parts[key].div(ratio);proof.fx={rate:ratio.toString(),rateDate:fx.day,usageDate:shanghaiDay(row.at),source:fx.source,digest:fx.digest};}
+    const amount=Object.values(parts).reduce((sum,n)=>sum.plus(n),new Decimal(0));parts.write=parts.write.plus(parts.write1h);delete parts.write1h;
+    return {cost:amount.toString(),currency,valueReason:'priced',valueProof:proof,valueParts:Object.fromEntries(Object.entries(parts).map(([k,v])=>[k,v.toString()])),valueVersion:version};
   }
   rows(rows: JsonObject[], currency = 'USD', readonly = false, includeProof = false) {
     if(!['USD','CNY'].includes(currency))throw new Error('等价值币种须为 USD 或 CNY');
@@ -972,7 +465,7 @@ export class Pricing {
       const day=shanghaiDay(row.at),model=String(row.model).replace(STRIP_PREFIX,''),price=this.lookupDay(day).get(model.toLowerCase()),previous=this.lookupDay(addDays(day,-1)).get(model.toLowerCase()),fx=price?.currency===currency?null:this.lookupFx(row.at);
       const rawText=price?.unsupported?undefined:keys?db.prepare('SELECT lingxi_read_payload(p.delta,p.pack,p.ordinal,'+(row.source==='codex'?4:0)+') raw FROM compact_'+(row.source==='codex'?'codex_evidence':'agent_evidence')+' e JOIN usage_payloads p ON p.k=e.payload WHERE e.owner=? AND e.id=? AND e.verified=1').get(keys.owner,keys.id)?.raw:((row.source==='codex'?codex:agent).get(p.owner,row.id) as JsonObject|undefined)?.raw;
       let raw=rawText?this.rawCache.get(rawText):undefined;if(rawText&&!raw){raw=parseExact(rawText);if(rawText.length<8000)this.rawCache.set(rawText,raw!);}
-      const signature=canonical([VALUATION_POLICY,row.source,model,row.at,shanghaiDay(row.at),row.input,row.output,row.cached,row.total,raw?[raw.model,raw.last_token_usage&&Object.keys(raw.last_token_usage).length?raw.last_token_usage:raw.usage]:null,price?.digest||null,previous?.digest||null,fx?[fx.day,fx.usd_cad,fx.cny_cad]:null,currency]);
+      const signature=canonical([VALUATION_POLICY,row.source,model,row.at,shanghaiDay(row.at),row.input,row.output,row.cached,row.total,raw?[raw.model,raw.last_token_usage&&Object.keys(raw.last_token_usage).length?raw.last_token_usage:raw.usage,raw.cacheWriteTokens,raw.cacheWrite1hTokens]:null,price?.digest||null,previous?.digest||null,fx?[fx.day,fx.usd_cad,fx.cny_cad]:null,currency]);
       let memo=this.formulaCache.get(signature);const fingerprint=memo?.fingerprint||hash(signature);let value:JsonObject;
       // Preparation only needs changed results. A matching persisted fingerprint
       // must not decompress the old result just to throw it away afterwards.
@@ -988,7 +481,7 @@ export class Pricing {
     return result;
   }
   requirements(scope='') {
-    const p=this.monitor.profile,where=scope?' AND source=?':'';return p.db.prepare("SELECT DISTINCT substr(at,1,10) AS day,model FROM events WHERE owner=? AND source IN ('codex')"+where+" ORDER BY day").all(...(scope?[p.owner,scope]:[p.owner])).map((row:JsonObject)=>({at:row.day+'T00:00:00Z',model:row.model}));
+    const p=this.monitor.profile,where=scope?' AND source=?':'';return p.db.prepare("SELECT DISTINCT substr(at,1,10) AS day,model FROM events WHERE owner=? AND source IN ('codex','zcode','dsh','claude','copilot','opencode','antigravity')"+where+" ORDER BY day").all(...(scope?[p.owner,scope]:[p.owner])).map((row:JsonObject)=>({at:row.day+'T00:00:00Z',model:row.model}));
   }
   /** 待计价队列里是否还有该来源的行（供后台批量消化判断，不写库）。 */
   hasPending(scope: string) {
@@ -1074,112 +567,9 @@ export class Pricing {
    * exactly what the cited page states — both peak windows, the off-peak fraction
    * and the effective dates — instead of proxying a third-party detail endpoint.
    */
-  async details(params:JsonObject){
-    const date=String(params.date||''),model=String(params.model||'');
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('价格日期不正确');
-    const price=this.catalog({date,model,limit:1}).items[0];
-    if(!price)throw Error('该模型没有官方价格记录');
-    const official=officialRateByModel(price.model,this.liveRates());
-    if(!official)throw Error('该模型只有官方定价页，没有可核验的价格表');
-    return {
-      date,model:official.model,currency:official.currency,sourceType:'official',source:official.sourceUrl,
-      basis:official.basis,alias:official.alias,
-      peak:{timezone:official.peak.timezone,windows:official.peak.windows,holidays:official.peak.holidays,offPeakFraction:official.peak.offPeakFraction,quote:official.quote.peak},
-      offPeak:{quote:official.quote.offPeak},
-      effective:official.history,
-      fetchedAt:OFFICIAL_SOURCES.deepseekPricing.fetchedAt,fetchedSha256:OFFICIAL_SOURCES.deepseekPricing.sha256,
-      rows:[
-        {tier:'peak',...official.quote.peak},{tier:'offPeak',...official.quote.offPeak},
-      ],
-      notice:'金额按输入（未命中缓存）、缓存命中、缓存写入、输出分别计算；官方页面未公布缓存写入单价时按普通输入计。',
-      corroboration:this.mirrorComparisons.filter((item:JsonObject)=>item.model===official.model).slice(0,4),
-    };
-  }
-  catalog(params: JsonObject) {
-    const db = this.monitor.profile.db,
-      dates = (db.prepare("SELECT day FROM radar_days ORDER BY day DESC").all() as JsonObject[]).map((r) => r.day),
-      date = params.date || dates[0] || new Date().toISOString().slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("价格日期不正确");
-    const snapshot = db.prepare("SELECT * FROM radar_days WHERE day=?").get(date) as JsonObject | undefined,
-      parsed = snapshot?validatePrices(this.body(snapshot.body),date):null,
-      models = parsed?parsed.models.filter((m) => m.sourceType === 'official').map(
-            (m): JsonObject => ({...m,date,snapshotSource:snapshot!.source,digest:snapshot!.digest}),
-          ):[],
-      q = String(params.q || "").toLowerCase(),
-      rows = models.filter(
-        (m) =>
-          (!params.provider || m.provider === params.provider) &&
-          (!params.model || m.model === params.model) &&
-          (!q || (m.model + " " + m.provider).toLowerCase().includes(q)),
-      ),
-      offset = Math.max(0, Math.trunc(Number(params.offset) || 0)),
-      limit = Math.min(Math.max(1, Math.trunc(Number(params.limit) || 50)),100);
-    const sort=['model','currency','input','cached','write','output','status'].includes(String(params.sort))?String(params.sort):'model',direction=params.direction==='desc'?-1:1;
-    // "Complex rules" no longer exists: an official row either has a readable
-    // table or it is not priced at all.
-    const status=(m:JsonObject)=>m.unsupported?'复杂规则':m.estimated?'官方价估计':'官方价';
-    rows.sort((a,b)=>{
-      let order=0;
-      if(['input','cached','write','output'].includes(sort)){
-        const x=a.quote[sort],y=b.quote[sort];
-        if(x==null||y==null)return x==null?(y==null?a.model.localeCompare(b.model):1):-1;
-        order=new Decimal(x).cmp(y);
-      }else order=String(sort==='status'?status(a):a[sort]??'').localeCompare(String(sort==='status'?status(b):b[sort]??''),'zh-CN',{numeric:true});
-      return order*direction||a.model.localeCompare(b.model)||a.provider.localeCompare(b.provider);
-    });
-    return {
-      items: rows.slice(offset, offset + limit),
-      total: rows.length,
-      date,
-      dates,
-      sort,direction:direction===1?'asc':'desc',
-      providers: [...new Set(models.map((m) => m.provider))].sort(),
-      models: [...new Set(models.filter((m) => !params.provider || m.provider === params.provider).map((m) => m.model))].sort(),
-      trendModels:models.map(m=>({provider:m.provider,model:m.model,currency:m.currency})),
-      missing: !snapshot,
-      coverage:parsed?.coverage??null,
-      source: OFFICIAL_SOURCES.deepseekPricing.url,
-      sources: Object.values(OFFICIAL_SOURCES).filter((source) => source.kind === 'official_table').map((source) => source.url),
-      officialPages: Object.values(OFFICIAL_SOURCES).filter((source) => source.kind === 'official_page').map((source) => source.url),
-      links: officialLinks(),
-      version: this.version(),
-    };
-  }
-  async history(params:JsonObject) {
-    const end=String(params.end||new Date().toISOString().slice(0,10)),start=String(params.start||addDays(end,-30));
-    const validDay=(day:string)=>/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day;
-    if(!validDay(start)||!validDay(end)||start>end||end>new Date().toISOString().slice(0,10)||(Date.parse(end)-Date.parse(start))/86400000>1096)throw Error('价格趋势日期范围不正确，最多查询三年');
-    const provider=String(params.provider||''),model=String(params.model||''),currency=String(params.currency||'');
-    if(!provider||provider.length>180||!model||model.length>300||!['USD','CNY'].includes(currency))throw Error('请选择供应商、模型与原币种');
-    const db=this.monitor.profile.db,version=this.version();
-    const snapshots=new Map((db.prepare('SELECT day,digest,body,source FROM radar_days WHERE day>=? AND day<=? ORDER BY day').all(start,end) as JsonObject[]).map(row=>[row.day,row]));
-    const series:JsonObject[]=[];let knownDays=0;
-    for(let date=start;date<=end;date=addDays(date,1)){
-      const snapshot=snapshots.get(date);let price:JsonObject|null=null;
-      if(snapshot){
-        const key=encode([snapshot.digest,provider,model]);
-        if(this.historyCache.has(key))price=this.historyCache.get(key)!;
-        else{
-          // The series reports the peak quote: a day has no single rate any more,
-          // and quoting the off-peak number would understate weekday usage.
-          const row=validatePrices(this.body(snapshot.body),date).models.find(r=>r.provider===provider&&r.model===model);
-          price=row?{quote:row.peakQuote||row.quote,currency:row.currency,sourceType:row.sourceType,unsupported:row.unsupported,source:row.source,snapshotAt:row.snapshotAt,estimated:row.estimated,estimatedFrom:row.estimatedFrom,tableEffective:row.tableEffective,offPeak:row.offPeakQuote}:null;
-          this.historyCache.set(key,price);
-        }
-      }
-      const issue=!snapshot?'missing_snapshot':!price?'missing_model':price.currency!==currency?'currency_changed':price.sourceType!=='official'?'unverified_source':!price.tableEffective?'official_table_not_published':!price.quote?'missing_peak_quote':null;
-      const quote=issue?{input:null,cached:null,write:null,output:null}:price!.quote;
-      if(Object.values(quote).some(value=>value!=null))knownDays++;
-      series.push({date,quote,currency,issue,complex:price?.unsupported??false,source:price?.source??null,snapshotAt:price?.snapshotAt??null,
-        peak:true,offPeakQuote:issue?null:price?.offPeak??null,estimated:price?.estimated??false,estimatedFrom:price?.estimatedFrom??null,tableEffective:price?.tableEffective??null});
-      // Yield while scanning large historical catalogs; only compact model quotes are retained.
-      if(series.length%8===0)await new Promise(resolve=>setImmediate(resolve));
-    }
-    if(version!==this.version())throw Error('价格缓存正在更新，请重新查看趋势');
-    return {provider,model,currency,start,end,series,knownDays,totalDays:series.length,version,billingUnit:'per_1m_tokens',
-      source:OFFICIAL_SOURCES.deepseekPricing.url,timezone:'Asia/Shanghai',
-      note:'曲线为高峰时段官方价；谷时价见 offPeakQuote。官方表生效日前的日期按最近官方价估计并标注 estimated。'};
-  }
+  async details(params:JsonObject){const model=String(params.model||'').toLowerCase(),row=this.current.index().get(model);if(!row)throw Error('模型未在当前价表中');return row;}
+  catalog(params:JsonObject){let rows=this.current.rows();const search=String(params.search||'').toLowerCase();if(search)rows=rows.filter(row=>(row.model+' '+row.provider).toLowerCase().includes(search));return {rows,total:rows.length,version:this.version(),currentOnly:true,policy:CURRENT_PRICE_POLICY};}
+  async history(_params:JsonObject){throw Object.assign(Error('模型价格历史已取消，请查看当前模型价表'),{statusCode:410});}
   fxSeries(params: JsonObject) {
     const end = params.end || shanghaiDay(new Date()),
       start = params.start || addDays(end, -30),
@@ -1248,22 +638,22 @@ export class ValuationTasks {
   ) {}
   autoStatus(){
     const p=this.control.profile,history=p.read<JsonObject>('pricing-auto-update',{});
-    return {enabled:this.control.state().config.codexPricingAutoUpdate===true,timezone:'Asia/Shanghai',
-      ...history,task:this.status('codex'),pricePolicy:OFFICIAL_POLICY,
-      notice:'应用运行时按上海日期每天自动读取一次官方定价页与历史汇率：官方新增或调价的模型会立即在对账结果中报告，内置价表仍以核验过的数字计价；关闭自动更新后下次启动补查，价格对话框的刷新按钮可随时手动更新。'};
+    return {enabled:this.control.state().config.fxAutoUpdate!==false,timezone:'Asia/Shanghai',
+      ...history,task:this.status('codex'),pricePolicy:VALUATION_POLICY,
+      notice:'按上海日期每天自动获取汇率；模型单价只在当前价表中维护。'};
   }
   setAuto(enabled:unknown){
     if(typeof enabled!=='boolean')throw Error('自动更新设置必须为布尔值');
-    this.control.saveConfig({codexPricingAutoUpdate:enabled});
+    this.control.saveConfig({fxAutoUpdate:enabled});
     if(enabled)this.tickAuto();
     return this.autoStatus();
   }
   tickAuto(){
-    if(this.running||this.control.state().config.codexPricingAutoUpdate!==true)return;
-    const p=this.control.profile,day=shanghaiDay(new Date()),state=p.read<JsonObject>('pricing-auto-update',{});
-    if(state.lastAttemptDay===day)return;
-    p.write('pricing-auto-update',{lastAttemptDay:day,attemptedAt:iso()});
-    this.start('codex',true);
+    if(this.pricing.refreshing||this.control.state().config.fxAutoUpdate===false)return;
+    const p=this.control.profile,day=shanghaiDay(new Date()),state=p.read<JsonObject>('pricing-auto-update',{});if(state.lastSuccessDay===day||Date.now()-Number(state.attemptedMs||0)<900000)return;
+    p.write('pricing-auto-update',{...state,attemptedMs:Date.now(),lastAttemptDay:day});
+    const days=this.pricing.requirements().map(row=>shanghaiDay(row.at)),start=days.sort()[0]||day;
+    void this.pricing.sync(start,day).then(result=>{p.write('pricing-auto-update',{lastAttemptDay:day,lastSuccessDay:result.errors?.length?state.lastSuccessDay:day,attemptedMs:Date.now(),updatedAt:iso(),errors:result.errors});}).catch(()=>{});
   }
   private flag(scope: string) {
     // 计价开关按来源分别记录（codexValuationEnabled、dshValuationEnabled…）。

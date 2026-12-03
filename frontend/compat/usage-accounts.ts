@@ -232,9 +232,7 @@ import {quotaWindows as readQuotaWindows} from "../../src/shared/usage-presentat
       state.structure = null;
       root.innerHTML =
         '<div class="section-title usage-account-heading"><h3>Codex账户</h3>'+window.LingxiDesign.connectButton()+'</div><p class="meta lingxi-account-status" data-codex-error role="status"></p><div class="account-quota-grid" data-global-codex-quotas></div>';
-      root
-        .closest(".usage-stable")
-        .querySelector("#usage-account-add").onclick = () => manage(root);
+
       state.stopClock = startQuotaClock(root);
     }
     patchInline(state);
@@ -248,14 +246,14 @@ import {quotaWindows as readQuotaWindows} from "../../src/shared/usage-presentat
     const button = state.root
       .closest(".usage-stable")
       .querySelector("#usage-account-add");
-    setAttribute(button, "data-account-status", "ready");
-    setAttribute(button, "title", "管理API供应商");
+    if(button)setAttribute(button, "data-account-status", "ready");
+    if(button)setAttribute(button, "title", "管理API供应商");
     const entryAccount=state.liveAccount||selected?.snapshot||{},entryKey=(user?.profileId||user?.username||"profile")+":"+(entryAccount.accountIdentity||entryAccount.credentialSource||"missing");const entryVersion=state.root.closest(".usage-stable")?.dataset.usageEntry||entryKey;state.animateEntry=state.entryVersion!==entryVersion;state.entryVersion=entryVersion;
     const windows = quotaWindows(state.liveAccount?.quota || selected?.snapshot?.quota),
       grid = state.root.querySelector("[data-global-codex-quotas]");
     if (!grid.querySelector('.lingxi-codex-account')) {
       const unknown=(slot,label,minutes)=>quotaRow({slot,label,minutes,remaining:0,reset:null}).replace('data-quota-slot=', 'data-quota-known="false" data-quota-slot=').replace('0.0% 剩余','--').replace('平台未返回重置时间','重置 --');
-      grid.innerHTML='<div class="lingxi-codex-account"><div class="lingxi-quota-stack">'+unknown('primary','5 小时额度',300)+unknown('secondary','每周额度',10080)+'</div><div class="lingxi-account-details"><section class="lingxi-value-card"><div data-codex-value><section class="agent-value-panel"><header><h3>API等效参考价值</h3><div class="agent-value-commit"><span data-enabled></span><div data-slide></div></div></header><div class="agent-value-line"><div class="agent-value-amounts"><span class="agent-value-usd">USD <strong>--</strong></span><span class="agent-value-cny">CNY <strong>--</strong></span></div><a href="prices.html" target="_blank" rel="noopener" class="agent-value-source">查看价格与汇率 ↗</a></div></section></div></section><section class="lingxi-credit-reset"><div class="lingxi-credit-single"><h4>剩余 Credit</h4><strong data-credit>--</strong></div><div class="lingxi-reset-card" data-reset-card-host></div></section></div><div class="lingxi-account-actions" hidden><button type="button" data-codex-refresh>刷新账户</button></div></div>';
+      grid.innerHTML='<div class="lingxi-codex-account"><div class="lingxi-quota-stack">'+unknown('primary','5 小时额度',300)+unknown('secondary','每周额度',10080)+'</div><div class="lingxi-account-details"><section class="lingxi-credit-reset"><div class="lingxi-credit-single"><h4>剩余 Credit</h4><strong data-credit>--</strong></div><div class="lingxi-reset-card" data-reset-card-host></div></section></div><div class="lingxi-account-actions" hidden><button type="button" data-codex-refresh>刷新账户</button></div></div>';
       state.root.querySelector('[data-codex-login]').onclick=()=>{const windowShell=window.WorkbenchDialogs.open({title:'连接 Codex',size:'medium',body:'<div data-codex-authorization></div>',actions:[]});window.LingxiDesign.login(windowShell.body.querySelector('[data-codex-authorization]'),()=>{grid.querySelector('[data-codex-refresh]')?.click();});};
       grid.querySelector('[data-codex-refresh]').onclick=async()=>{
         if(state.accountPending)return;state.accountPending=true;

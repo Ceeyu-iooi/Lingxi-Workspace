@@ -737,7 +737,7 @@ import {modelBrand} from "../../src/shared/model-brand";
   function donutModels(groups) {
     const models = new Map();
     for (const g of groups) {
-      if (g.total <= 0) continue;
+      if (!(Number(g.total) > 0)) continue;
       const key = JSON.stringify([g.provider, g.model]),
         old = models.get(key);
       if (old) old.total = metricAdd(old.total,g.total);

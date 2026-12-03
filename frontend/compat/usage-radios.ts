@@ -39,29 +39,8 @@
     ];
     old.forEach((button) => button.classList.add("usage-radio-action"));
     const s = {};
-    s.metricHeat = group(
-      heat,
-      "活动统计量",
-      [
-        ["token", "Token"],
-        ["cost", "费用"],
-      ],
-      (v) => {
-        const b = heat.querySelector("[data-metric=heat]");
-        if ((b.getAttribute("aria-pressed") === "true") !== (v === "cost"))
-          b.click();
-      },
-    );
-    s.heat = group(
-      heat,
-      "活动时间统计",
-      [
-        ["day", "每日"],
-        ["week", "每周"],
-        ["total", "累计"],
-      ],
-      (v) => root.querySelector("[data-heat-mode=" + v + "]").click(),
-    );
+    s.metricHeat=group(heat,'活动统计量',[["token","Token"],["cost","费用"],["duration","时长"]],value=>window.usageView.setActivity(root,value));
+    s.activityView=group(heat,'活动视图',[["flat","平面"],["3d","3D"]],value=>window.usageView.setActivity(root,null,value));
     s.chart = group(
       charts,
       "趋势图类型",
@@ -93,11 +72,12 @@
   function sync(root) {
     const s = states.get(root);
     if (!s) return;
-    s.heat.set(root.dataset.heatViewMode || "day");
+    s.activityView.set(root.dataset.activityView||"flat");
+    s.metricHeat.set(root.dataset.activityMetric||"token");
     s.chart.set(root.dataset.chartViewMode || "line");
     s.tables.forEach((radio,i)=>{const b=root.querySelector("[data-table-money=\""+i+"\"]");radio.root.parentElement.hidden=b.hidden;radio.set(b.getAttribute("aria-pressed")==="true"?"cost":"token");});
     for (const [name, key] of [
-      ["metricHeat", "heat"],
+
       ["metricChart", "charts"],
     ]) {
       const button = root.querySelector("button[data-metric=" + key + "]");

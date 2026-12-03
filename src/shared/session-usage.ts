@@ -7,7 +7,7 @@
  * - `null` means "not reported by the source"; `0` means a verified zero. They are never
  *   collapsed into each other, and an unknown field is never counted as zero.
  * - `cached`/`reasoning` are subsets of `input`/`output`; they are never added into
- *   `fullTotal` a second time. `total` excludes cached reads (Vibe Usage basis).
+ *   `total` a second time. `total` is the complete input plus output.
  */
 export type Count = number | string | null;
 
@@ -155,6 +155,6 @@ export function formatRate(rate: number | null): string {
 }
 
 /** Shared explanation for the primary metric and its original source total. */
-export function tokenCountTitle(row: {total?: Count; fullTotal?: Count}): string {
-  return `统计 Token（不含缓存命中）：${formatCount(row.total ?? null)}\n完整处理量（含缓存）：${formatCount(row.fullTotal ?? null)}`;
+export function tokenCountTitle(row: {total?: Count; fullTotal?: Count;nonCachedTotal?:Count}): string {
+  return `总 Token（完整输入＋输出，含缓存）：${formatCount(row.total ?? null)}${row.nonCachedTotal===undefined?'':'\n非缓存统计：'+formatCount(row.nonCachedTotal)}`;
 }

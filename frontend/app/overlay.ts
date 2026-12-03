@@ -1,3 +1,5 @@
+import {placePoint} from './tooltip-position';
+export {placePoint} from './tooltip-position';
 import "./selects.css";
 
 function place(popup:HTMLElement,left:number,below:number,above:number,desiredWidth?:number, beside?:DOMRect){
@@ -15,7 +17,6 @@ function place(popup:HTMLElement,left:number,below:number,above:number,desiredWi
  popup.style.left=(x-origin.left)/scale+'px';popup.style.top=(top-origin.top)/scale+'px';
 }
 export function placePopup(popup:HTMLElement,button:HTMLElement,width?:number){const r=button.getBoundingClientRect();place(popup,r.left,r.bottom+5,r.top-5,width??Math.max(150,r.width));}
-export function placePoint(popup:HTMLElement,x:number,y:number,gap=8){place(popup,x+gap,y+gap,y-gap);}
 function visibleAnchor(trigger:HTMLElement){
  if(!trigger.isConnected||!trigger.getClientRects().length||getComputedStyle(trigger).visibility!=='visible')return false;
  const r=trigger.getBoundingClientRect();

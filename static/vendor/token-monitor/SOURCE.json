@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/Javis603/token-monitor",
+  "commit": "077889572f738a7dedd26f0cc05165f7207e3952",
+  "path": "src/electron/renderer/dashboard/activitySkyline3d.js",
+  "license": "MIT",
+  "adaptations": [
+    "Lingxi semantic palette, unknown-cell hatch"
+  ]
+}

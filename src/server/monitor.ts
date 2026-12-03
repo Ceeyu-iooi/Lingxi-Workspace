@@ -11,6 +11,7 @@ import {
 } from "./profile.ts";
 import { Dataset, EVENT_FIELDS, dateRange, shanghaiDay } from "./usage-summary.ts";
 import {usageView, sourceUsage} from '../shared/usage-metrics.ts';
+import {UsageActivity} from './usage-activity.ts';
 import { UsageCube } from "./usage-cube.ts";
 import { isUsageEventRecord } from "../shared/contracts.ts";
 import { ResponseCache } from "./response-cache.ts";
@@ -154,6 +155,7 @@ export class Monitor {
   private cube?:UsageCube;
   invalidateDerived(){this.cube?.invalidate();this.datasets.clear();this.responseCache.clear();}
   private get usageCube(){return this.cube||(this.cube=new UsageCube(this.profile));}
+  readonly activity:UsageActivity;
   constructor(profile: ProfileStore) {
     this.profile = profile;
     profile.db
@@ -184,6 +186,7 @@ export class Monitor {
           `CREATE TRIGGER IF NOT EXISTS ${table}_${op.toLowerCase()}_version AFTER ${op} ON ${table} BEGIN INSERT INTO usage_versions VALUES(${owner},1) ON CONFLICT(owner) DO UPDATE SET version=version+1; END`,
         );
       }
+    this.activity=new UsageActivity(profile);
   }
   formatEvent(
     usage: any = null,
@@ -236,8 +239,10 @@ export class Monitor {
     row.currency = String(meta.currency || rates.currency || "CNY").slice(0, 8);
     return row;
   }
-  record(usage:any=null,meta:JsonObject={},countsOverride?:JsonObject|null) {
+  record(usage:any=null,meta:JsonObject={},countsOverride?:JsonObject|null):number {
+    if(meta.started_at&&meta.ended_at&&!this.profile.db.inTransaction)return this.profile.transaction(()=>this.record(usage,meta,countsOverride));
     const row=this.formatEvent(usage,meta,countsOverride);
+    if(meta.started_at&&meta.ended_at)this.activity.put({...row,id:"request:"+row.id,startAt:meta.started_at,endAt:meta.ended_at});
     if(this.profile.db.usageStorage&&this.profile.db.prepare('SELECT 1 FROM events WHERE owner=? AND id=?').get(row.owner,row.id))return 0;
     const fields = Object.keys(row),
       result = this.profile.db
@@ -297,6 +302,7 @@ export class Monitor {
       key = canonical([
         this.profile.owner,
         version,
+        params.period==="24h"?Math.floor(Date.now()/60000):null,
         this.priceVersion?.() || 0,
         shanghaiDay(new Date()),
         params,
@@ -305,8 +311,9 @@ export class Monitor {
       cached = this.responseCache.get(key);
     if (cached) return cached as JsonObject;
     const scope = params.scope || "",
+      rolling=params.period==="24h",
       enabled = params.valuation_enabled === true;
-    const readRows = () => (rowsOverride || this.usageCube.rows(scope)).filter(
+    const readRows = () => (rowsOverride || (rolling?this.usageCube.recent({...params,include_all:true}, {start:shanghaiDay(Date.now()-86400000),end:shanghaiDay(new Date())}).filter(row=>Date.parse(row.at)>=Date.now()-86400000):this.usageCube.rows(scope))).filter(
       (r) =>
         !["codex-cumulative", "unverified"].includes(r.source) &&
         !(
@@ -323,11 +330,12 @@ export class Monitor {
       params.cost_currency || "CNY",
       params.range_earliest || null,
     ]);
-    let dataset = !rowsOverride ? this.datasets.get(datasetKey) : undefined;
+    let dataset = !rowsOverride && !rolling ? this.datasets.get(datasetKey) : undefined;
     if (!dataset) {
       let rows = readRows();
       if (isLocalAgent(scope))
         rows = rows.filter((r) => r.source === scope);
+      else if(scope==="overview")rows=rows.filter(row=>isLocalAgent(row.source));
       else if (scope === "api" && !rowsOverride)
         rows = rows.filter((r) => !isLocalAgent(r.source));
       dataset = new Dataset(
@@ -335,7 +343,7 @@ export class Monitor {
         params.cost_currency || "CNY",
         params.range_earliest,
       );
-      if (!rowsOverride) {
+      if (!rowsOverride && !rolling) {
         this.datasets.set(datasetKey, dataset);
         while (this.datasets.size > 1)
           this.datasets.delete(this.datasets.keys().next().value!);
@@ -345,13 +353,14 @@ export class Monitor {
       params,
       Number(params.days) || 30,
     ) as JsonObject;
-    if(!rowsOverride)data.events=this.usageCube.recent(params,data.range);
-    data.dataVersion = String(version);
+    if(!rowsOverride)data.events=this.usageCube.recent(params,data.range).filter(row=>!rolling||Date.parse(row.at)>=Date.now()-86400000);
+    this.activity.enrich(data,params);
+    data.dataVersion = String(this.version());
     const accounting = this.accounting?.(scope);
     if (accounting) data.accounting = accounting;
     if (enabled && this.valuation) {
       const currency = params.value_currency || "USD",
-        valued = rowsOverride?this.valuation(dataset.rows.map(sourceUsage),currency):this.usageCube.rows(scope,currency);
+        valued = rowsOverride||rolling?this.valuation(dataset.rows.map(sourceUsage),currency):this.usageCube.rows(scope,currency);
       data.valuation = {
         ...new Dataset(valued, currency, params.range_earliest).snapshot(
           params,
@@ -408,10 +417,12 @@ export class Monitor {
       for (const r of clean) {
         const added = this.record(null, r.meta, r.counts);
         imported += added;
-        if (added && ["codex", "zcode", "dsh"].includes(r.meta.source)) {
+        if (added && isLocalAgent(r.meta.source)) {
           const original = r.meta.usage || r.meta,
             raw = canonical({
               origin: "user-import",
+              cacheWriteTokens:r.meta.cacheWriteTokens??r.meta.usage?.cacheWriteTokens??null,
+              cacheWrite1hTokens:r.meta.cacheWrite1hTokens??r.meta.usage?.cacheWrite1hTokens??null,
               model: r.meta.model,
               usage: {
                 input: r.counts?.input,
