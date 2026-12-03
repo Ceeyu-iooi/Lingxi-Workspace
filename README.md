@@ -25,34 +25,6 @@
 
 界面示例使用合成内容，实际统计以本机已采集记录为准。
 
-<!-- BEGIN EYEBROW RELEASE-HIGHLIGHTS -->
-<!-- 本节由发布流程按版本生成并替换；不要手工编辑标记内的内容。 -->
-<table>
-<tr><td width="50%" valign="top">
-
-**用量总览**
-把各 AI 工具摘到一页，附占比、额度与每日消耗。
-
-</td><td width="50%" valign="top">
-
-**完整 Token**
-输入按总量计，含缓存命中与输出，口径可追溯。
-
-</td></tr>
-<tr><td width="50%" valign="top">
-
-**当前模型计价**
-模型单价只维护一张表，改价只改这一处。
-
-</td><td width="50%" valign="top">
-
-**活动图**
-按日、按 token 或费用、平面或 3D 查看活动分布。
-
-</td></tr>
-</table>
-<!-- END EYEBROW RELEASE-HIGHLIGHTS -->
-
 <a id="features"></a>
 
 ## 用灵犀工作坊做什么

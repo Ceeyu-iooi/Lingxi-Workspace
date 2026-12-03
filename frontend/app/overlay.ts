@@ -40,10 +40,10 @@ function follow(popup:HTMLElement,trigger:HTMLElement,width?:()=>number,onDetach
  if(visibleAnchor(trigger))update();else queue();if(ownsFocus&&focused instanceof HTMLElement)focused.focus({preventScroll:true});
  return ()=>{abort.abort();observer.disconnect();visibility.disconnect();cancelAnimationFrame(frame);delete popup.dataset.overlayPortal;popup.style.cssText='';if(parent.isConnected)parent.insertBefore(popup,next?.parentNode===parent?next:null);};
 }
-function disclosure(shell:HTMLDetailsElement,popup:HTMLElement){
+function disclosure(shell:HTMLDetailsElement,popup:HTMLElement,width?:()=>number){
  const trigger=shell.querySelector<HTMLElement>('summary')!;let release:(()=>void)|undefined;
  popup.hidden=true;
- const toggle=()=>{release?.();release=undefined;popup.hidden=!shell.open;trigger.setAttribute('aria-expanded',String(shell.open));if(shell.open)release=follow(popup,trigger,undefined,()=>{shell.open=false;});};
+ const toggle=()=>{release?.();release=undefined;popup.hidden=!shell.open;trigger.setAttribute('aria-expanded',String(shell.open));if(shell.open)release=follow(popup,trigger,width,()=>{shell.open=false;});};
  shell.addEventListener('toggle',toggle);
  const outside=(event:PointerEvent)=>{if(!shell.contains(event.target as Node)&&!popup.contains(event.target as Node))shell.open=false;};
  document.addEventListener('pointerdown',outside);

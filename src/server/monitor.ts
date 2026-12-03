@@ -150,9 +150,11 @@ export class Monitor {
   valuation?: (rows: JsonObject[], currency: string) => JsonObject[];
   accounting?: (scope: string) => JsonObject;
   priceVersion?: () => number;
+  cachedValuation?: (rows:JsonObject[],currency:string)=>JsonObject[];
   readonly responseCache = new ResponseCache();
   private datasets = new Map<string, Dataset>();
   private cube?:UsageCube;
+  refreshSnapshots(){this.datasets.clear();this.responseCache.clear();}
   invalidateDerived(){this.cube?.invalidate();this.datasets.clear();this.responseCache.clear();}
   private get usageCube(){return this.cube||(this.cube=new UsageCube(this.profile));}
   readonly activity:UsageActivity;
@@ -298,7 +300,7 @@ export class Monitor {
       );
     return new Dataset(rows, params.cost_currency || "CNY", params.range_earliest);
   }
-  snapshot(params: JsonObject = {}, rowsOverride?: JsonObject[]) {    const version = this.version(),
+  snapshot(params: JsonObject = {}, rowsOverride?: JsonObject[]) { const stages:JsonObject={},began=performance.now();let mark=began;const stage=(name:string)=>{const now=performance.now();stages[name]=Math.round(now-mark);mark=now;}; const version = this.version(),
       key = canonical([
         this.profile.owner,
         version,
@@ -326,6 +328,7 @@ export class Monitor {
     const datasetKey = canonical([
       this.profile.owner,
       version,
+      this.priceVersion?.() || 0,
       scope,
       params.cost_currency || "CNY",
       params.range_earliest || null,
@@ -345,24 +348,32 @@ export class Monitor {
       );
       if (!rowsOverride && !rolling) {
         this.datasets.set(datasetKey, dataset);
-        while (this.datasets.size > 1)
+        while (this.datasets.size > 16)
           this.datasets.delete(this.datasets.keys().next().value!);
       }
     }
+    stage('dataset');
     const data = dataset.snapshot(
       params,
       Number(params.days) || 30,
     ) as JsonObject;
+    stage('summary');
     if(!rowsOverride)data.events=this.usageCube.recent(params,data.range).filter(row=>!rolling||Date.parse(row.at)>=Date.now()-86400000);
-    this.activity.enrich(data,params);
+    stage('recent');
+    if(!rowsOverride)Object.assign(data.summary,this.usageCube.sessionCounts(params,data.range));
+    stage('sessions');
+    this.activity.enrich(data,params);stage('activity');
     data.dataVersion = String(this.version());
     const accounting = this.accounting?.(scope);
-    if (accounting) data.accounting = accounting;
+    if (accounting) data.accounting = accounting;stage('accounting');
     if (enabled && this.valuation) {
       const currency = params.value_currency || "USD",
-        valued = rowsOverride||rolling?this.valuation(dataset.rows.map(sourceUsage),currency):this.usageCube.rows(scope,currency);
+        valued = rowsOverride||rolling?this.valuation(dataset.rows.map(sourceUsage),currency):this.datasets.has(canonical([datasetKey,this.priceVersion?.()||0,currency,'valued']))?[]:this.usageCube.rows(scope,currency);
+      const valuedKey=canonical([datasetKey,this.priceVersion?.()||0,currency,'valued']);
+      let valuedDataset=!rowsOverride&&!rolling?this.datasets.get(valuedKey):undefined;
+      if(!valuedDataset){valuedDataset=new Dataset(valued,currency,params.range_earliest);if(!rowsOverride&&!rolling){this.datasets.set(valuedKey,valuedDataset);while(this.datasets.size>16)this.datasets.delete(this.datasets.keys().next().value!);}}
       data.valuation = {
-        ...new Dataset(valued, currency, params.range_earliest).snapshot(
+        ...valuedDataset.snapshot(
           params,
           Number(params.days) || 30,
         ),
@@ -370,7 +381,8 @@ export class Monitor {
         experimental: true,
       };
     }
-    if(data.valuation&&!rowsOverride)data.valuation.events=this.valuation!(data.events.map(sourceUsage),data.valuation.costCurrency).map(usageView);
+    if(data.valuation&&!rowsOverride)data.valuation.events=(this.cachedValuation||this.valuation!)(data.events.map(sourceUsage),data.valuation.costCurrency).map(usageView);
+    stage('valuation');if(params.diagnostics==='1')data.performance={stages,totalMs:Math.round(performance.now()-began)};
     data.pricing = { enabled };
     if(!params.include_all)this.responseCache.put(key, data);
     return data;

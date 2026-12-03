@@ -452,6 +452,7 @@
     let weeks = 53;
     let metric = 'cost';
     let colorMode = 'heat';
+    let axisTitle='活动值',axisMax=0,axisFormat=String;
     let reducedMotion = false;
     /** @type {(m: any) => string} */
     let monthLabelFn = (m) => String(m?.label || '');
@@ -533,6 +534,7 @@
 
     /** @param {number} level @param {any} cell */
     function resolveTargetColor(level, cell) {
+      if (cell?.color) { const color=parseColorRgb(cell.color); if(color)return color; }
       if (level <= 0) return themeCache.levels[0];
       if (colorMode === 'tool' && cell?.topClient?.color) {
         const parsed = parseColorRgb(cell.topClient.color);
@@ -580,7 +582,7 @@
           maxDate = c.date;
         }
       }
-      peakDate = maxDate;
+      peakDate = maxDate;axisMax=maxVal;axisTitle=data.axisLabel||'活动值';axisFormat=data.valueLabel||String;
 
       const animateWave = Boolean(data.animateEntry) && !reducedMotion;
 
@@ -868,7 +870,7 @@
           fillPoly(zPoly, rgba(padRgb, padZA));
           fillPoly(xPoly, rgba(padRgb, padXA));
           fillPoly(topPoly, rgba(padRgb, padTopA), rgba(palette.lineRgb, padStrokeA), isHovered ? 0.9 : 0.4);
-          if(t.cell.original?.total==null){ctx.beginPath();ctx.moveTo(topPoly[0][0],topPoly[0][1]);ctx.lineTo(topPoly[2][0],topPoly[2][1]);ctx.strokeStyle=rgba(palette.textRgb,0.5);ctx.lineWidth=0.7;ctx.stroke();}
+
           const capCenter = projectPoint(t.wx, h, t.wz, camera, viewport);
           paintedTargets.push({
             polygons: [topPoly],
@@ -900,7 +902,7 @@
         xGrad.addColorStop(1, rgba(scaleRgb(baseRgb, 0.72), xWallB));
         fillPoly(xPoly, xGrad);
 
-        const baseBright = colorMode === 'heat'
+        const baseBright = t.cell.color ? baseRgb : colorMode === 'heat'
           ? (palette.brightLevels[lvlIdx] || mixWhite(baseRgb, 0.18))
           : mixWhite(baseRgb, 0.22);
         const topBright = isHovered ? mixWhite(baseBright, 0.28) : baseBright;
@@ -960,6 +962,12 @@
 
       lastPaintedTargets = paintedTargets;
 
+      // Three axes use the exact projection and camera used by the bars.
+      ctx.strokeStyle=rgba(palette.textRgb,.45);ctx.fillStyle=rgba(palette.textRgb,.8);ctx.lineWidth=.8;ctx.font='11px sans-serif';ctx.textAlign='left';
+      const origin=projectPoint(bx0,0,bz0,camera,viewport);
+      for(const [x,y,z,label] of [[bx1,0,bz0,'日期'],[bx0,0,bz1,'星期'],[bx0,MAX_H,bz0,axisTitle]]){const p=projectPoint(x,y,z,camera,viewport);ctx.beginPath();ctx.moveTo(origin.x,origin.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.fillText(label,clamp(p.x+4,8,width-60),clamp(p.y-6,12,height-12));}
+      for(const ratio of [0,.5,1]){const y=ratio?MIN_H+Math.pow(ratio,.65)*(MAX_H-MIN_H):0,p=projectPoint(bx0,y,bz0,camera,viewport);ctx.fillText(axisFormat(axisMax*ratio),clamp(p.x+5,8,width-60),clamp(p.y+4,12,height-12));}
+      const weekdays=['一','二','三','四','五','六','日'];for(let i=0;i<7;i++){const p=projectPoint(bx1,0,i-3,camera,viewport);ctx.fillText(weekdays[i],clamp(p.x+4,8,width-16),clamp(p.y,12,height-12));}
       // 3. Dynamic Floor Month Labels along whichever Z edge sits lower/closer on screen
       const midPlusZ = projectPoint(0, 0, bz1 + 0.85, camera, viewport);
       const midMinusZ = projectPoint(0, 0, bz0 - 0.85, camera, viewport);
@@ -1080,8 +1088,8 @@
     /** @param {PointerEvent} ev */
     function emitHoverAt(ev) {
       const rect = canvas.getBoundingClientRect();
-      const px = ev.clientX - rect.left;
-      const py = ev.clientY - rect.top;
+      const px = (ev.clientX - rect.left)*width/Math.max(1,rect.width);
+      const py = (ev.clientY - rect.top)*height/Math.max(1,rect.height);
       const hit = hitTestPolygons(px, py, lastPaintedTargets);
       const nextDate = hit?.cell?.date || '';
       if (nextDate !== hoveredDate) {
@@ -1092,9 +1100,9 @@
         callbacks.onHover?.({
           cell: hit.cell,
           anchorRect: {
-            left: rect.left + hit.anchor.x - 4,
-            top: rect.top + hit.anchor.y - 2,
-            bottom: rect.top + hit.anchor.y + 8,
+            left: rect.left + hit.anchor.x*rect.width/width - 4,
+            top: rect.top + hit.anchor.y*rect.height/height - 2,
+            bottom: rect.top + hit.anchor.y*rect.height/height + 8,
             width: 8,
             height: 8
           }
@@ -1183,7 +1191,7 @@
       }
       if (ev.type === 'pointerup' && !dragMoved && wasMode === 'orbit') {
         const rect = canvas.getBoundingClientRect();
-        const hit = hitTestPolygons(ev.clientX - rect.left, ev.clientY - rect.top, lastPaintedTargets);
+        const hit = hitTestPolygons((ev.clientX - rect.left)*width/Math.max(1,rect.width), (ev.clientY - rect.top)*height/Math.max(1,rect.height), lastPaintedTargets);
         if (hit?.cell) callbacks.onSelect?.(hit.cell);
         emitHoverAt(ev);
       } else {

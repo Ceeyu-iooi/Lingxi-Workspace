@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { modelFamilies } from "../../src/shared/model-families";
 // Compatibility controller: retain the validated interactions during the React migration.
 (() => {
   window.usageProviders = {
@@ -60,7 +61,7 @@
       '<button type="button" class="usage-filter-button" aria-expanded="false">' +
       caption(presets.find(([value])=>value===select.value)?.[1]||"近 30 天") +
       '</button><div class="usage-date-popover" data-custom="false" hidden><div class="usage-date-presets"></div><div class="usage-date-body" aria-hidden="true"><div class="usage-calendars"></div><p class="usage-date-error" role="status"></p></div></div>';
-    label.append(shell);
+    if(options.segmented){label.classList.add('usage-time-slot');label.after(shell);}else label.append(shell);
     const button = shell.querySelector("button"),
       popup = shell.querySelector(".usage-date-popover"),
       body = shell.querySelector(".usage-date-body"),
@@ -72,13 +73,13 @@
       start: new Date(today().slice(0, 8) + "01T00:00:00Z"),
       end: new Date(today().slice(0, 8) + "01T00:00:00Z"),
     };
-    const panelWidth=()=>{const target=chips||button,rect=target.getBoundingClientRect(),scale=rect.width/Math.max(1,target.offsetWidth);return popup.dataset.custom==='true'?Math.min(720*scale,innerWidth-24):rect.width;};
+    const panelWidth=()=>{const target=button,rect=target.getBoundingClientRect(),scale=rect.width/Math.max(1,target.offsetWidth);return popup.dataset.custom==='true'?Math.min(720*scale,innerWidth-24):rect.width;};
     body.inert = true;body.hidden=true;
     const expand = (value) => {
       popup.dataset.custom = String(value);
       body.inert = !value;body.hidden=!value;
       body.setAttribute("aria-hidden", String(!value));
-      if(!popup.hidden)window.WorkbenchOverlay.place(popup,chips||button,panelWidth());
+      if(!popup.hidden)window.WorkbenchOverlay.place(popup,button,panelWidth());
     };
     const close = (focus = false) => {
       releaseOverlay?.();releaseOverlay=null;popup.hidden = true;
@@ -87,17 +88,15 @@
     };
     const chips=options.segmented?document.createElement("div"):null;
     if(chips){chips.className="usage-period-chips";chips.setAttribute("role","group");chips.setAttribute("aria-label","时间范围");label.prepend(chips);}
-    let revealFrame=0;
-    const revealSelected=()=>{if(!chips)return;cancelAnimationFrame(revealFrame);revealFrame=requestAnimationFrame(()=>{const selected=chips.querySelector('[aria-checked="true"]');if(!selected||!chips.isConnected)return;const rail=chips.getBoundingClientRect(),item=selected.getBoundingClientRect();if(item.left<rail.left)chips.scrollLeft-=rail.left-item.left;else if(item.right>rail.right)chips.scrollLeft+=item.right-rail.right;});};
-    if(chips){const observer=new MutationObserver(revealSelected);observer.observe(chips,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-checked']});const resize=new ResizeObserver(revealSelected);resize.observe(chips);window.usageCharts.track(root,()=>{observer.disconnect();resize.disconnect();cancelAnimationFrame(revealFrame);});}
     const title = () => {
       button.innerHTML = caption(
         select.value === "custom" && applied
           ? `${applied.start_date} — ${applied.end_date}`
           : rangePresets.find(([v]) => v === select.value)?.[1] || "时间范围",
       );
+      if(options.segmented){const endDate=today(),d=new Date(endDate+'T00:00:00Z');let lo=endDate;if(select.value==='custom'&&applied){lo=applied.start_date;button.innerHTML=caption(lo+' → '+applied.end_date);}else{if(/^\d+$/.test(select.value))d.setUTCDate(d.getUTCDate()-Number(select.value)+1);else if(select.value==='week')d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);else if(select.value==='month')d.setUTCDate(1);else if(select.value==='24h')d.setUTCDate(d.getUTCDate()-1);lo=date(d);button.innerHTML=caption(select.value==='all'?'全部日期':lo+' → '+endDate);}}
       button.title = button.textContent;
-      if(chips){window.WorkbenchUI.radio(chips,{label:"时间范围",items:rangePresets,value:select.value,onChange:value=>{if(value==="custom"){select.value="custom";title();button.click();expand(true);if(monthPicker){monthPicker.hidden=false;calendars.hidden=true;renderMonths();}render();}else{select.value=value;close();title();changed();}}});shell.dataset.segmented="true";button.hidden=select.value!=="custom";revealSelected();}
+      if(chips){window.WorkbenchUI.radio(chips,{label:"时间范围",items:rangePresets,value:select.value,onChange:value=>{if(value==="custom"){select.value="custom";title();button.click();expand(true);if(monthPicker){monthPicker.hidden=false;calendars.hidden=true;renderMonths();}render();}else{select.value=value;close();title();changed();}}});shell.dataset.segmented="true";button.hidden=false;}
     };
     const validEnd = (d) =>
       !!start &&
@@ -244,7 +243,7 @@
       expand(false);
       render();
       popup.hidden = false;
-      releaseOverlay=window.WorkbenchOverlay.follow(popup,chips||button,panelWidth,()=>close());
+      releaseOverlay=window.WorkbenchOverlay.follow(popup,button,panelWidth,()=>close());
       button.setAttribute("aria-expanded", "true");
     };
     select.addEventListener("change", () => {
@@ -386,10 +385,10 @@
       allBox.closest("label").classList.toggle("selected", !values.length);
       nodes.forEach((label, value) => {
         const input = label.querySelector("input");
-        input.checked = values.includes(value);
+        input.checked = !values.length || values.includes(value);
         label.classList.toggle("selected", input.checked);
       });
-      families.querySelectorAll('input').forEach(input=>{const group=modelFamilies(rows).find(g=>g.label===input.value),n=group?.models.filter(m=>values.includes(m)).length||0;input.checked=!!group&&n===group.models.length;input.indeterminate=n>0&&!input.checked;});
+      families.querySelectorAll('summary input').forEach(input=>{const group=modelFamilies(rows).find(g=>g.label===input.value),n=values.length?(group?.models.filter(m=>values.includes(m)).length||0):(group?.models.length||0);input.checked=!!group&&n===group.models.length;input.indeterminate=n>0&&!input.checked;});
       select.value = values[0] || "";
     };
     const load = () => {
@@ -419,8 +418,8 @@
     const update = (next) => {
       load();
       rows = [...new Set(next)].sort();
-      families.innerHTML=modelFamilies(rows).map(g=>'<label><input type="checkbox" value="'+g.label+'">'+g.label+'</label>').join('');
-      families.querySelectorAll('input').forEach(input=>input.onchange=()=>{const group=modelFamilies(rows).find(g=>g.label===input.value);if(!group)return;set(input.checked?[...new Set([...values,...group.models])]:values.filter(m=>!group.models.includes(m)));changed();});
+      const priorOpen=new Map([...families.querySelectorAll('details')].map(n=>[n.dataset.family,n.open]));families.replaceChildren();for(const g of modelFamilies(rows)){const group=document.createElement('details');group.className='usage-model-family';group.dataset.family=g.label;group.open=priorOpen.get(g.label)??g.label==='GPT';group.innerHTML='<summary><label><input type="checkbox" value="'+e(g.label)+'"><span>'+e(g.label)+'</span></label><span aria-hidden="true" class="usage-family-chevron">⌄</span></summary><div class="usage-family-models"></div>';group.querySelector('input').onclick=event=>event.stopPropagation();families.append(group);}
+      families.querySelectorAll('summary input').forEach(input=>input.onchange=()=>{const group=modelFamilies(rows).find(g=>g.label===input.value);if(!group)return;set(input.checked?[...new Set([...values,...group.models])]:(values.length?values:rows).filter(m=>!group.models.includes(m)));changed();});
       let removed = false;
       nodes.forEach((label, value) => {
         if (!rows.includes(value)) {
@@ -431,16 +430,16 @@
         }
       });
       rows.forEach((value) => {
-        if (nodes.has(value)) return;
+        if (nodes.has(value)) {const group=[...families.children].find(g=>modelFamilies([value])[0]?.label===g.dataset.family);group?.querySelector('.usage-family-models').append(nodes.get(value));return;}
         const label = document.createElement("label"),
           input = document.createElement("input");
         input.type = "checkbox";
         input.value = value;
         const caption=document.createElement("span");caption.textContent=value;caption.title=value;label.append(input,caption);
-        list.append(label);
+        const group=[...families.children].find(g=>modelFamilies([value])[0]?.label===g.dataset.family);(group?.querySelector('.usage-family-models')||list).append(label);
         nodes.set(value, label);
         input.onchange = () => {
-          const chosen = new Set(values);
+          const chosen = new Set(values.length?values:rows);
           if (input.checked) chosen.add(value);
           else chosen.delete(value);
           set([...chosen]);
@@ -462,7 +461,7 @@
       changed();
     };
 
-    window.usageCharts.track(root,window.WorkbenchOverlay.disclosure(shell,shell.querySelector(".usage-model-popover")));
+    window.usageCharts.track(root,window.WorkbenchOverlay.disclosure(shell,shell.querySelector(".usage-model-popover"),()=>Math.min(innerWidth-24,Math.max(summary.getBoundingClientRect().width,280*summary.getBoundingClientRect().width/Math.max(1,summary.offsetWidth)))));
     select.addEventListener("change", () => {
       set(select.value ? [select.value] : []);
       changed();
@@ -482,9 +481,9 @@
         return;
       }
       const inputs = [
-          allBox, ...families.querySelectorAll("input"),
+          allBox, ...families.querySelectorAll("summary input"),
           ...[...nodes.values()]
-            .filter((label) => !label.hidden)
+            .filter((label) => !label.hidden && label.closest("details")?.open)
             .map((label) => label.querySelector("input")),
         ],
         index = inputs.indexOf(event.target);

@@ -432,6 +432,7 @@ export class Pricing {
     const fail=(reason:string,proof:JsonObject={})=>({cost:null,currency,valueReason:reason,valueProof:proof,valueParts:{},valueVersion:version});
     if(row.total!=null&&BigInt(row.total)===0n)return {cost:'0',currency,valueReason:'priced',valueProof:{policy:CURRENT_PRICE_POLICY},valueParts:{},valueVersion:version};
     if(!price)return fail('missing_current_price',{model,policy:CURRENT_PRICE_POLICY});
+    if(Object.values(price.quote).every(value=>value==='0'))return {cost:'0',currency,valueReason:'priced',valueProof:{policy:CURRENT_PRICE_POLICY,model,source:price.source,quote:price.quote},valueParts:{input:'0',cached:'0',write:'0',output:'0'},valueVersion:version};
     if(!raw)return fail('missing_usage_evidence');
     const u=raw.last_token_usage&&Object.keys(raw.last_token_usage).length?raw.last_token_usage:raw.usage;
     if(!u)return fail('missing_usage_evidence');
@@ -453,6 +454,17 @@ export class Pricing {
     if(price.currency!==currency){const fx=this.lookupFx(row.at);if(!fx)return fail('missing_historical_fx',proof);const ratio=new Decimal(fx.usd_cad).div(fx.cny_cad);for(const key in parts)parts[key]=price.currency==='USD'?parts[key].times(ratio):parts[key].div(ratio);proof.fx={rate:ratio.toString(),rateDate:fx.day,usageDate:shanghaiDay(row.at),source:fx.source,digest:fx.digest};}
     const amount=Object.values(parts).reduce((sum,n)=>sum.plus(n),new Decimal(0));parts.write=parts.write.plus(parts.write1h);delete parts.write1h;
     return {cost:amount.toString(),currency,valueReason:'priced',valueProof:proof,valueParts:Object.fromEntries(Object.entries(parts).map(([k,v])=>[k,v.toString()])),valueVersion:version};
+  }
+  /** Dashboard reads prepared hot amounts only; evidence validation belongs to the background queue. */
+  cachedRows(rows:JsonObject[],currency='USD'){
+    if(!['USD','CNY'].includes(currency))throw Error('等价值币种须为 USD 或 CNY');
+    const db=this.monitor.profile.db,name=currency.toLowerCase(),owner=this.monitor.profile.owner;
+    if(db.usageStorage){
+      const read=db.prepare('SELECT lingxi_decimal(v.'+name+'_cost) cost,v.'+name+'_reason reason,'+['input','cached','write','output'].map(part=>part==='output'?`lingxi_decimal_output(v.${name}_output,v.${name}_cost,v.${name}_input,v.${name}_cached,v.${name}_write) AS output`:`lingxi_decimal(v.${name}_${part}) AS ${part}`).join(',')+' FROM compact_valuations v WHERE v.owner=(SELECT k FROM usage_strings WHERE value=?) AND v.id=(SELECT k FROM usage_ids WHERE lingxi_id(value)=?) AND NOT EXISTS(SELECT 1 FROM compact_valuation_dirty d WHERE d.owner=v.owner AND d.id=v.id)');
+      return rows.map(row=>{const value=read.get(owner,row.id) as JsonObject|undefined;return {...row,cost:value?.cost??null,currency,valueReason:value?.reason||'valuation_pending',valueParts:value?Object.fromEntries(['input','cached','write','output'].map(part=>[part,value[part]])):{}};});
+    }
+    const read=db.prepare('SELECT result FROM radar_values v WHERE owner=? AND id=? AND currency=? AND NOT EXISTS(SELECT 1 FROM valuation_dirty d WHERE d.owner=v.owner AND d.id=v.id)');
+    return rows.map(row=>{const saved=read.get(owner,row.id,currency) as JsonObject|undefined,value=saved?parseExact(saved.result):null;return {...row,...value,cost:value?.cost??null,currency,valueReason:value?.valueReason||'valuation_pending'};});
   }
   rows(rows: JsonObject[], currency = 'USD', readonly = false, includeProof = false) {
     if(!['USD','CNY'].includes(currency))throw new Error('等价值币种须为 USD 或 CNY');
@@ -518,7 +530,14 @@ export class Pricing {
     return after - before;
   }
   /** 后台消化本地来源的待计价队列；返回处理是否仍有剩余。 */
-  async settleLocal(scope: string, check: () => void = () => {}) {
+  private settlements=new Map<string,Promise<boolean>>();
+  async idle(){await Promise.allSettled([...this.settlements.values()]);}
+  settleLocal(scope:string,check:()=>void=()=>{}):Promise<boolean>{
+    const key=this.monitor.profile.owner+'\0'+scope,old=this.settlements.get(key);if(old)return old;
+    const pending=this.settleLocalRows(scope,check);this.settlements.set(key,pending);
+    void pending.finally(()=>{if(this.settlements.get(key)===pending)this.settlements.delete(key);this.monitor.refreshSnapshots();}).catch(()=>{});return pending;
+  }
+  private async settleLocalRows(scope: string, check: () => void = () => {}) {
     const queued = this.backfillQueue(scope);
     if (!queued && !this.hasPending(scope)) return false;
     await this.prepareRows(scope, check);
@@ -529,9 +548,9 @@ export class Pricing {
     const compact=db.usageStorage,ownerKey=compact?db.prepare('SELECT k FROM usage_strings WHERE value=?').get(p.owner)?.k:null;
     if(compact&&ownerKey==null){check();progress?.({phase:'valuation',completed:0,total:0});return;}
     if(compact)db.exec('CREATE TABLE IF NOT EXISTS usage_dirty(owner TEXT,source TEXT,day TEXT,PRIMARY KEY(owner,source,day))');
-    const stmt=db.prepare(compact?'SELECT '+compactEventProjection()+',d.owner AS storage_owner,d.id AS storage_id FROM compact_valuation_dirty d CROSS JOIN compact_events e WHERE e.owner=d.owner AND e.id=d.id AND d.owner=?'+(scope?' AND e.source=(SELECT k FROM usage_strings WHERE value=?)':'')+' LIMIT 256':'SELECT e.* FROM valuation_dirty d CROSS JOIN events e WHERE d.owner=? AND e.owner=d.owner AND e.id=d.id'+where+' LIMIT 256').safeIntegers();
+    const stmt=db.prepare(compact?'SELECT '+compactEventProjection()+',d.owner AS storage_owner,d.id AS storage_id FROM compact_valuation_dirty d CROSS JOIN compact_events e WHERE e.owner=d.owner AND e.id=d.id AND d.owner=?'+(scope?' AND e.source=(SELECT k FROM usage_strings WHERE value=?)':'')+' LIMIT 64':'SELECT e.* FROM valuation_dirty d CROSS JOIN events e WHERE d.owner=? AND e.owner=d.owner AND e.id=d.id'+where+' LIMIT 64').safeIntegers();
     const args=[compact?ownerKey:p.owner,...(scope?[scope]:[])];
-    const preferred=compact&&scope==='codex'?db.prepare('SELECT '+compactEventProjection()+',d.owner AS storage_owner,d.id AS storage_id,x.payload AS proof_payload FROM compact_codex_evidence x INDEXED BY compact_codex_payload_scan CROSS JOIN compact_valuation_dirty d CROSS JOIN compact_events e WHERE x.owner=? AND x.payload>? AND d.owner=x.owner AND d.id=x.id AND e.owner=d.owner AND e.id=d.id AND e.source=(SELECT k FROM usage_strings WHERE value=?) ORDER BY x.payload LIMIT 256').safeIntegers():null;
+    const preferred=compact&&scope==='codex'?db.prepare('SELECT '+compactEventProjection()+',d.owner AS storage_owner,d.id AS storage_id,x.payload AS proof_payload FROM compact_codex_evidence x INDEXED BY compact_codex_payload_scan CROSS JOIN compact_valuation_dirty d CROSS JOIN compact_events e WHERE x.owner=? AND x.payload>? AND d.owner=x.owner AND d.id=x.id AND e.owner=d.owner AND e.id=d.id AND e.source=(SELECT k FROM usage_strings WHERE value=?) ORDER BY x.payload LIMIT 64').safeIntegers():null;
     let proofCursor:number|bigint=0;
     let completed=0;const total=progress?Number((db.prepare("SELECT count(*) AS n FROM valuation_dirty d JOIN events e ON e.owner=d.owner AND e.id=d.id WHERE d.owner=?"+(scope?" AND e.source=?":"")).get(...(scope?[p.owner,scope]:[p.owner])) as JsonObject).n):0;
     while(true){
@@ -549,7 +568,7 @@ export class Pricing {
       const groups=days.every(group=>{const day=shanghaiDay(group[0].at);return this.dayCache.has(day)&&this.dayCache.has(addDays(day,-1));})?[batch]:days;
       // One durable commit per bounded batch: both currencies, queue removal
       // and evidence sealing succeed together, without weakening WAL durability.
-      try{p.transaction(()=>{if(compact)this.preparedUpdates=new Map();try{for(const group of groups)for(const currency of ['USD','CNY'])this.rows(group,currency);if(this.preparedUpdates){const dirty=db.prepare('INSERT OR IGNORE INTO usage_dirty VALUES(?,?,?)');writeCompactValuationBatch(db,p.owner,[...this.preparedUpdates.values()]);for(const row of this.preparedUpdates.values())dirty.run(p.owner,row.source,row.day);}}finally{this.preparedUpdates=null;}const remove=db.prepare(compact?'DELETE FROM compact_valuation_dirty WHERE owner=? AND id=?':'DELETE FROM valuation_dirty WHERE owner=? AND id=?');for(const row of batch){if(compact)remove.run(ownerKey,row._storageKeys.id);else remove.run(p.owner,row.id);}packPendingUsage(db,1000);check();});}
+      try{p.transaction(()=>{if(compact)this.preparedUpdates=new Map();try{for(const group of groups)for(const currency of ['USD','CNY'])this.rows(group,currency);if(this.preparedUpdates){const dirty=db.prepare('INSERT OR IGNORE INTO usage_dirty VALUES(?,?,?)');writeCompactValuationBatch(db,p.owner,[...this.preparedUpdates.values()]);for(const row of this.preparedUpdates.values())dirty.run(p.owner,row.source,row.day);}}finally{this.preparedUpdates=null;}const remove=db.prepare(compact?'DELETE FROM compact_valuation_dirty WHERE owner=? AND id=?':'DELETE FROM valuation_dirty WHERE owner=? AND id=?');for(const row of batch){if(compact)remove.run(ownerKey,row._storageKeys.id);else remove.run(p.owner,row.id);}packPendingUsage(db,128);check();});}
       catch(error){
         // Proofs and formula results created in this transaction may refer to
         // rolled-back rows. A retry must rebuild them from persistent data.

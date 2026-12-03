@@ -1,3 +1,4 @@
+import "./help";
 import "./usage-dashboard.css";
 import "./current-prices-host";
 import "./taskbar-settings-host";
