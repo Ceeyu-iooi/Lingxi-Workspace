@@ -791,8 +791,17 @@ import {modelBrand} from "../../src/shared/model-brand";
     let rows = [],
       segments = [],
       animation;
+    const center=host.querySelector('.usage-donut strong');
+    const centerValue=(row)=>{
+      if(!center)return;
+      const total=metricSum(rows.map(r=>r.total)),amount=row?.total??total,percent=row&&Number(total)>0?(Number(row.total)/Number(total)*100).toFixed(1)+'%':'100%';
+      center.innerHTML='<span class="usage-pie-percentage">'+(rows.length?percent:'—')+'</span><span class="usage-pie-amount">'+escape(value(host,amount))+'</span>';
+      center.setAttribute('aria-label',(row?row.model+'，':'全部，')+percent+'，'+value(host,amount)+unit(host));
+    };
     const reset = () => {
       tip.hide();
+      delete host.dataset.highlight;
+      centerValue();
       host
         .querySelectorAll(".is-active")
         .forEach((el) => el.classList.remove("is-active"));
@@ -811,6 +820,7 @@ import {modelBrand} from "../../src/shared/model-brand";
         segment.style.setProperty("--slice-x", Math.sin(angle) * 2 + "px");
         segment.style.setProperty("--slice-y", -Math.cos(angle) * 2 + "px");
         segment.classList.add("is-active");
+        host.dataset.highlight='true';centerValue(row);
         host
           .querySelector(`[data-pie-legend="${index}"]`)
           ?.classList.add("is-active");
@@ -824,6 +834,7 @@ import {modelBrand} from "../../src/shared/model-brand";
       const row = rows[index],
         segment = segments[index];
       if (!row || !segment) return;
+      host.dataset.highlight='true';centerValue(row);
       segment.classList.add("is-active");
       host
         .querySelector(`[data-pie-legend="${index}"]`)
@@ -844,7 +855,7 @@ import {modelBrand} from "../../src/shared/model-brand";
       svg.innerHTML = rows
         .map(
           (r, i) =>
-            `<path class="usage-segment" data-pie-index="${i}" tabindex="0" role="img" aria-label="${escape(r.model)}，${value(host, r.total)}${unit(host)}" aria-describedby="${tip.id}" d="${ring(r.start, r.end)}" fill="${r.color}"/>`,
+            `<path class="usage-segment" style="--slice-color:${r.color}" data-pie-index="${i}" tabindex="0" role="img" aria-label="${escape(r.model)}，${value(host, r.total)}${unit(host)}" aria-describedby="${tip.id}" d="${ring(r.start, r.end)}" fill="${r.color}"/>`,
         )
         .join("");
       segments = [...svg.querySelectorAll(".usage-segment")];
@@ -856,6 +867,7 @@ import {modelBrand} from "../../src/shared/model-brand";
           show(Number(segment.dataset.pieIndex), ev.clientX, ev.clientY);
         });
       host.querySelector(".usage-legend").innerHTML = legendHTML(rows, host);
+      centerValue();
       if (!(
         host.closest('[data-chart-motion="static"]') ||
           document.documentElement.dataset.motion === "reduced" ||

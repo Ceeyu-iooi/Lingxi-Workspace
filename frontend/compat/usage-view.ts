@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { designPalette } from "../../src/shared/design-palette";
-import { animateNumber } from "../app/number-motion";
+import { animateCount, animateExactCount } from "../app/count-motion";
 import { mountUsageSkyline, disposeUsageSkyline } from "../app/usage-skyline";
 import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/session-usage";
 // Compatibility controller: retain the validated interactions during the React migration.
@@ -96,11 +96,11 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     const previous=counters.get(el), signature=JSON.stringify([value,raw,suffix,el.dataset.currency]);
     if(!replay&&previous===signature)return;
     counters.set(el,signature);
-    if(typeof value==="string"&&/^\d+$/.test(value)){if(BigInt(value)>BigInt(Number.MAX_SAFE_INTEGER)){el.dataset.value=value;el.style.setProperty("--number-chars",String(formatCount(value).length));animateNumber(el,formatCount(value)+suffix,replay,quiet());return;}value=Number(value);}
+    if(typeof value==="string"&&/^\d+$/.test(value)){if(BigInt(value)>BigInt(Number.MAX_SAFE_INTEGER)){el.dataset.value=value;el.style.setProperty("--number-chars",String(formatCount(value).length));animateExactCount(el,value,v=>formatCount(v)+suffix,replay,quiet());return;}value=Number(value);}
     el.dataset.value=Number.isFinite(value)?String(value):"";
     const format=v=>(Number.isFinite(v)?raw==="money"?money(v,el.dataset.currency):raw?full(Math.round(v)):fmt(Math.round(v)):"—")+suffix;
     if(raw)el.style.setProperty("--number-chars",String(format(value).length));
-    animateNumber(el,format(Number.isFinite(value)?value:null),replay,quiet());
+    animateCount(el,Number.isFinite(value)?value:null,format,replay,quiet());
   }
 
   function options(select, values, first = "全部") {
@@ -148,7 +148,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       snapshot: null,
       heat: "day",activityMetric:"token",activityView:"flat",
       mode: "line",
-      metrics: { heat: false, charts: false },
+      metrics: { heat: false, charts: false, pie: false },
       signatures: {},
       heatAnimations: new Set(),
       heatTimers: new Set(),
@@ -183,6 +183,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     [
       ["heat", q(".usage-heat-modes", root)],
       ["charts", chartTools],
+      ["pie", pieTools],
     ].forEach(([key, target]) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -197,9 +198,9 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       else target.append(b);
       b.onclick = () => {
         const selected =
-          key === "heat" ? !state.metrics.heat : !state.metrics.charts;
+          !state.metrics[key];
         if (key === "heat") state.metrics.heat = selected;
-        else state.metrics.charts = selected;
+        else state.metrics[key] = selected;
         b.setAttribute("aria-pressed", String(selected));
         b.setAttribute(
           "aria-label",
@@ -427,6 +428,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       currency = valued?.costCurrency || s.costCurrency;
     const money = (n) => window.usageCharts.money(n, currency);
     const cash = !!valued && state.metrics.charts,
+      pieCash = !!valued && state.metrics.pie,
       daily = cash
         ? costRows(
             valued.daily,
@@ -435,7 +437,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
             agentScope(state.scope),
           )
         : s.daily,
-      groups = cash
+      groups = pieCash
         ? costRows(
             valued.groups,
             valued.costAvailable,
@@ -460,17 +462,17 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       }));
     plot.dataset.granularity='day';
     plot.dataset.experimental = String(trendCash && agentScope(state.scope));
-    pie.dataset.experimental = String(cash && agentScope(state.scope));
+    pie.dataset.experimental = String(pieCash && agentScope(state.scope));
     plot.dataset.transition =
       plot.dataset.metric && plot.dataset.metric !== (trendCash ? "cost" : "token")
         ? "vertical"
         : "reveal";
     plot.dataset.metric = trendCash ? "cost" : "token";
-    pie.dataset.metric = cash ? "cost" : "token";
+    pie.dataset.metric = pieCash ? "cost" : "token";
     q(".usage-chart-heading h3", root).textContent = trendCash
       ? "每日费用趋势"
       : "每日 Token 趋势";
-    q(".usage-pie-heading h3", root).textContent = cash
+    q(".usage-pie-heading h3", root).textContent = pieCash
       ? "模型费用占比" + (s.groups.some((g) => g.costUnknown) ? "（已知）" : "")
       : "模型用量占比";
     plot
@@ -482,7 +484,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       );
     pie
       .querySelector("svg")
-      .setAttribute("aria-label", cash ? "模型费用占比" : "模型 Token 占比");
+      .setAttribute("aria-label", pieCash ? "模型费用占比" : "模型 Token 占比");
     const keys = [
       ...new Set(
         s.groups.map((r) =>
@@ -504,8 +506,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     root.dataset.chartViewMode = state.mode;
     if (cash && ["codex", "api"].includes(state.scope)) {
       q(".usage-chart-heading h3", root).textContent = "每日 API 基准估算 · 已知部分";
-      q(".usage-pie-heading h3", root).textContent =
-        "模型基准估算占比" + (valued.summary.costUnknown ? "（已知）" : "");
+
     }
     if (plot.dataset.valueCurrency && plot.dataset.valueCurrency !== currency)
       plot.dataset.transition = "vertical";
@@ -519,7 +520,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       state.signatures.trend = trendKey;
     }
     const models = JSON.stringify(window.usageCharts.models(groups)),
-      pieKey = models + cash + currency;
+      pieKey = models + pieCash + currency;
     if (state.signatures.pie !== pieKey) {
       pie.dataset.models = models;
       window.usageCharts.update(pie);
@@ -527,14 +528,9 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     }
     const pieRows = JSON.parse(models);
     const center = q(".usage-charts .usage-donut strong", root);
-    number(
-      center,
-      window.usageCharts.sum(pieRows.map(r=>r.total)),
-      cash ? "money" : false,
-    );
     center.style.visibility = pieRows.length ? "visible" : "hidden";
     q(".usage-pie-empty", root).hidden = !!pieRows.length;
-    q(".usage-pie-empty", root).textContent = cash
+    q(".usage-pie-empty", root).textContent = pieCash
       ? "暂无模型费用"
       : "暂无模型用量";
     q("[data-trend-start]", root).textContent = trendDaily[0]?.date || "—";
@@ -581,7 +577,20 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     const status=q("[data-session-status]",section),tbody=q("tbody",section);
     section.hidden=!available;
     if(!available){section._sessionRequest?.controller.abort();section._sessionRequest=null;return;}
-    const key=query+"|"+version;
+    section._sessionPending={query,version,available};
+    if(!section._sessionObserver){
+      const observer=new IntersectionObserver(entries=>{
+        section._sessionVisible=entries[0].isIntersecting;
+        if(section._sessionVisible){const next=section._sessionPending;if(next)updateSessions(root,next.query,next.version,next.available);}
+        else {section._sessionRequest?.controller.abort();section._sessionRequest=null;}
+      },{rootMargin:'200px'});
+      observer.observe(section);section._sessionObserver=observer;
+      window.usageCharts.track(section,()=>{observer.disconnect();section._sessionRequest?.controller.abort();section._sessionPending=null;section._sessionCache?.clear();});
+    }
+    // Session detail is an independent, potentially large query. Never put it
+    // ahead of a filter action while its table is far below the viewport.
+    if(!section._sessionVisible)return;
+    const key=query+"|"+version+"|"+Math.floor(Date.now()/60000);
     if(section._sessionRequest?.key===key)return;
     section._sessionRequest?.controller.abort();
     const controller=new AbortController();
@@ -590,8 +599,11 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     status.textContent="正在读取会话…";
     const params=new URLSearchParams(query);
     params.set("project_tree","workbench");
-    window.workbenchRequest("GET","/api/usage/sessions?"+params,undefined,{signal:controller.signal}).then(data=>{
+    const cached=section._sessionCache?.get(key);
+    (cached?Promise.resolve(cached):window.workbenchRequest("GET","/api/usage/sessions?"+params,undefined,{signal:controller.signal})).then(data=>{
       if(controller.signal.aborted||!root.isConnected)return;
+      section._sessionCache??=new Map();section._sessionCache.set(key,data);
+      while(section._sessionCache.size>8)section._sessionCache.delete(section._sessionCache.keys().next().value);
       const projects=data.projects||[];
       const expanded=new Set();
       const rate=row=>row.cacheCoverage<1&&row.cacheHitRate!=null?"已知 "+formatRate(row.cacheHitRate):formatRate(row.cacheHitRate);
@@ -867,11 +879,12 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       if(i===0)el.title=tokenCountTitle(s.summary);
     });
     const formatDuration=ms=>ms==null?'—':ms<60000?Math.floor(ms/1000)+'s':Math.floor(ms/3600000)+'h '+Math.floor(ms%3600000/60000)+'m';
-    for(const [key,ms] of [['active',s.duration?.activeMs],['work',s.duration?.workMs]]){const el=q('[data-stat='+key+']',root);el.style.setProperty('--number-chars',String(formatDuration(ms??null).length));animateNumber(el,formatDuration(ms??null),entering,quiet());}
+    for(const [key,ms] of [['active',s.duration?.activeMs],['work',s.duration?.workMs]]){const el=q('[data-stat='+key+']',root);el.style.setProperty('--number-chars',String(formatDuration(ms??null).length));animateCount(el,ms??null,formatDuration,entering,quiet());}
     for(const key of ['active','work'])q('[data-stat='+key+']',root).title='仅明确起止时间；'+(s.duration?.intervals||0)+' 个区间。并行区间在活跃时长中合并，AI工时分别累加。';
-    number(q('[data-stat=sessions]',root),s.summary.sessions??null,true);q('[data-stat=sessions]',root).title=s.summary.unknownSessions?'仅已识别会话；部分请求未报告会话标识':'';
-    number(q('[data-stat=days]',root),(s.daily||[]).filter(row=>row.requests>0).length,true);
+    number(q('[data-stat=sessions]',root),s.summary.sessions??null,true,'',entering);q('[data-stat=sessions]',root).title=s.summary.unknownSessions?'仅已识别会话；部分请求未报告会话标识':'';
+    number(q('[data-stat=days]',root),(s.daily||[]).filter(row=>row.requests>0).length,true,'',entering);
     const cost=valued?.summary,amount=cost?.pricedRequests?cost.costs?.[currency]:cost?.requests===0?0:null;const costNode=q('[data-summary-cost]',root);costNode.dataset.currency=currency;number(costNode,amount,'money','',entering);q('[data-summary-cost]',root).title=cost?`${cost.pricedRequests} / ${cost.requests} 条可估算；所有日期按当前模型表，非实际账单`:'暂无可估算费用';
+    const usdNode=costNode.nextElementSibling;usdNode.classList.add('usage-cost-usd');const usd=valued?.usdSummary?.cost??(currency==='USD'?amount:null);animateCount(usdNode,usd,v=>v==null?'$—':'$'+v.toFixed(2),entering,quiet());
     overview(root,state);
     const mainBound = performance.now();
     heat(root, state, entering);

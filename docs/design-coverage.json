@@ -425,11 +425,13 @@
     "hourly": "removed;unsupported-request-rejected"
   },
   "usageRefinement": {
-    "toolbar": "container-width-responsive;125-percent-zoom;one-row-wide;natural-wrap-narrow;actual-range-visible;no-period-scroll",
+    "toolbar": "equal-width-flat-rounded-segments;no-selected-swell;container-responsive;three-columns-phone",
     "models": "collapsible-families-concrete-models-keyboard;wide-wrapping-popup",
-    "counts": "full-integer-rolling;wan-yi-secondary;exact-beyond-safe-integer",
-    "skyline": "shared-blue-scale;scaled-hit;three-axes;plain-unknown-cells;220ms-view-transition",
-    "annotations": "help.ts;hover-focus-escape;errors-unknown-permissions-visible",
-    "updates": "36px-circle-icon"
+    "counts": "280ms-numeric-interpolation;full-integer;wan-yi-secondary;red-two-decimal-USD;unsafe-integer-exact",
+    "skyline": "shared-historical-purple-scale;scaled-hit;three-axes;220ms-view-transition",
+    "annotations": "top-right-pointer;viewport-fallback;no-help-cursor-or-native-title",
+    "updates": "36px-circle-icon",
+    "distribution": "independent-token-cost;muted-unselected;percent-and-current-value-center",
+    "settings": "Papilot-agent-card-grid;real-path-detection;expand-path;serial-autosave"
   }
 }

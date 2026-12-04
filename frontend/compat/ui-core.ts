@@ -38,6 +38,7 @@
       onChange: options.onChange,
       disabled: options.disabled,
       ariaLabel: options.label,
+      equalWidth: options.equalWidth,
     });
   }
   const pendingLoads = new WeakMap();
@@ -386,7 +387,7 @@
   function refreshControls(root) {
     root
       .querySelectorAll(
-        ".wb-setting-switch input[type=checkbox],.settings-content .control-checkbox input[type=checkbox],.control-dialog .control-checkbox input[type=checkbox]",
+        ".wb-setting-switch input[type=checkbox],[data-log-settings] input[type=checkbox],.settings-content .control-checkbox input[type=checkbox],.control-dialog .control-checkbox input[type=checkbox]",
       )
       .forEach((input) => {
         let state = controls.get(input);

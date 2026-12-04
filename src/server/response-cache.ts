@@ -1,4 +1,4 @@
-import { encode, parseExact } from "./profile.ts";
+import { serialize, deserialize } from "node:v8";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 export class ResponseCache {
   readonly budget = 8 * 1024 * 1024;
@@ -12,10 +12,10 @@ export class ResponseCache {
     const value = item.compressed
       ? inflateRawSync(item.value, { maxOutputLength: item.length })
       : item.value;
-    return parseExact(value.toString("utf8"));
+    return deserialize(value);
   }
   put(key: string, value: unknown) {
-    const text = Buffer.from(encode(value), "utf8"),
+    const text = serialize(value),
       old = this.items.get(key);
     if (old) {
       this.items.delete(key);

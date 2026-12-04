@@ -66,6 +66,7 @@
           b.click();
       },
     );
+    s.metricPie = group(root.querySelector('.usage-pie-heading'),'模型占比统计量',[["token","Token"],["cost","费用"]],value=>{const button=root.querySelector('[data-metric=pie]');if((button.getAttribute('aria-pressed')==='true')!==(value==='cost'))button.click();});
     s.tables=[...root.querySelectorAll("[data-usage-table]")].slice(0,1).map((section,i)=>{const host=document.createElement("div");host.className="table-metric-radio";section.querySelector("h3").after(host);const button=section.querySelector("[data-table-money]");button.classList.add("usage-radio-action");return group(host,"表格统计量",[["token","用量"],["cost","价格"]],value=>{if((button.getAttribute("aria-pressed")==="true")!==(value==="cost"))button.click();});});
     states.set(root, s);
   }
@@ -79,6 +80,7 @@
     for (const [name, key] of [
 
       ["metricChart", "charts"],
+      ["metricPie", "pie"],
     ]) {
       const button = root.querySelector("button[data-metric=" + key + "]");
       s[name].root.hidden = button.hidden;

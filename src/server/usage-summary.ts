@@ -287,6 +287,7 @@ export class Dataset {
         ? params.scope
         : "observed",
       summary: summarize(within, this.currency),
+      usdSummary: (()=>{const sum=new ExactSum();let known=0,unknown=0;for(const row of within){const usd=this.currency==='USD'?{cost:row.cost,unknown:row._aggregate?.costUnknown??(row.cost==null?1:0),requests:row._aggregate?.observations??1}:row._usd;if(!usd){unknown+=row._aggregate?.observations??1;continue;}unknown+=Number(usd.unknown||0);known+=Number(usd.requests||1)-Number(usd.unknown||0);if(usd.cost!=null)sum.add(usd.cost);}return {cost:known||!within.length?Number(sum.result()):null,known,unknown};})(),
       agentTotals: [...new Set(within.map(row=>row.source))].map(source=>({source,...summarize(within.filter(row=>row.source===source),this.currency)})),
       lifetime: {
         ...summarize(picked, this.currency),

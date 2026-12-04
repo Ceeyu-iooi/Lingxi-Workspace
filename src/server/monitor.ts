@@ -362,7 +362,7 @@ export class Monitor {
     stage('recent');
     if(!rowsOverride)Object.assign(data.summary,this.usageCube.sessionCounts(params,data.range));
     stage('sessions');
-    this.activity.enrich(data,params);stage('activity');
+    this.activity.enrich(data,params,version);stage('activity');
     data.dataVersion = String(this.version());
     const accounting = this.accounting?.(scope);
     if (accounting) data.accounting = accounting;stage('accounting');
@@ -370,6 +370,10 @@ export class Monitor {
       const currency = params.value_currency || "USD",
         valued = rowsOverride||rolling?this.valuation(dataset.rows.map(sourceUsage),currency):this.datasets.has(canonical([datasetKey,this.priceVersion?.()||0,currency,'valued']))?[]:this.usageCube.rows(scope,currency);
       const valuedKey=canonical([datasetKey,this.priceVersion?.()||0,currency,'valued']);
+      if(rolling&&!rowsOverride&&currency!=='USD'){
+        const usd=(this.cachedValuation||this.valuation!)(dataset.rows.map(sourceUsage),'USD');
+        valued.forEach((row,index)=>{row._usd={cost:usd[index]?.cost,unknown:usd[index]?.cost==null?1:0,requests:1};});
+      }
       let valuedDataset=!rowsOverride&&!rolling?this.datasets.get(valuedKey):undefined;
       if(!valuedDataset){valuedDataset=new Dataset(valued,currency,params.range_earliest);if(!rowsOverride&&!rolling){this.datasets.set(valuedKey,valuedDataset);while(this.datasets.size>16)this.datasets.delete(this.datasets.keys().next().value!);}}
       data.valuation = {
