@@ -1,1 +1,1 @@
-(window as any).LingxiCurrentPrices={mount:async(host:HTMLElement)=>{const {mountCurrentPrices}=await import('./current-prices');return mountCurrentPrices(host);}};
+(window as any).LingxiCurrentPrices={matches:async(models:string[],range:any)=>{const {showMatchedPrices}=await import('./current-prices');return showMatchedPrices(models,range);},mount:async(host:HTMLElement)=>{const {mountCurrentPrices}=await import('./current-prices');return mountCurrentPrices(host);}};

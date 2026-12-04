@@ -589,6 +589,9 @@ export class Pricing {
    * and the effective dates — instead of proxying a third-party detail endpoint.
    */
   async details(params:JsonObject){const model=String(params.model||'').toLowerCase(),row=this.current.index().get(model);if(!row)throw Error('模型未在当前价表中');return row;}
+  matchModels(models:unknown){
+    if(!Array.isArray(models)||models.length>500||models.some(model=>typeof model!=='string'||model.length>300))throw Error('模型列表不正确');this.refreshLookups();const index=this.lookupDay('current');return {version:this.version(),rows:[...new Set(models)].map(requested=>{const row=index.get(requested.toLowerCase().replace(STRIP_PREFIX,''));return {requested,matched:row?.model||null,provider:row?.provider||'',currency:row?.currency||null,quote:row?.quote||null};})};
+  }
   catalog(params:JsonObject){let rows=this.current.rows();const search=String(params.search||'').toLowerCase();if(search)rows=rows.filter(row=>(row.model+' '+row.provider).toLowerCase().includes(search));return {rows,total:rows.length,version:this.version(),currentOnly:true,policy:CURRENT_PRICE_POLICY};}
   async history(_params:JsonObject){throw Object.assign(Error('模型价格历史已取消，请查看当前模型价表'),{statusCode:410});}
   fxSeries(params: JsonObject) {

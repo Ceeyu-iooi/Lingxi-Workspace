@@ -1,3 +1,5 @@
+import {Dataset} from './usage-summary.ts';
+import {sourceUsage} from '../shared/usage-metrics.ts';
 import {addDays,shanghaiDay} from './usage-summary.ts';
 import {isLocalAgent, isExtraAgent, extraAgentIds, localAgentIds} from "../shared/local-agent-sources.ts";
 import Fastify from "fastify";
@@ -961,16 +963,17 @@ export async function startServer(
     setImmediate(()=>{if(closing){state.pending=false;return;}void pricing.settleLocal(source,()=>{if(closing)throw Error('服务正在关闭');}).then(()=>{if(closing)return;state.key=String(monitor.version())+':'+pricing.version();},error=>{state.error=String(error.message||error);}).finally(()=>{state.pending=false;});});
     return state;
   }
+  app.get('/api/codex/quota/daily',request=>{const days=Number(qs(request).days)||7;if(![7,30,90].includes(days))throw Error('请选择7、30或90天');const end=shanghaiDay(new Date()),start=addDays(end,1-days);return codexLogin.daily(start,end);});
   app.get("/api/usage",async request=>{
     if(qs(request).source==='official')throw Error('请在总览查看官方账户额度；Token来自本机日志');
     const params=qs(request),scope=params.scope||'overview';if(scope==='api')throw Object.assign(Error('API供应商用量模块已取消'),{statusCode:410});
     if(!isLocalAgent(scope)&&scope!=='overview')throw Error('用量来源不正确');
-    params.scope=scope;params.valuation_enabled=true;
+    params.scope=scope;params.valuation_enabled=true;params.activity_today="1";
     const settlement=(scope==='overview'?localAgentIds:[scope]).map(settleUsage);
     const result=monitor.snapshot(params);result.priceVersion=pricing.version();if(result.valuation)result.valuation.priceVersion=pricing.version();
     result.warming=settlement.some(job=>job?.pending);result.valuationPending=result.warming;result.valuationErrors=settlement.map(job=>job?.error).filter(Boolean);
     if(scope==='overview')result.quotaDaily=codexLogin.daily(result.range.start,result.range.end);
-    return {...result,query:Object.fromEntries(Object.entries(params).filter(([key])=>key!=='valuation_enabled'))};
+    return {...result,query:Object.fromEntries(Object.entries(params).filter(([key])=>!['valuation_enabled','activity_today'].includes(key)))};
   });
   app.get('/api/runtime/resources',(request,reply)=>{
     if(!local(request))return reply.code(403).send({error:'资源统计仅允许本机读取'});
@@ -1130,6 +1133,7 @@ export async function startServer(
   });
   app.get("/api/pricing/fx/current",()=>pricing.fxCurrent());
   app.post("/api/pricing/fx/refresh",()=>{const end=shanghaiDay(new Date()),start=pricing.requirements().map(row=>shanghaiDay(row.at)).sort()[0]||end;return pricing.sync(start,end,{force:true});});
+  app.post('/api/pricing/matches',request=>pricing.matchModels(body(request).models));
   app.get("/api/pricing/catalog", (request) => pricing.catalog(qs(request)));
   app.get('/api/pricing/details',request=>pricing.details(qs(request)));
   app.get('/api/pricing/history',()=>{throw Object.assign(Error('模型价格历史已取消，请查看当前模型价表'),{statusCode:410});});
@@ -1332,9 +1336,12 @@ export async function startServer(
     const titleAccess = bridgeAccess || (workbenchTree && local(request));
     const titles = projectTree && titleAccess && config[scope + "Enabled"] === true
       ? sessionMetadata(profile, scope, root) : undefined;
-    const cacheKey='sessions:'+JSON.stringify([monitor.version(),params,shanghaiDay(new Date()),params.period==='24h'?Math.floor(Date.now()/60000):null,titleAccess,titles?[...titles]:null]);
+    const cacheKey='sessions:'+JSON.stringify([monitor.version(),pricing.version(),params,shanghaiDay(new Date()),params.period==='24h'?Math.floor(Date.now()/60000):null,titleAccess,titles?[...titles]:null]);
     const cached=monitor.responseCache.get(cacheKey);if(cached)return cached;
-    const result = sessionUsage(monitor.dataset(scope, params), {
+    const dataset=monitor.dataset(scope,params);
+    const currency=params.value_currency;
+    const selectedDataset=['CNY','USD'].includes(currency)?new Dataset(pricing.cachedRows(dataset.rows.map(sourceUsage),currency),currency):dataset;
+    const result = sessionUsage(selectedDataset, {
       scope,
       params,
       limit: params.limit,

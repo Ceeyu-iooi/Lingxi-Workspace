@@ -50,7 +50,7 @@ export function TaskbarSettings({state,save:commit,onSaved,onClose,onDirty,onFlu
  const taskbar=(value:Partial<Config["taskbar"]>)=>patch({taskbar:{...draft.taskbar,...value}});
  const visual=(value:Partial<Config["visual"]>)=>patch({visual:{...draft.visual,...value}});
  const choice=(label:string,value:string,options:SelectOption[],change:(value:string)=>void)=><label className="tps-choice"><span>{label}</span><ChipSelect label={label} value={value} options={options} onChange={change}/></label>;
- const range=(label:string,value:number,min:number,max:number,unit:string,change:(n:number)=>void,step=1)=><label className="tps-range"><span>{label}<output>{value} {unit}</output></span><input aria-label={label} type="range" min={min} max={max} step={step} value={value} onChange={e=>change(Number(e.target.value))}/></label>;
+ const range=(label:string,value:number,min:number,max:number,unit:string,change:(n:number)=>void,step=1)=>{const stride=Math.max(step,Math.ceil((max-min)/160/step)*step);const values=[...new Set([min,max,value,...Array.from({length:Math.floor((max-min)/stride)+1},(_,i)=>min+i*stride)])].sort((a,b)=>a-b);return choice(label,String(value),values.map(n=>({value:String(n),label:n+' '+unit})),next=>change(Number(next)));};
  const color=(label:string,value:string,change:(color:string)=>void)=><label className="tps-color"><span>{label}</span><input aria-label={label} type="color" value={value} onChange={e=>change(e.target.value)}/></label>;
  const appearance=floatingAppearance(draft,state);
  const settingsColors=designPalette[state.appearance.theme==='dark'?'dark':'light'];

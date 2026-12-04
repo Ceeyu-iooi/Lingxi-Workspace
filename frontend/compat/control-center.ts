@@ -974,7 +974,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         select("source").value = "codex";
       remember();
       drawUsage(body, result);
-      window.usageView.updateSessions(body,key,result.dataVersion,scope!=="api"&&!result.aggregated&&result.dataSource?.kind!=="official-account");
+      window.usageView.updateSessions(body,key,result.dataVersion+':'+result.priceVersion,scope!=="api"&&!result.aggregated&&result.dataSource?.kind!=="official-account");
       const notice = q("#usage-source-notice", root);
       if (isExtraAgent(scope) && !result.summary?.observations) {
         notice.hidden = false;

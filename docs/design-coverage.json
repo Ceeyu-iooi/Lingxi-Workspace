@@ -1,5 +1,5 @@
 {
-  "version": "0.1.52",
+  "version": "0.1.58",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -428,10 +428,15 @@
     "toolbar": "equal-width-flat-rounded-segments;no-selected-swell;container-responsive;three-columns-phone",
     "models": "collapsible-families-concrete-models-keyboard;wide-wrapping-popup",
     "counts": "280ms-numeric-interpolation;full-integer;wan-yi-secondary;red-two-decimal-USD;unsafe-integer-exact",
-    "skyline": "shared-historical-purple-scale;scaled-hit;three-axes;220ms-view-transition",
+    "skyline": "historical-purple;offscreen-label-culling;readable-three-axes;260ms-snapshot-transition",
     "annotations": "top-right-pointer;viewport-fallback;no-help-cursor-or-native-title",
     "updates": "36px-circle-icon",
-    "distribution": "independent-token-cost;muted-unselected;percent-and-current-value-center",
-    "settings": "Papilot-agent-card-grid;real-path-detection;expand-path;serial-autosave"
+    "distribution": "side-by-side-model-session;source-session-identity;known-coverage-help;price-version-in-cache",
+    "settings": "Papilot-agent-card-grid;real-path-detection;expand-path;serial-autosave",
+    "activity": "today-anchored-year;independent-date-filter;retains-agent-model-project",
+    "account": "subscription-credit-reset-plus-5h-7d-interactive-rings;independent-7D-30D-90D-quota",
+    "trend": "bar-no-crosshair;additive-model-legend;dim-nonselected",
+    "pricing": "scoped-match-dialog;all-prices-original-surface",
+    "taskbar": "aligned-fixed-bar-columns;two-line-donut-center;numeric-dropdowns;equal-width-chip-select"
   }
 }

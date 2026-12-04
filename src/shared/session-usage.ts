@@ -109,6 +109,8 @@ export interface SessionUsageResult {
     project: string; total: Count; fullTotal?: Count; requests: number; lastAt: string | null;
     cacheHitRate: number | null; cacheCoverage: number | null; sessions: ProjectSession[];
   }[];
+  /** One bucket per source/session, independent of workspace tree duplication. */
+  shares?: Pick<SessionUsageRow, "session" | "title" | "unknownIdentity" | "sources" | "total" | "costs">[];
   /** Distribution buckets used by the chart, already sorted by usage desc. */
   distribution: { session: string; label: string; total: Count; requests: number }[];
   /** Per-day activity for the selected sessions, for the sparkline. */

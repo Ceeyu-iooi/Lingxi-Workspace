@@ -429,6 +429,7 @@ export function aggregateSessions(
       cacheCoverage: groupRequests ? groupRateRows / groupRequests : null,
       peakSession: countOut(peakSession),
     },
+    ...(params.project_tree === "workbench" ? {shares:[...buckets.values()].map(toRow).sort(compare).map(({session,title,unknownIdentity,sources,total,costs})=>({session,title,unknownIdentity,sources,total,costs}))} : {}),
     distribution,
     timeline,
     totalSessions: buckets.size,

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import {helpButton} from "../app/help";
 import { designPalette } from "../../src/shared/design-palette";
 import { animateCount, animateExactCount } from "../app/count-motion";
 import { mountUsageSkyline, disposeUsageSkyline } from "../app/usage-skyline";
@@ -139,11 +140,11 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     if (states.has(root)) return states.get(root);
     root.classList.add('usage-dashboard');
     const card=(label,slot,extra='')=>`<article class="usage-stat-card"><span class="usage-stat-label">${label}</span><strong ${slot}>—</strong><small class="usage-unit">${extra}</small></article>`;
-    root.innerHTML=`<div class="usage-dashboard-cards"><div class="usage-metric-grid usage-metric-primary">${card('预估费用','data-summary-cost')} ${['总 Token','非缓存输入','输出 Token','缓存 Token'].map((label,i)=>card(label,'data-summary="'+i+'"')).join('')}</div><div class="usage-metric-grid usage-metric-secondary">${card('记录活跃时长','data-stat="active"')}${card('AI 工时','data-stat="work"')}${card('会话数','data-stat="sessions"')}${card('请求数','data-summary="4"')}${card('活跃天数','data-stat="days"')}</div></div><div class="usage-overview-extras" hidden><div class="usage-agent-distributions"></div><section class="control-section usage-quota-daily"><div class="section-title"><h3>周额度每日消耗</h3></div><div data-quota-bars></div></section></div><section class="control-section usage-activity"><div class="section-title"><h3 title="截至所选终止日的近一年每日活动">每日活动</h3><div class="usage-heat-modes" role="group" aria-label="活动统计方式"></div></div><div class="usage-activity-flat"><div class="usage-heat-months"></div><div class="usage-heatmap"></div></div><div class="usage-skyline" hidden></div><button type="button" class="btn ghost usage-skyline-reset" hidden>重置视角</button><div class="usage-axis"><span data-heat-start></span><span class="usage-heat-legend">少 <i class="usage-heat-gradient" aria-hidden="true"></i> 多</span><span data-heat-end></span></div></section><div class="usage-charts"><section class="control-section"><div class="section-title usage-chart-heading"><button class="btn ghost usage-chart-mode" data-chart-mode="line" aria-label="切换为柱状图" title="切换为柱状图" aria-pressed="false">${chartIcon('line')}</button><h3>每日 Token 趋势</h3></div>${window.usageCharts.trend([])}<div class="usage-axis"><span data-trend-start></span><span data-trend-peak></span><span data-trend-end></span></div></section><section class="control-section"><h3>模型用量占比</h3><div class="usage-pie-layout usage-interactive-pie" data-models="[]"><div class="usage-donut interactive"><svg viewBox="0 0 200 200" role="group" aria-label="模型 Token 占比"></svg><strong>—</strong></div><div class="usage-legend"></div><div class="usage-pie-empty">暂无模型用量</div></div></section></div>${tableShell(0)}${sessionShell()}${tableShell(1)}<div class="usage-updated"></div>`;
+    root.innerHTML=`<div class="usage-dashboard-cards"><div class="usage-metric-grid usage-metric-primary">${card('预估费用','data-summary-cost')} ${['总 Token','非缓存输入','输出 Token','缓存 Token'].map((label,i)=>card(label,'data-summary="'+i+'"')).join('')}</div><div class="usage-metric-grid usage-metric-secondary">${card('记录活跃时长','data-stat="active"')}${card('AI 工时','data-stat="work"')}${card('会话数','data-stat="sessions"')}${card('请求数','data-summary="4"')}${card('活跃天数','data-stat="days"')}</div></div><div class="usage-overview-extras" hidden><div class="usage-account-layout"><section class="control-section usage-quota-daily"><div class="section-title"><h3>周额度每日消耗</h3></div><div data-quota-period></div><div data-quota-bars></div></section></div><div class="usage-agent-distributions"></div></div><section class="control-section usage-activity"><div class="section-title"><h3 title="截至今天的近一年每日活动">每日活动</h3><div class="usage-heat-modes" role="group" aria-label="活动统计方式"></div></div><div class="usage-activity-flat"><div class="usage-heat-months"></div><div class="usage-heatmap"></div></div><div class="usage-skyline" hidden></div><button type="button" class="btn ghost usage-skyline-reset" hidden>重置视角</button><div class="usage-axis"><span data-heat-start></span><span class="usage-heat-legend">少 <i class="usage-heat-gradient" aria-hidden="true"></i> 多</span><span data-heat-end></span></div></section><div class="usage-charts"><section class="control-section"><div class="section-title usage-chart-heading"><button class="btn ghost usage-chart-mode" data-chart-mode="line" aria-label="切换为柱状图" title="切换为柱状图" aria-pressed="false">${chartIcon('line')}</button><h3>每日 Token 趋势</h3></div>${window.usageCharts.trend([])}<div class="usage-axis"><span data-trend-start></span><span data-trend-peak></span><span data-trend-end></span></div></section><section class="control-section"><h3>模型用量占比</h3><div class="usage-pie-layout usage-interactive-pie" data-models="[]"><div class="usage-donut interactive"><svg viewBox="0 0 200 200" role="group" aria-label="模型 Token 占比"></svg><strong>—</strong></div><div class="usage-legend"></div><div class="usage-pie-empty">暂无模型用量</div></div></section></div>${tableShell(0)}${sessionShell()}${tableShell(1)}<div class="usage-updated"></div>`;
     const toolbar = root.parentElement.querySelector(".usage-toolbar");
     if (toolbar) root.prepend(toolbar);
     const accountSlot = root.parentElement.querySelector(".usage-account-slot");
-    if (accountSlot) q(".usage-overview-extras", root).prepend(accountSlot);
+    if (accountSlot) q(".usage-account-layout", root).prepend(accountSlot);
     const state = {
       snapshot: null,
       heat: "day",activityMetric:"token",activityView:"flat",
@@ -154,6 +155,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       heatTimers: new Set(),
     };
     states.set(root, state);
+    root.addEventListener('usage-prices',()=>{const snapshot=state.snapshot;if(snapshot)void window.LingxiCurrentPrices.matches([...new Set(snapshot.groups.map(row=>row.model).filter(Boolean))],snapshot.range);});
     const themeObserver=new MutationObserver(()=>{if(state.snapshot)heat(root,state);});themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});window.usageCharts.track(root,()=>themeObserver.disconnect());
     all("[data-heat-mode]", root).forEach(
       (b) =>
@@ -174,6 +176,9 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     pieTools.className = "section-title usage-pie-heading";
     pieTitle.before(pieTools);
     pieTools.append(pieTitle);
+    const distribution=document.createElement('div');distribution.className='usage-distributions';pieHeading.before(distribution);distribution.append(pieHeading);
+    const sessionPanel=document.createElement('section');sessionPanel.className='control-section';sessionPanel.dataset.sessionDistribution='';sessionPanel.innerHTML='<div class="section-title"><h3>会话用量占比</h3><div data-session-metric></div></div><div data-session-pie><p class="empty">滚动到这里时读取会话</p></div>';distribution.append(sessionPanel);
+    const sessionMetric=()=>window.WorkbenchUI.radio(q('[data-session-metric]',root),{label:'会话占比统计量',items:[['token','Token'],['cost','费用']],value:state.sessionMetric||'token',onChange:value=>{state.sessionMetric=value;sessionMetric();if(state.sessionData)sessionDistribution(root,state.sessionData);}});sessionMetric();
     const chartTools = document.createElement("div");
     chartTools.className = "usage-chart-tools";
     chartTools.setAttribute("role", "group");
@@ -266,7 +271,12 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     const durationText=ms=>ms==null?'未报告时长':ms<60000?(ms/1000).toFixed(1)+' 秒':Math.floor(ms/3600000)+'h '+Math.floor(ms%3600000/60000)+'m';
     const activityLabel=row=>row.date+'\n'+(row.total==null?(duration?'未报告时长':cash?'费用未知':'用量未知'):duration?durationText(row.total):cash?money(row.total):formatCount(row.total)+' Token');
     q('.usage-heat-legend',root).dataset.unknown=String(state.activityView==='3d'&&activity.some(row=>row.total==null));
-    const switched=skyline.hidden!==(state.activityView!=='3d');skyline.hidden=state.activityView!=='3d';flat.hidden=!skyline.hidden;reset.hidden=skyline.hidden;if(switched&&!quiet()){const visible=skyline.hidden?flat:skyline;visible.getAnimations().forEach(a=>a.cancel());visible.animate([{opacity:.25,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.22,1,.36,1)'});}
+    const switched=skyline.hidden!==(state.activityView!=='3d');
+    let previousLayer=null;
+    if(switched&&!quiet()){const outgoing=skyline.hidden?flat:skyline;previousLayer=outgoing.cloneNode(true);previousLayer.inert=true;previousLayer.setAttribute('aria-hidden','true');previousLayer.style.cssText='position:absolute;pointer-events:none;z-index:1;left:'+outgoing.offsetLeft+'px;top:'+outgoing.offsetTop+'px;width:'+outgoing.offsetWidth+'px;height:'+outgoing.offsetHeight+'px';const before=outgoing.querySelector('canvas'),after=previousLayer.querySelector('canvas');if(before&&after)after.getContext('2d')?.drawImage(before,0,0);q('.usage-activity',root).append(previousLayer);previousLayer.animate([{opacity:1},{opacity:0}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'}).finished.catch(()=>{}).finally(()=>previousLayer.remove());}
+    skyline.hidden=state.activityView!=='3d';flat.hidden=!skyline.hidden;reset.hidden=skyline.hidden;
+    if(switched&&!quiet()){const visible=skyline.hidden?flat:skyline;visible.getAnimations().forEach(a=>a.cancel());visible.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'});}
+
     if(!skyline.hidden){const controller=mountUsageSkyline(skyline,activity,activityLabel,duration?'时长（小时）':cash?currency:'Token',value=>duration?(value/3600000).toFixed(1):cash?money(value):fmt(Math.round(value)));reset.onclick=()=>controller.resetCamera();q('[data-heat-start]',root).textContent=activity[0]?.date||'—';q('[data-heat-end]',root).textContent=activity.at(-1)?.date||'—';window.usageRadios?.sync(root);return;}
     disposeUsageSkyline(skyline);
     all("[data-heat-mode]", root).forEach((b) => {
@@ -568,6 +578,13 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     });
   }
 
+  function sessionDistribution(root,data){
+    const state=states.get(root);if(!state)return;state.sessionData=data;
+    const cash=state.sessionMetric==='cost',host=q('[data-session-pie]',root),currency=state.snapshot?.valuation?.costCurrency||'CNY';
+    const sessions=data.shares||[],rows=sessions.map(row=>({identity:JSON.stringify([row.sources,row.session]),provider:row.sources?.join(' / ')||'未识别来源',model:row.title?.trim()||(!row.session?'未识别会话':'未命名会话 '+row.session.slice(0,8)),total:cash?row.costs?.find(c=>c.currency===currency)?.amount??null:row.total}));
+    rows.sort((a,b)=>Number(b.total||0)-Number(a.total||0));const shown=rows.filter(r=>r.total!=null).slice(0,20),rest=rows.filter(r=>r.total!=null).slice(20);if(rest.length)shown.push({provider:'',model:'其他 '+rest.length+' 个会话',total:window.usageCharts.sum(rest.map(r=>r.total))});
+    window.usageCharts.dispose(host);host.innerHTML=window.usageCharts.donut(shown)||'<p class="empty">'+(cash?(rows.some(row=>row.total!=null)?'已知会话费用为零':'暂无已定价的会话用量'):'暂无已知会话用量')+'</p>';const pie=q('.usage-pie-layout',host);if(pie){pie.dataset.metric=cash?'cost':'token';pie.dataset.currency=currency;}const heading=q('[data-session-distribution] h3',root);heading.textContent=cash?'会话费用占比':'会话用量占比';if(sessions.some(row=>cash?row.costs?.some(c=>c.unpricedRequests>0)||!row.costs?.length:row.total==null))heading.append(helpButton(cash?'只比较已定价的部分，未定价用量不计入占比。':'只比较已返回的 Token，未返回的部分不计入占比。'));window.usageCharts.mount(host);
+  }
   function sessionShell(){
     return '<section class="control-section usage-table-panel" data-usage-sessions hidden><h3>会话</h3><p data-session-status aria-live="polite"></p><div class="control-table-wrap"><table class="control-table"><thead><tr></tr></thead><tbody></tbody></table></div></section>';
   }
@@ -577,14 +594,15 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     const status=q("[data-session-status]",section),tbody=q("tbody",section);
     section.hidden=!available;
     if(!available){section._sessionRequest?.controller.abort();section._sessionRequest=null;return;}
+    if(section._sessionPending?.query!==query||section._sessionPending?.version!==version){const state=states.get(root);if(state)state.sessionData=null;const pie=q('[data-session-pie]',root);if(pie){window.usageCharts.dispose(pie);pie.innerHTML='<p class="empty">正在读取会话…</p>';}}
     section._sessionPending={query,version,available};
     if(!section._sessionObserver){
       const observer=new IntersectionObserver(entries=>{
-        section._sessionVisible=entries[0].isIntersecting;
+        section._sessionIntersections??=new Set();entries.forEach(entry=>{if(entry.isIntersecting)section._sessionIntersections.add(entry.target);else section._sessionIntersections.delete(entry.target);});section._sessionVisible=section._sessionIntersections.size>0;
         if(section._sessionVisible){const next=section._sessionPending;if(next)updateSessions(root,next.query,next.version,next.available);}
         else {section._sessionRequest?.controller.abort();section._sessionRequest=null;}
       },{rootMargin:'200px'});
-      observer.observe(section);section._sessionObserver=observer;
+      observer.observe(section);const distribution=q('[data-session-distribution]',root);if(distribution)observer.observe(distribution);section._sessionObserver=observer;
       window.usageCharts.track(section,()=>{observer.disconnect();section._sessionRequest?.controller.abort();section._sessionPending=null;section._sessionCache?.clear();});
     }
     // Session detail is an independent, potentially large query. Never put it
@@ -604,6 +622,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       if(controller.signal.aborted||!root.isConnected)return;
       section._sessionCache??=new Map();section._sessionCache.set(key,data);
       while(section._sessionCache.size>8)section._sessionCache.delete(section._sessionCache.keys().next().value);
+      sessionDistribution(root,data);
       const projects=data.projects||[];
       const expanded=new Set();
       const rate=row=>row.cacheCoverage<1&&row.cacheHitRate!=null?"已知 "+formatRate(row.cacheHitRate):formatRate(row.cacheHitRate);
@@ -919,7 +938,8 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     const snapshot=state.snapshot,valued=valueSnapshot(state),host=q('.usage-agent-distributions',root),labels={codex:'Codex',zcode:'ZCode',dsh:'DeepSeek Harness',claude:'Claude Code',copilot:'GitHub Copilot',opencode:'OpenCode',antigravity:'Antigravity'};
     const token=(snapshot.agentTotals||[]).map(row=>({provider:row.source,model:labels[row.source]||row.source,total:row.total})),cost=(valued?.agentTotals||[]).map(row=>({provider:row.source,model:labels[row.source]||row.source,total:row.costs?.[valued.costCurrency]}));
     const signature=JSON.stringify([token,cost,valued?.costCurrency]);if(host.dataset.signature!==signature){window.usageCharts.dispose(host);host.innerHTML='<section class="control-section"><h3>工具 Token 占比</h3>'+window.usageCharts.donut(token)+'</section><section class="control-section"><h3>工具费用占比</h3>'+(cost.some(row=>row.total!=null)?window.usageCharts.donut(cost):'<p class="empty">暂无已定价用量</p>')+'<span class="usage-agent-cost-note">已知预估费用</span></section>';host.querySelectorAll('section').forEach((section,i)=>{const pie=section.querySelector('.usage-pie-layout');if(pie){pie.dataset.metric=i?'cost':'token';pie.dataset.currency=valued?.costCurrency||'CNY';}section.dataset.metric=i?'cost':'token';section.dataset.currency=valued?.costCurrency||'CNY';});window.usageCharts.mount(host);host.dataset.signature=signature;}
-    const bars=q('[data-quota-bars]',root),series=snapshot.quotaDaily?.series||[],max=Math.max(1,...series.map(row=>row.total||0)),barKey=JSON.stringify(series);if(bars.dataset.signature!==barKey){bars.innerHTML=(series.length?'<div class="usage-quota-bars" role="list">':'<p class="empty">尚无周额度观测记录，读取 Codex 后开始累计。</p><div hidden>')+series.map(row=>'<div role="listitem" class="usage-quota-day" tabindex="0" title="'+e(row.date+' · '+(row.total==null?'未观测':row.total.toFixed(2)+'%（已观测）'))+'"><span>'+(row.total==null?'—':row.total.toFixed(1)+'%')+'</span><i style="--bar-height:'+(row.total==null?0:row.total/max*100)+'%"></i><small>'+e(row.date.slice(5))+'</small></div>').join('')+'</div><p class="meta">只累计实际观测的周额度增量；未记录时段保留缺口。</p>';bars.dataset.signature=barKey;}
+    if(!state.quotaMounted){state.quotaMounted=true;state.quotaDays=7;const choices=q('[data-quota-period]',root),bars=q('[data-quota-bars]',root);let generation=0;const load=async()=>{const ticket=++generation;state.quotaFetched=Date.now();bars.setAttribute('aria-busy','true');window.WorkbenchUI.radio(choices,{label:'额度消耗日期',items:[[7,'7D'],[30,'30D'],[90,'90D']],value:state.quotaDays,onChange:days=>{state.quotaDays=days;void load();}});try{const result=await window.workbenchRequest('GET','/api/codex/quota/daily?days='+state.quotaDays);if(ticket!==generation||!root.isConnected)return;const series=result.series||[],max=Math.max(1,...series.map(r=>r.total||0));bars.innerHTML='<div class="usage-quota-bars">'+series.map(row=>'<div class="usage-quota-day" tabindex="0" title="'+e(row.date+' · '+(row.total==null?'未观测':row.total.toFixed(2)+'%'))+'"><span>'+(row.total==null?'—':row.total.toFixed(1)+'%')+'</span><i style="--bar-height:'+(row.total==null?0:row.total/max*100)+'%"></i><small>'+e(row.date.slice(5))+'</small></div>').join('')+'</div>';if(!series.length)bars.innerHTML='<p class="empty">尚无额度观测记录</p>';}catch(error){if(ticket===generation)bars.textContent='额度记录读取失败，可切换日期重试';}finally{if(ticket===generation)bars.setAttribute('aria-busy','false');}};state.loadQuota=load;void load();}else if(Date.now()-state.quotaFetched>60000){void state.loadQuota();}
+
   }
   function heatColor(value) {
     const palette=designPalette[document.documentElement.dataset.theme==='dark'?'dark':'light'];
