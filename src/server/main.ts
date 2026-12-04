@@ -1,6 +1,7 @@
+import {hourlyUsage} from "./hourly-activity.ts";
 import {Dataset} from './usage-summary.ts';
 import {sourceUsage} from '../shared/usage-metrics.ts';
-import {addDays,shanghaiDay} from './usage-summary.ts';
+import {addDays,shanghaiDay,dateRange} from './usage-summary.ts';
 import {isLocalAgent, isExtraAgent, extraAgentIds, localAgentIds} from "../shared/local-agent-sources.ts";
 import Fastify from "fastify";
 import {RuntimeResources} from "./runtime-resources.ts";
@@ -1314,6 +1315,13 @@ export async function startServer(
       currency,
     };
   });
+  app.get('/api/usage/hourly',(request)=>{
+    const params=qs(request),scope=params.scope||'overview';if(!isLocalAgent(scope)&&scope!=='overview')throw Error('分时活跃仅支持本机工具');
+    const key='hourly:'+JSON.stringify([monitor.version(),pricing.version(),params,shanghaiDay(new Date()),params.period==='24h'?Math.floor(Date.now()/60000):null]);const cached=monitor.responseCache.get(key);if(cached)return cached;
+    const data=monitor.dataset(scope,params),earliest=data.rows.reduce((day,row)=>row.local_date<day?row.local_date:day,shanghaiDay(new Date())),[start,end]=dateRange(30,params,earliest),range={start,end},currency=['USD','CNY'].includes(params.value_currency)?params.value_currency:'CNY';
+    const rows=pricing.cachedRows(data.rows.filter(row=>row.local_date>=start&&row.local_date<=end&&(params.period!=='24h'||Date.parse(row.at)>=Date.now()-86400000)).map(sourceUsage),currency),durations=monitor.activity.hourly({...params,scope},range,monitor.version());
+    const result={range,currency,timezone:'Asia/Shanghai',cells:hourlyUsage(rows).map((row,index)=>({...row,...durations[index]})),dataVersion:monitor.version(),priceVersion:pricing.version()};monitor.responseCache.put(key,result);return result;
+  });
   app.get("/api/usage/sessions", (request, reply) => {
     const params = qs(request),
       scope = params.scope || "codex";
@@ -1334,8 +1342,9 @@ export async function startServer(
     if (params.project_tree === "1" && !bridgeAccess)
       return reply.code(403).send({error:"会话标题仅供本机任务栏插件查看"});
     const titleAccess = bridgeAccess || (workbenchTree && local(request));
-    const titles = projectTree && titleAccess && config[scope + "Enabled"] === true
-      ? sessionMetadata(profile, scope, root) : undefined;
+    const titleSources=scope==='overview'?localAgentIds:[scope],titlesBySource=new Map<string,ReturnType<typeof sessionMetadata>>();
+    if(projectTree&&titleAccess)for(const source of titleSources){if(config[source+'Enabled']!==true)continue;const sourceRoot=config[source+'Path']||pub[source==='codex'?'defaultCodexPath':source==='dsh'?'defaultDshPath':'defaultZcodePath'];titlesBySource.set(source,sessionMetadata(profile,source,sourceRoot));}
+    const titles=titlesBySource.size?[...titlesBySource].map(([source,entries])=>[source,[...entries]]):undefined;
     const cacheKey='sessions:'+JSON.stringify([monitor.version(),pricing.version(),params,shanghaiDay(new Date()),params.period==='24h'?Math.floor(Date.now()/60000):null,titleAccess,titles?[...titles]:null]);
     const cached=monitor.responseCache.get(cacheKey);if(cached)return cached;
     const dataset=monitor.dataset(scope,params);
@@ -1346,7 +1355,7 @@ export async function startServer(
       params,
       limit: params.limit,
       projectTree,
-      metadata: session => titles?.get(session),
+      metadata: (session,source) => titlesBySource.get(source||scope)?.get(session),
       days: Number(params.days) || 30,
       dataVersion: String(monitor.version()),
     });

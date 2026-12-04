@@ -305,7 +305,7 @@ import {modelBrand} from "../../src/shared/model-brand";
         x = layout.x(active),
         y = layout.y(row.total || 0),
         mark = svg.querySelector(".usage-crosshair");
-      mark.setAttribute("visibility", mode === "bar" ? "hidden" : "visible");
+      mark.setAttribute("visibility", ["bar","stacked"].includes(mode) ? "hidden" : "visible");
       mark.querySelector("line").setAttribute("x1", x);
       mark.querySelector("line").setAttribute("x2", x);
       mark.querySelector("circle").setAttribute("cx", x);

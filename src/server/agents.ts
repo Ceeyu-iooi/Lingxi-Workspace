@@ -34,7 +34,7 @@ export class Agents {
     for(const row of evidence){const raw=parseExact(row.raw);if(raw.origin==='database')database=true;else if(raw.origin==='model_io'&&row.verified)logs.push(row.id);}
     if(!database)return;
     p.transaction(()=>{
-      const prior=p.db.prepare('SELECT * FROM events WHERE owner=? AND id=?'),retire=p.db.prepare('INSERT OR REPLACE INTO agent_retired VALUES(?,?,?,?)'),remove=p.db.prepare('DELETE FROM events WHERE owner=? AND id=?'),mark=p.db.prepare("UPDATE agent_evidence SET verified=0,reason='unverified_source_overlap',version='usage-v19' WHERE owner=? AND id=?");
+      const prior=p.db.prepare('SELECT * FROM events WHERE owner=? AND id=?'),retire=p.db.prepare('INSERT OR REPLACE INTO agent_retired VALUES(?,?,?,?)'),remove=p.db.prepare('DELETE FROM events WHERE owner=? AND id=?'),mark=p.db.prepare("UPDATE agent_evidence SET verified=0,reason='unverified_source_overlap',version='usage-v20' WHERE owner=? AND id=?");
       for(const id of logs){const old=prior.get(p.owner,id);if(old){retire.run(p.owner,id,canonical(old),'unverified_source_overlap');remove.run(p.owner,id);}mark.run(p.owner,id);}
       p.write('zcode-accounting-policy',{version:19,excludedLogs:logs.length});
     });
@@ -111,7 +111,7 @@ export class Agents {
           source,
           raw,
           hash(raw),
-          isExtraAgent(source)?"local-v5":source==="dsh"?"harness-v21":"usage-v19",
+          isExtraAgent(source)?"local-v5":source==="dsh"?"harness-v22":"usage-v20",
           Number(verified),
           reason,
         );
@@ -157,7 +157,7 @@ export class Agents {
       unverifiedLegacy: 0,
       message: "仅统计已核验的本机消费证据；缺失与冲突记录未补数",
       source,
-      parserVersion: isExtraAgent(source)?"local-v5":source==="dsh"?"harness-v21":"usage-v19",
+      parserVersion: isExtraAgent(source)?"local-v5":source==="dsh"?"harness-v22":"usage-v20",
     };
   }
   get running() {
@@ -246,7 +246,7 @@ export class Agents {
             turn:d.turn,step:d.step,attemptId:d.attemptId,retryId:d.retryId,compactionId:d.compactionId,
             usage:d.usage,header:d.header?{config:d.header.config}:undefined,inherited:d.inherited,
             message:{id:d.message?.id,source:{model:source.model,provider:source.provider,replayState:{response:{responseModel:source.replayState?.response?.responseModel}}}},
-            stream:lastUsage?[lastUsage]:[],
+            stream:lastUsage?[lastUsage]:[],timing:(d.stream||[]).flatMap((entry:JsonObject)=>[entry.time,entry.time0]).filter((time:unknown)=>typeof time==='number'&&Number.isFinite(time)&&Number(time)>0),
           }});
         }
       }
@@ -368,6 +368,7 @@ export class Agents {
         provider: routed,
         usage,
         seedCut: cut,
+        streamStart: d.timing?.length?d.timing.reduce((n:number,t:number)=>Math.min(n,t),Infinity):null,streamEnd:d.timing?.length?d.timing.reduce((n:number,t:number)=>Math.max(n,t),0):null,
         ...((legacyRetry.get(slotKey)||0)!==attempt&&identity?{supersedes:[...new Set([...(settlements.get(id)?.evidence.supersedes||[]),'dsh:'+hash(canonical(stable.map((v,i)=>i===3?(legacyRetry.get(slotKey)||0):v)))])]}:{}),
       };
       try {
@@ -441,6 +442,9 @@ export class Agents {
         project: String(header.cwd || ""),
         status: "success",
         auth_mode: "unconfirmed",
+        duration_ms:evidence.streamEnd>evidence.streamStart?evidence.streamEnd-evidence.streamStart:null,
+        started_at:evidence.streamEnd>evidence.streamStart?new Date(evidence.streamStart).toISOString():null,
+        ended_at:evidence.streamEnd>evidence.streamStart?new Date(evidence.streamEnd).toISOString():null,
         usage: normalized,
         evidence,
         reason,
@@ -480,7 +484,7 @@ export class Agents {
       if (
         prior.size === fingerprint.size &&
         prior.mtime === fingerprint.mtime &&
-        prior.readerVersion === "harness-v21" &&
+        prior.readerVersion === "harness-v22" &&
         !prior.error
       )
         continue;
@@ -489,7 +493,7 @@ export class Agents {
         continue;
       }
       try {
-        fingerprint.readerVersion = "harness-v21";
+        fingerprint.readerVersion = "harness-v22";
         if (fingerprint.size > 128 * 1024 * 1024)
           throw new Error("Harness 文件超过单次读取限制");
         items.push(...(await this.parseDSH(file, fingerprint)));
@@ -599,6 +603,7 @@ export class Agents {
           model: r.model_id ?? null,
           provider: r.provider_id ?? null,
           timestamp: r.stamp ?? null,
+          durationMs:r.duration_ms??null,startedAt:at,endedAt:r.completed_at??null,
           origin,
         },
         record = {
@@ -685,6 +690,7 @@ export class Agents {
               "status",
               "started_at",
               "duration_ms",
+              "completed_at",
               "input_tokens",
               "output_tokens",
               "reasoning_tokens",

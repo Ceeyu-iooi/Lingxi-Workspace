@@ -12,8 +12,16 @@ export function cachedChatGPTAuth(home: string) {
     if(statSync(file).size>65536)throw new Error();
     const data=JSON.parse(readFileSync(file,"utf8")),tokens=data.tokens;
     if(typeof tokens?.access_token!=="string"||typeof tokens?.account_id!=="string"||!tokens.access_token||!tokens.account_id)throw new Error();
-    return {accessToken:tokens.access_token,chatgptAccountId:tokens.account_id};
+    return {accessToken:tokens.access_token,chatgptAccountId:tokens.account_id,subscription:codexSubscription(data)};
   } catch { throw new Error("未找到可复用的 Codex ChatGPT 登录，请在 Codex 中登录后重新授权读取"); }
+}
+/** Display metadata only, from the same explicitly authorized login; never use token expiry as subscription expiry. */
+export function codexSubscription(auth: JsonObject) {
+  const tokens=auth.tokens||{},decode=(token:unknown)=>{try{return typeof token==='string'&&token.length<32768?JSON.parse(Buffer.from(token.split('.')[1]||'', 'base64url').toString('utf8')):{};}catch{return {};}};
+  const id=decode(tokens.id_token),access=decode(tokens.access_token),claim=id['https://api.openai.com/auth']||access['https://api.openai.com/auth']||{};
+  if(claim.chatgpt_account_id&&claim.chatgpt_account_id!==tokens.account_id)return null;
+  const date=(value:unknown)=>{const n=typeof value==='number'?value*(value<1e12?1000:1):typeof value==='string'?Date.parse(value):NaN;return Number.isFinite(n)&&n>946684800000?new Date(n).toISOString():null;};
+  return {email:typeof id.email==='string'?id.email.slice(0,254):null,planType:typeof claim.chatgpt_plan_type==='string'?claim.chatgpt_plan_type:null,activeUntil:date(claim.chatgpt_subscription_active_until),source:'authorized-login-claims'};
 }
 function auth(home?: string) {
   if(!home)throw new Error("请连接 Codex 账户");
@@ -152,7 +160,7 @@ export function normalizeResetCredits(value: any) {
   if (!value || typeof value !== 'object') return null;
   const count=value.available_count ?? value.availableCount;
   const time=(value:any)=>typeof value==="number"&&Number.isFinite(value)?(value>1e12?value/1000:value):typeof value==="string"&&Number.isFinite(Date.parse(value))?Date.parse(value)/1000:null;
-  return {availableCount:Number.isSafeInteger(count)&&count>=0&&count<=1000?count:null,credits:Array.isArray(value.credits)?value.credits.map((card:any)=>({id:typeof card.id==='string'?card.id:'',grantedAt:time(card.granted_at ?? card.grantedAt),expiresAt:time(card.expires_at ?? card.expiresAt)})):null};
+  return {availableCount:Number.isSafeInteger(count)&&count>=0&&count<=1000?count:null,credits:Array.isArray(value.credits)?value.credits.filter((card:any)=>!card.status||card.status==='available').map((card:any)=>({id:typeof card.id==='string'?card.id:'',grantedAt:time(card.granted_at ?? card.grantedAt),expiresAt:time(card.expires_at ?? card.expiresAt)})):null};
 }
 export async function readCodexAccount(home?: string, options: {includeActivity?: boolean; allowLocal?: boolean} = {}) {
   if(!home)throw new Error('请先选择 Profile');
@@ -160,7 +168,11 @@ export async function readCodexAccount(home?: string, options: {includeActivity?
   if(!own && !options.allowLocal)throw new Error('请先授权读取本机 Codex 登录凭据');
   const authHome=own?home:process.env.CODEX_HOME || join(homedir(),'.codex');
   const activity=options.includeActivity!==false?activityHTTP(authHome).then(value=>({value}),()=>({value:null})):null;
+  const detail=fetchJSON('https://chatgpt.com/backend-api/wham/rate-limit-reset-credits',{headers:{...auth(authHome),Accept:'application/json','OpenAI-Beta':'codex-1',originator:'Codex Desktop'}},1024*1024,5000).then(value=>({value:normalizeResetCredits(value)}),()=>({value:null}));
   const result:JsonObject=await quotaHTTP(authHome);
+  const subscription=cachedChatGPTAuth(authHome).subscription;
+  result.subscription=subscription;result.planType=result.planType||subscription?.planType;
+  const resets=await detail;if(resets.value)result.quota.rateLimitResetCredits=resets.value;else result.unavailable.resetCredits='重置卡明细暂时读取失败';
   result.credentialSource=own?'profile':'local-codex-cache';
   if(activity){const extra=await activity;if(extra.value){result.tokenActivity=extra.value;delete result.unavailable.tokenActivity;}else result.unavailable.tokenActivity='官方账户活动暂不可用，本机统计不受影响';}
   return result;
