@@ -637,9 +637,9 @@ export class Agents {
                 ]
               : null,
           ),
-        state: JsonObject = { files: stats(),readerVersion:"zcode-timing-v1" },
+        state: JsonObject = { files: stats(),readerVersion:"zcode-timing-v2" },
         prior = known.get(database) || {};
-      if (prior.readerVersion!=="zcode-timing-v1" || canonical(prior.files) !== canonical(state.files) || prior.error) {
+      if (prior.readerVersion!=="zcode-timing-v2" || canonical(prior.files) !== canonical(state.files) || prior.error) {
         const temp = join(p.root, "runtime", "zcode-read-" + uid());
         mkdirSync(temp, { recursive: true });
         try {
