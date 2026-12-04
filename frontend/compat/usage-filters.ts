@@ -96,7 +96,7 @@ import { modelFamilies } from "../../src/shared/model-families";
       );
       if(options.segmented){const endDate=today(),d=new Date(endDate+'T00:00:00Z');let lo=endDate;if(select.value==='custom'&&applied){lo=applied.start_date;button.innerHTML=caption(lo+' → '+applied.end_date);}else{if(/^\d+$/.test(select.value))d.setUTCDate(d.getUTCDate()-Number(select.value)+1);else if(select.value==='week')d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);else if(select.value==='month')d.setUTCDate(1);else if(select.value==='24h')d.setUTCDate(d.getUTCDate()-1);lo=date(d);button.innerHTML=caption(select.value==='all'?'全部日期':lo+' → '+endDate);}}
       button.title = button.textContent;
-      if(chips){window.WorkbenchUI.radio(chips,{label:"时间范围",items:rangePresets,value:select.value,onChange:value=>{if(value==="custom"){select.value="custom";title();button.click();expand(true);if(monthPicker){monthPicker.hidden=false;calendars.hidden=true;renderMonths();}render();}else{select.value=value;close();title();changed();}}});shell.dataset.segmented="true";button.hidden=false;}
+      if(chips){window.WorkbenchUI.radio(chips,{label:"时间范围",equalWidth:true,items:rangePresets,value:select.value,onChange:value=>{if(value==="custom"){select.value="custom";title();button.click();expand(true);if(monthPicker){monthPicker.hidden=false;calendars.hidden=true;renderMonths();}render();}else{select.value=value;close();title();changed();}}});shell.dataset.segmented="true";button.hidden=false;}
     };
     const validEnd = (d) =>
       !!start &&

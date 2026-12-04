@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { existsSync } from "node:fs";
 import { normalizeAvatar } from "./avatar.ts";
 import {extraAgentIds} from "../shared/local-agent-sources.ts";
 import {
@@ -137,8 +138,10 @@ export class Control {
       keys = this.profile.credentials(),
       avatar = this.profile.read<JsonObject>("avatar", {}),
       home = process.env.USERPROFILE || homedir();
+    const logPaths:Record<string,string>={codex:join(process.env.CODEX_HOME||join(home,'.codex'),'sessions'),zcode:join(process.env.ZCODE_DATA_BASE_DIR||join(home,'.zcode'),'cli'),dsh:join(process.env.DSH_HOME||join(home,'.dsh'),'sessions'),claude:join(process.env.CLAUDE_CONFIG_DIR||join(home,'.claude'),'projects'),copilot:join(home,'.copilot','session-store.db'),opencode:join(process.env.XDG_DATA_HOME||join(home,'.local','share'),'opencode','opencode.db')};
     return {
       ...value,
+      localAgentStatus:Object.fromEntries(['codex','zcode','dsh',...extraAgentIds].map(id=>{const path=value.config[id+'Path']??logPaths[id]??'';return [id,{configured:!!path,detected:!!path&&existsSync(path)}];})),
       providers: value.providers.map((p: JsonObject) => ({
         ...p,
         configured: !!keys[p.id],

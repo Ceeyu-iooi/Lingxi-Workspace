@@ -535,12 +535,14 @@ export class Pricing {
   settleLocal(scope:string,check:()=>void=()=>{}):Promise<boolean>{
     const key=this.monitor.profile.owner+'\0'+scope,old=this.settlements.get(key);if(old)return old;
     const pending=this.settleLocalRows(scope,check);this.settlements.set(key,pending);
-    void pending.finally(()=>{if(this.settlements.get(key)===pending)this.settlements.delete(key);this.monitor.refreshSnapshots();}).catch(()=>{});return pending;
+    void pending.finally(()=>{if(this.settlements.get(key)===pending)this.settlements.delete(key);}).catch(()=>{});return pending;
   }
   private async settleLocalRows(scope: string, check: () => void = () => {}) {
     const queued = this.backfillQueue(scope);
     if (!queued && !this.hasPending(scope)) return false;
-    await this.prepareRows(scope, check);
+    // A no-op price check must not evict every filter/Agent snapshot.
+    try { await this.prepareRows(scope, check); }
+    finally { this.monitor.refreshSnapshots(); }
     return this.hasPending(scope);
   }
   async prepareRows(scope:string,check:()=>void=()=>{},progress?:(v:JsonObject)=>void){

@@ -958,7 +958,7 @@ export async function startServer(
     const id=profile.owner+'\0'+source,key=String(monitor.version())+':'+pricing.version(),previous=usageSettlements.get(id);
     if(previous?.pending||previous?.key===key&&(!previous.error||Date.now()-previous.at<60000))return previous;
     const state:{key:string,pending:boolean,error?:string,at:number}={key,pending:true,at:Date.now()};usageSettlements.set(id,state);
-    setImmediate(()=>{if(closing){state.pending=false;return;}void pricing.settleLocal(source,()=>{if(closing)throw Error('服务正在关闭');}).then(()=>{if(closing)return;monitor.refreshSnapshots();state.key=String(monitor.version())+':'+pricing.version();},error=>{state.error=String(error.message||error);}).finally(()=>{state.pending=false;});});
+    setImmediate(()=>{if(closing){state.pending=false;return;}void pricing.settleLocal(source,()=>{if(closing)throw Error('服务正在关闭');}).then(()=>{if(closing)return;state.key=String(monitor.version())+':'+pricing.version();},error=>{state.error=String(error.message||error);}).finally(()=>{state.pending=false;});});
     return state;
   }
   app.get("/api/usage",async request=>{
@@ -1332,6 +1332,8 @@ export async function startServer(
     const titleAccess = bridgeAccess || (workbenchTree && local(request));
     const titles = projectTree && titleAccess && config[scope + "Enabled"] === true
       ? sessionMetadata(profile, scope, root) : undefined;
+    const cacheKey='sessions:'+JSON.stringify([monitor.version(),params,shanghaiDay(new Date()),params.period==='24h'?Math.floor(Date.now()/60000):null,titleAccess,titles?[...titles]:null]);
+    const cached=monitor.responseCache.get(cacheKey);if(cached)return cached;
     const result = sessionUsage(monitor.dataset(scope, params), {
       scope,
       params,
@@ -1344,6 +1346,7 @@ export async function startServer(
     if (!titleAccess && result.projects) {
       for (const group of result.projects) group.project = group.project.split(/[\\/]/).filter(Boolean).at(-1) || "";
     }
+    monitor.responseCache.put(cacheKey,result);
     return result;
   });
   app.get("/api/git/timeline", async (request) => {

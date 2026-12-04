@@ -221,22 +221,22 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
   const logPath = id => data.config[id + "Path"] ?? data.localAgentPaths?.[id] ?? data[{codex:"defaultCodexPath",zcode:"defaultZcodePath",dsh:"defaultDshPath"}[id]] ?? "";
   function usageSettings(root) {
     const scopes = [
-      ["overview", "总览"],
       ["codex", "Codex"],
       ["zcode", "ZCode"],
       ["dsh", "DeepSeek Harness"],
       ...extraScopes,
     ];
     const body = viewHeader(root, "用量采集", "");
+    const sourceStatus=scope=>{const detected=data.localAgentStatus?.[scope];return detected?.detected?data.config[scope+'Enabled']?'已启用':'已检测到':detected?.configured?'未检测到':'未设置目录';};
     body.innerHTML =
       '<form class="control-section" data-log-settings>' +
       scopes
         .map(
           ([scope, name]) =>
-            `<fieldset class="agent-settings-group"><legend>${usageIcon(scope)}<span>${name}</span></legend>${field(scope + "Path", extraAgentSources[scope]?.input || "日志目录", logPath(scope))}<div class="log-options"><label class="settings-row settings-toggle"><span class="settings-name">自动采集</span><input class="switch" role="switch" aria-label="${name} 自动采集" name="${scope}Enabled" type="checkbox" ${data.config[scope + "Enabled"] ? "checked" : ""}></label>${isExtraAgent(scope) ? `<label class="settings-row settings-toggle"><span class="settings-name">在用量监测显示</span><input class="switch" role="switch" aria-label="${name} 在用量监测显示" name="${scope}Visible" type="checkbox" ${data.config[scope + "Visible"] !== false ? "checked" : ""}></label>` : ""}</div></fieldset>`,
+            `<fieldset class="agent-settings-group" aria-label="${name} 用量采集" data-agent-setting="${scope}" data-detected="${!!data.localAgentStatus?.[scope]?.detected}"><div class="agent-setting-head"><span class="agent-setting-name">${usageIcon(scope)}<span>${name}</span></span><input class="switch" role="switch" aria-label="${name} 自动采集" name="${scope}Enabled" type="checkbox" ${data.config[scope + "Enabled"] ? "checked" : ""}></div><details class="agent-setting-details"><summary><span data-agent-status>${sourceStatus(scope)}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div class="agent-setting-fields">${field(scope + "Path", extraAgentSources[scope]?.input || "日志目录", logPath(scope))}${isExtraAgent(scope) ? `<label class="settings-row settings-toggle"><span class="settings-name">在用量监测显示</span><input class="switch" role="switch" aria-label="${name} 在用量监测显示" name="${scope}Visible" type="checkbox" ${data.config[scope + "Visible"] !== false ? "checked" : ""}></label>` : ""}</div></details></fieldset>`,
         )
         .join("") +
-      '<p class="control-form-error" role="alert"></p><div class="settings-save-status"><span role="status"></span><button type="button" class="btn ghost" data-autosave-retry hidden>重试</button></div></form><a href="#/usage" class="btn ghost">打开用量监测与 API供应商管理</a>';
+      '<p class="control-form-error" role="alert"></p><div class="settings-save-status"><span role="status"></span><button type="button" class="btn ghost" data-autosave-retry hidden>重试</button></div></form><a href="#/usage" class="btn ghost">打开用量监测</a>';
     const form = q("form", body);
     root._wbUnsaved = () => !!form.querySelector("[data-wb-dirty=true]");
     const feature = document.createElement("section");
@@ -296,7 +296,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       ...(isExtraAgent(scope) ? [[scope + "Visible", form.elements[scope + "Visible"].checked]] : []),
     ]));
     const autosave = window.createSettingsAutosave({initial: read(), read,
-      write: async patch => { await call("POST", "/api/control/config", patch); await load(); },
+      write: async patch => { await call("POST", "/api/control/config", patch); await load();scopes.forEach(([scope])=>{const card=form.querySelector('[data-agent-setting="'+scope+'"]');card.dataset.detected=String(!!data.localAgentStatus?.[scope]?.detected);card.querySelector('[data-agent-status]').textContent=sourceStatus(scope);}); },
       status: (state, error) => {
         if (!root.isConnected) return;
         q("[role=status]", form).textContent = ({pending:"等待保存…",saving:"正在保存…",saved:"已保存",error:"保存失败"})[state] || "";
@@ -833,6 +833,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       paintedKey = "",
       scheduled;
     const cache = new Map(),
+      cacheAt = new Map(),
       inflight = new Map(),
       controllers = new Map(),
       cacheVersions = new Map(),
@@ -855,12 +856,13 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         if (!value.warming && cacheVersions.get(kind) !== version) {
           for (const old of cache.keys())
             if (new URLSearchParams(old).get("scope") === kind)
-              cache.delete(old);
+              {cache.delete(old);cacheAt.delete(old);}
           cacheVersions.set(kind, version);
         }
         cache.delete(key);
         cache.set(key, value);
-        while (cache.size > 32) cache.delete(cache.keys().next().value);
+        cacheAt.set(key,Date.now());
+        while (cache.size > 32) {const oldest=cache.keys().next().value;cache.delete(oldest);cacheAt.delete(oldest);}
       };
     let accountsGeneration = 0;
     if (!["overview", "codex", "zcode", "dsh", ...extraAgentIds.filter(id => data.config[id + "Visible"] !== false)].includes(scope)) scope = "overview";
@@ -988,12 +990,14 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         cached = cache.get(key);
       if (cached && paintedKey !== key) paint(cached, key);
     };
-    const update = async () => {
+    const update = async (force = false) => {
       clearTimeout(scheduled);
       const ticket = ++generation,
         key = query().toString();
       showCached();
       if (ticket !== generation) return;
+      const fresh=cache.get(key);
+      if(!force&&fresh&&!fresh.warming&&Date.now()-(cacheAt.get(key)||0)<60000)return;
       body.setAttribute("aria-busy", "true");
       try {
         let pending = inflight.get(key);
@@ -1028,8 +1032,8 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         if (
           paintedKey !== key ||
           !previous ||
-          JSON.stringify({ ...previous, updatedAt: null }) !==
-            JSON.stringify({ ...result, updatedAt: null })
+          JSON.stringify([previous.dataVersion,previous.priceVersion,previous.warming,previous.valuationErrors,previous.valuation?.summary,previous.quotaDaily]) !==
+            JSON.stringify([result.dataVersion,result.priceVersion,result.warming,result.valuationErrors,result.valuation?.summary,result.quotaDaily])
         )
           paint(result, key);
         if (result.warming)
@@ -1042,7 +1046,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         if (ticket === generation) body.setAttribute("aria-busy", "false");
       }
     };
-    const request = () => {
+    const request = (force = false) => {
       generation++;
       const next = query().toString();
       for (const [key, controller] of controllers)
@@ -1054,7 +1058,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       clearTimeout(scheduled);
       showCached();
       scheduled = setTimeout(() => {
-        if (body.isConnected) update();
+        if (body.isConnected) update(force);
       }, 0);
     };
     const groupRows = () =>
@@ -1323,7 +1327,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       request();
     });
     body.addEventListener("usage-value-refresh", () => {
-      cache.clear();
+      cache.clear();cacheAt.clear();
       request();
     });
     const featureChange = (event) => {
@@ -1332,13 +1336,13 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       controllers.forEach((c) => c.abort());
       controllers.clear();
       inflight.clear();
-      cache.clear();
+      cache.clear();cacheAt.clear();
       cacheVersions.clear();
       paintedKey = "";
       window.usageView.policy(body, event.detail);
       request();
     };
-    const priceChanged=event=>{if(event.key!=="lingxi-current-prices")return;cache.clear();cacheVersions.clear();request();};window.addEventListener("storage",priceChanged);window.usageCharts.track(root,()=>window.removeEventListener("storage",priceChanged));
+    const priceChanged=event=>{if(event.key!=="lingxi-current-prices")return;cache.clear();cacheAt.clear();cacheVersions.clear();request();};window.addEventListener("storage",priceChanged);window.usageCharts.track(root,()=>window.removeEventListener("storage",priceChanged));
     window.addEventListener("workbench:features", featureChange);
     window.usageCharts.track(root, () =>
       window.removeEventListener("workbench:features", featureChange),
@@ -1351,6 +1355,8 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     }
     if(surface)surface._wbSnapshot=()=>{remember();return {usage:{scope,filters:[...filters],dates:dateFilter.params()}};};
     configure();
+    // Official quota I/O is independent of the local usage snapshot.
+    void update();
     await refreshAccounts();
     if(restored&&body.isConnected){keyFilter.set(restored.filters?.find(([key])=>key===scope)?.[1]?.keys||[]);await update();}
     if (!body.isConnected) return;
@@ -1367,7 +1373,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         else if(current?.status==='ready')note.textContent=current.error||'已自动同步 '+new Date(current.syncedAt).toLocaleTimeString();
         // Keep the previous snapshot so update() can avoid repainting an
         // unchanged result. request() still fetches the latest data.
-        if(changed||Date.now()-snapshotAt>=60000){snapshotAt=Date.now();request();}
+        if(changed||Date.now()-snapshotAt>=60000){snapshotAt=Date.now();request(true);}
       }catch(_){}finally{refreshing=false;}
     },2000);
     usageTimer = timer;

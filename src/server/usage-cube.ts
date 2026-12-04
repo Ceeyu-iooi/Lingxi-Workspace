@@ -37,6 +37,7 @@ export class UsageCube {
   return p.db.prepare('SELECT day,payload FROM usage_cube WHERE '+where.join(' AND ')+' ORDER BY day DESC').all(...args).map((saved:any)=>{const r=parseExact(saved.payload),base:any={tokenBasis:TOKEN_BASIS,source:r.source,agent:r.agent,provider:r.provider,model:r.model,project:r.project,connection_id:r.connection_id,at:r.at,local_date:saved.day,granularity:'summary',status:'observed',_aggregate:{observations:r.observations,pairedInput:r.paired_input,pairedCached:r.paired_cached,pairedRequests:r.paired_requests,failures:r.failures,unknownFields:Object.fromEntries(FIELDS.map(key=>[key,r['missing_'+key]])),unknown:r.missing_total}};
    for(const key of FIELDS){const n=BigInt(r[key]);base[key]=n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):n;}
    const name=(currency||'').toLowerCase(),reason=r[name+'_reason'];base.currency=currency||r.actual_currency;base.cost=currency?r[name+'_cost']:r.actual_cost;base.valueParts=currency?Object.fromEntries(['input','cached','write','output'].map(key=>[key,r[name+'_'+key]])):{};base._aggregate.costUnknown=currency?r[name+'_unknown']:r.actual_unknown;base._aggregate.pricedRequests=r.observations-base._aggregate.costUnknown;base._aggregate.valueIssues=currency&&reason&&reason!=='priced'?{[reason]:base._aggregate.costUnknown}:{};
+   base._usd={cost:r.usd_cost,unknown:r.usd_unknown,requests:r.observations};
    return base;
   });
  }
@@ -48,6 +49,22 @@ export class UsageCube {
   return {where,args};
  }
  sessionCounts(params:JsonObject,range:{start:string;end:string}){
+  if(this.profile.db.usageStorage){
+   const db=this.profile.db,where=['owner=(SELECT k FROM usage_strings WHERE value=?)','at>=?','at<?'],args:any[]=[this.profile.owner,addDays(range.start,-1)+'T16:00:00',range.end+'T16:00:00'];
+   const source=(values:readonly string[],exclude=false)=>{where.push('source '+(exclude?'NOT IN':'IN')+' (SELECT k FROM usage_strings WHERE value IN ('+values.map(()=>'?').join(',')+'))');args.push(...values);};
+   source(['codex-cumulative','unverified'],true);
+   // Known packed v4 prefixes need no JS identity decoder. Generic/legacy IDs
+   // still receive exactly the public identity exclusion used by selection().
+   const identity="(CASE typeof(u.value) WHEN 'blob' THEN CASE WHEN substr(u.value,1,1)=x'01' THEN CAST(substr(u.value,2,length(u.value)-33) AS TEXT) ELSE '' END ELSE u.value END)";
+   where.push("NOT(source=(SELECT k FROM usage_strings WHERE value='codex') AND EXISTS(SELECT 1 FROM usage_ids u WHERE u.k=compact_events.id AND "+identity+" LIKE 'codex:%' AND "+identity+" NOT LIKE 'codex:v4:%'))");
+   if(isLocalAgent(params.scope))source([params.scope]);else if(params.scope==='overview')source(localAgentIds);else if(params.scope==='api')source(localAgentIds,true);
+   for(const key of ['source','provider','project','connection_id'])if(params[key]){where.push(key+'=(SELECT k FROM usage_strings WHERE value=?)');args.push(params[key]);}
+   const models=params.models||(params.model?[params.model]:[]);if(models.length){where.push('model IN (SELECT k FROM usage_strings WHERE value IN ('+models.map(()=>'?').join(',')+'))');args.push(...models);}
+   if(params.period==='24h'){where.push('at>=?');args.push(new Date(Date.now()-86400000).toISOString());}
+   const empty=db.prepare("SELECT k FROM usage_strings WHERE value=''").get()?.k;let sessions=0,unknownSessions=0;
+   for(const row of db.prepare('SELECT source,session,COUNT(*) AS n FROM compact_events WHERE '+where.join(' AND ')+' GROUP BY source,session').all(...args) as JsonObject[]){if(row.session!=null&&row.session!==empty)sessions++;else unknownSessions+=Number(row.n);}
+   return {sessions,unknownSessions};
+  }
   const {where,args}=this.selection(params,range);let sessions=0,unknownSessions=0;
   for(const row of this.profile.db.prepare('SELECT source,session,COUNT(*) AS n FROM events WHERE '+where.join(' AND ')+' GROUP BY source,session').all(...args) as JsonObject[]){if(row.session)sessions++;else unknownSessions+=Number(row.n);}
   return {sessions,unknownSessions};

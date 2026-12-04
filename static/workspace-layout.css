@@ -51,7 +51,6 @@
 .settings-content .control-heading h2{font-size:clamp(22px,3vw,28px);line-height:1.2;letter-spacing:-.025em}
 .settings-content .control-heading p:empty{display:none}
 .settings-content [data-log-settings]{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:start}
-.settings-content [data-log-settings] fieldset{min-width:0;padding:10px 0;border:0;border-bottom:1px solid var(--layer-border)}
 .settings-content [data-log-settings] :is(.wb-save-state,.control-form-error){grid-column:1/-1}
 @media(max-width:780px){.settings-content [data-log-settings]{grid-template-columns:minmax(0,1fr)}}
 /* Shared workspace hierarchy and content-specific accents. */
@@ -133,9 +132,6 @@
 .settings-center-content .settings-panel{background:var(--surface)}
 .settings-center-content .control-heading{margin-bottom:15px;padding-bottom:13px;border-bottom:1px solid var(--line)}
 .settings-center-content [data-log-settings]{align-items:stretch;gap:11px 14px;padding:0!important;border:0;background:none;box-shadow:none}
-.settings-center-content [data-log-settings] fieldset{background:transparent;margin:0;padding:10px 0}
-.settings-center-content [data-log-settings] .log-options{display:flex;flex-direction:column;margin-top:4px}
-.settings-center-content [data-log-settings] .log-options label{margin:0}
 .settings-center-content [data-log-settings] .control-field{margin:3px 0 7px}
 .settings-center-content .settings-nav-list{scrollbar-width:thin}
 .settings-center-content .dsh-setting-row{border-color:var(--line);padding-block:11px}
