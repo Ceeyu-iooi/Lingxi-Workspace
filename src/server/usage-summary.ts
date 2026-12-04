@@ -122,6 +122,7 @@ export function summaryAccumulator(currency = "CNY") {
     knownTotal: totals.total <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(totals.total) : totals.total,
     requests: observations,
     observations,
+    nonCachedInput: pairedRequests?(pairedInput-pairedCached<=BigInt(Number.MAX_SAFE_INTEGER)?Number(pairedInput-pairedCached):(pairedInput-pairedCached).toString()):null,
     cacheHitRate: pairedInput > 0n ? Math.min(1, Number(pairedCached) / Number(pairedInput)) : null,
     cacheCoverage: requestsKnown && requests > 0 ? pairedRequests / requests : null,
     requestCount: requestsKnown ? requests : null,

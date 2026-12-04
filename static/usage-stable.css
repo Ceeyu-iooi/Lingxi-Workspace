@@ -66,13 +66,13 @@
 .usage-stable .usage-tabs .btn[aria-selected=true]:hover{background:var(--color-card)}
 .usage-stable .usage-tab-icon{display:block;width:18px;height:18px;flex:0 0 18px}
 .usage-stable .usage-surface{border:1px solid var(--line);border-radius:0 0 16px 16px;padding:20px;min-width:0;background:var(--color-card)}
-.usage-stable .usage-account-slot{display:grid;grid-template-rows:0fr;transition:grid-template-rows 240ms cubic-bezier(.2,.7,.3,1)}
-.usage-stable .usage-account-slot[data-open=true]{grid-template-rows:1fr}
+.usage-stable .usage-account-slot{display:flex;min-width:0}
+
 .usage-stable .usage-account-slot #usage-accounts{min-height:0;overflow:hidden;margin:0;padding:0}
 .usage-stable .usage-account-slot #usage-accounts{visibility:hidden;transition:visibility 0s linear 240ms}
 .usage-stable .usage-account-slot[data-open=true] #usage-accounts{visibility:visible;transition-delay:0s}
-.usage-stable .usage-account-slot .usage-account-heading{padding-top:18px}
-.usage-stable .usage-account-slot .account-quota-grid{margin-bottom:20px}
+.usage-stable .usage-account-slot .usage-account-heading{padding-top:0}
+.usage-stable .usage-account-slot .account-quota-grid{margin:0}
 @media(max-width:720px){.usage-stable .usage-surface{padding:14px}.usage-stable .usage-tabs{gap:3px}.usage-stable .usage-tabs .btn{min-width:0;flex:1;padding:8px 10px;font-size:12px;gap:6px}.usage-stable .usage-tabs .btn[data-usage-tab=api]{min-width:0;flex:1.5}.usage-stable .usage-tab-icon{width:16px;height:16px;flex-basis:16px}.usage-stable .usage-summary .usage-unit{font-size:11px}}
 @media(min-width:721px) and (max-width:1100px){.usage-stable .usage-summary{grid-template-columns:repeat(6,minmax(0,1fr))}.usage-stable .usage-summary>div{grid-column:span 2}.usage-stable .usage-summary>div:nth-last-child(-n+2){grid-column:span 3}}
 @media(prefers-reduced-motion:reduce){.usage-stable .usage-account-slot,.usage-stable .usage-tabs .btn,:is(#usage-accounts,.usage-account-manager) .quota-remaining,:is(#usage-accounts,.usage-account-manager) .quota-time{transition:none}}

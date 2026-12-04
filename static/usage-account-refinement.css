@@ -23,7 +23,7 @@
 #usage-accounts #usage-account-add::after{content:'!';display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;margin-inline-start:6px;border:1px solid currentColor;border-radius:50%;font-size:10px;line-height:1;visibility:hidden}
 #usage-accounts #usage-account-add[data-account-status=error]::after{visibility:visible;color:var(--color-danger,#b45309)}
 #usage-accounts [data-global-codex-quotas][hidden]{display:none}
-#usage-accounts [data-global-codex-quotas]{margin-top:18px}
+#usage-accounts [data-global-codex-quotas]{margin-top:0}
 :is(#usage-accounts,.usage-account-manager) .quota-remaining{stroke:#2185f5;pointer-events:none}
 :is(#usage-accounts,.usage-account-manager) .quota-time{stroke:#ff2525;pointer-events:none}
 :is(#usage-accounts,.usage-account-manager) .quota-track{stroke:#e6e7e9;stroke-width:14;pointer-events:none}

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.58",
+  "version": "0.1.59",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -431,12 +431,13 @@
     "skyline": "historical-purple;offscreen-label-culling;readable-three-axes;260ms-snapshot-transition",
     "annotations": "top-right-pointer;viewport-fallback;no-help-cursor-or-native-title",
     "updates": "36px-circle-icon",
-    "distribution": "side-by-side-model-session;source-session-identity;known-coverage-help;price-version-in-cache",
+    "distribution": "single-tool-metric-switch;two-column-legends;authorized-session-titles",
     "settings": "Papilot-agent-card-grid;real-path-detection;expand-path;serial-autosave",
     "activity": "today-anchored-year;independent-date-filter;retains-agent-model-project",
-    "account": "subscription-credit-reset-plus-5h-7d-interactive-rings;independent-7D-30D-90D-quota",
+    "account": "equal-height-155deg-upper-5h-lower-week;adjacent-red-quota-blue-reset;official-subscription-reset-detail",
     "trend": "bar-no-crosshair;additive-model-legend;dim-nonselected",
     "pricing": "scoped-match-dialog;all-prices-original-surface",
-    "taskbar": "aligned-fixed-bar-columns;two-line-donut-center;numeric-dropdowns;equal-width-chip-select"
+    "taskbar": "preview-pointer-keyboard-reorder;cross-window-cancel;shared-svg;no-provider;stacked-no-crosshair",
+    "hourly": "weekday-24hours;filtered-exact-tokens-prepared-cost-real-interval-union"
   }
 }

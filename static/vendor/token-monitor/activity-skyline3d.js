@@ -964,7 +964,7 @@
 
       // Three axes use the exact projection and camera used by the bars.
       const label=(text,x,y)=>{const w=ctx.measureText(text).width;if(x<8||x+w>width-8||y<14||y>height-10)return;ctx.fillText(text,x,y);};
-      ctx.strokeStyle=rgba(palette.textRgb,.42);ctx.fillStyle=rgba(palette.textRgb,.88);ctx.lineWidth=1;ctx.font='12px '+(doc.defaultView?.getComputedStyle?.(hostEl)?.fontFamily||'sans-serif');ctx.textAlign='left';
+      ctx.strokeStyle=rgba(palette.textRgb,.28);ctx.fillStyle=rgba(palette.textRgb,.58);ctx.lineWidth=1;ctx.font='12px '+(doc.defaultView?.getComputedStyle?.(hostEl)?.fontFamily||'sans-serif');ctx.textAlign='left';
       const origin=projectPoint(bx0,0,bz0,camera,viewport);
       for(const [x,y,z,label] of [[bx1,0,bz0,'日期'],[bx0,0,bz1,'星期'],[bx0,MAX_H,bz0,axisTitle]]){const p=projectPoint(x,y,z,camera,viewport);ctx.beginPath();ctx.moveTo(origin.x,origin.y);ctx.lineTo(p.x,p.y);ctx.stroke();if(p.x>=8&&p.x<width-70&&p.y>=20&&p.y<height-12)ctx.fillText(label,p.x+6,p.y-6);}
       for(const ratio of [0,.5,1]){const y=ratio?MIN_H+Math.pow(ratio,.65)*(MAX_H-MIN_H):0,p=projectPoint(bx0,y,bz0,camera,viewport);label(axisFormat(axisMax*ratio),p.x+6,p.y+4);}
@@ -996,7 +996,7 @@
         const activeMonth = hoveredMonthPrefix && String(entry.m.label || '') === hoveredMonthPrefix;
         ctx.fillStyle = activeMonth
           ? rgba(palette.textRgb, 0.94)
-          : rgba(palette.textRgb, 0.82);
+          : rgba(palette.textRgb, 0.58);
         ctx.fillText(monthLabelFn(entry.m), entry.p.x, entry.p.y);
       }
     }

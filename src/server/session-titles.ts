@@ -1,4 +1,4 @@
-import {closeSync, existsSync, openSync, readFileSync, readSync, realpathSync, statSync} from "node:fs";
+import {closeSync, existsSync, openSync, readFileSync, readSync, realpathSync, readdirSync, statSync} from "node:fs";
 import {basename, dirname, extname, join, relative, isAbsolute, sep} from "node:path";
 import {DatabaseSync} from "node:sqlite";
 import {parseExact, type JsonObject, type ProfileStore} from "./profile.ts";
@@ -27,6 +27,11 @@ export function sessionMetadata(profile: ProfileStore, source: string, root?: st
       for (const line of existsSync(index) && statSync(index).size <= 16 * 1024 * 1024 ? readFileSync(index, "utf8").split(/\r?\n/) : []) {
         if (!line) continue;
         try { const row = JSON.parse(line); add(row.id, row.thread_name); } catch { /* ignore an incomplete line */ }
+      }
+      // The desktop state database owns renamed thread titles; the JSONL index may lag.
+      const home=dirname(root);for(const name of readdirSync(home).filter(name=>/^state_\d+\.sqlite$/.test(name)).sort().reverse().slice(0,2)){
+        const file=join(home,name);if(statSync(file).size>256*1024*1024)continue;const rel=relative(realpathSync(home),realpathSync(file));if(isAbsolute(rel)||rel.startsWith('..'))continue;
+        let db:DatabaseSync|undefined;try{db=new DatabaseSync(file,{readOnly:true});const columns=new Set(db.prepare('PRAGMA table_info(threads)').all().map(row=>row.name));if(!columns.has('id')||!columns.has('title'))continue;const cwd=columns.has('cwd')?',cwd':'';for(const row of db.prepare('SELECT id,title'+cwd+' FROM threads'+(columns.has('updated_at')?' ORDER BY updated_at ASC':'')+' LIMIT 50000').iterate())add(row.id,row.title,row.cwd);}catch{/* Optional source state cannot hide verified usage. */}finally{db?.close();}
       }
       const canonical = realpathSync(root);
       const roots = [canonical];

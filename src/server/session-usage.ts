@@ -207,7 +207,7 @@ export function aggregateSessions(
     now?: number;
     range?: [string, string];
     projectTree?: boolean;
-    metadata?: (session: string) => {title?: string; project?: string; parent?: string} | undefined;
+    metadata?: (session: string, source?: string) => {title?: string; project?: string; parent?: string} | undefined;
   },
 ): SessionUsageResult {
   const params = options.params || {},
@@ -221,19 +221,20 @@ export function aggregateSessions(
   const summary = summaryAccumulator(currency);
   const projects = new Map<string, Map<string, Bucket>>();
   const parents = new Map<string,string>();
-  const rootSession = (session: string) => {
-    const cached = parents.get(session);
+  const rootSession = (session: string,source?:string) => {
+    const identity=(source||'')+'\0'+session;
+    const cached = parents.get(identity);
     if (cached !== undefined) return cached;
     let current = session;
     const visited = new Set([current]);
     while (options.projectTree) {
-      const parent = options.metadata?.(current)?.parent;
+      const parent = options.metadata?.(current,source)?.parent;
       if (!parent) break;
       if (visited.has(parent)) return session;
       visited.add(parent);
       current = parent;
     }
-    parents.set(session,current);
+    parents.set(identity,current);
     return current;
   };
   const inheritedProjects = new Map<string,string>();
@@ -242,9 +243,9 @@ export function aggregateSessions(
   if (treeRows) {
     for (const row of treeRows) {
       if (row.local_date < start || row.local_date > end || typeof row.session !== "string") continue;
-      const id = row.session.trim(), root = rootSession(id);
-      if (id !== root) hasChildren.add(root);
-      else if (row.project && !inheritedProjects.has(root)) inheritedProjects.set(root,row.project);
+      const id = row.session.trim(), root = rootSession(id,row.source);
+      if (id !== root) hasChildren.add(row.source+'\0'+root);
+      else if (row.project && !inheritedProjects.has(row.source+'\0'+root)) inheritedProjects.set(row.source+'\0'+root,row.project);
     }
   }
   for (const sourceRow of treeRows ?? rows) {
@@ -252,15 +253,15 @@ export function aggregateSessions(
     if (typeof row.local_date !== "string" || row.local_date < start || row.local_date > end) continue;
     summary.add(row);
     const recordedSession = typeof row.session === "string" ? row.session.trim() : "";
-    const session = rootSession(recordedSession);
+    const session = rootSession(recordedSession,row.source);
     const requests = Number(row.platform_requests ?? 1);
     const sessionKey=options.scope==='overview'&&session?row.source+'\0'+session:session;
     const b = buckets.get(sessionKey) || buckets.set(sessionKey, bucket(session)).get(sessionKey)!;
     addRow(b, row, currency, requests);
     if (options.projectTree) {
-      const inherited = hasChildren.has(session);
-      const project = session ? options.metadata?.(session)?.project || (inherited ? inheritedProjects.get(session) : undefined) || row.project || "" : "";
-      if (inherited && project) inheritedProjects.set(session,project);
+      const inherited = hasChildren.has(row.source+'\0'+session);
+      const project = session ? options.metadata?.(session,row.source)?.project || (inherited ? inheritedProjects.get(row.source+'\0'+session) : undefined) || row.project || "" : "";
+      if (inherited && project) inheritedProjects.set(row.source+'\0'+session,project);
       const sessions = projects.get(project) || projects.set(project, new Map()).get(project)!;
       const entry = sessions.get(sessionKey) || sessions.set(sessionKey, bucket(session)).get(sessionKey)!;
       addRow(entry, row, currency, requests);
@@ -288,7 +289,7 @@ export function aggregateSessions(
       }));
       return {
         session: b.session,
-        title: options.metadata?.(b.session)?.title,
+        title: options.metadata?.(b.session,b.sources.size===1?[...b.sources][0]:undefined)?.title,
         unknownIdentity: b.unknownIdentity,
         sources: [...b.sources].sort(),
         agents: [...b.agents].sort(),
@@ -457,7 +458,7 @@ export function sessionUsage(
     dataVersion?: string;
     now?: number;
     projectTree?: boolean;
-    metadata?: (session: string) => {title?: string; project?: string; parent?: string} | undefined;
+    metadata?: (session: string, source?: string) => {title?: string; project?: string; parent?: string} | undefined;
   },
 ): SessionUsageResult {
   const params = options.params || {};

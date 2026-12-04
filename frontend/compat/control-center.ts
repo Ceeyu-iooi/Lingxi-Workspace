@@ -975,6 +975,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       remember();
       drawUsage(body, result);
       window.usageView.updateSessions(body,key,result.dataVersion+':'+result.priceVersion,scope!=="api"&&!result.aggregated&&result.dataSource?.kind!=="official-account");
+      window.usageView.updateHourly(body,key,result.dataVersion+':'+result.priceVersion);
       const notice = q("#usage-source-notice", root);
       if (isExtraAgent(scope) && !result.summary?.observations) {
         notice.hidden = false;
