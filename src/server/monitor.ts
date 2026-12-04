@@ -386,6 +386,10 @@ export class Monitor {
       };
     }
     if(data.valuation&&!rowsOverride)data.valuation.events=(this.cachedValuation||this.valuation!)(data.events.map(sourceUsage),data.valuation.costCurrency).map(usageView);
+    if(params.activity_today==='1'&&(rolling||data.range.end!==shanghaiDay(new Date()))){
+      const calendar=this.snapshot({...params,period:'recent-year',days:366,start_date:undefined,end_date:undefined,activity_today:undefined});
+      data.activity=calendar.activity;if(data.valuation&&calendar.valuation)data.valuation.activity=calendar.valuation.activity;
+    }
     stage('valuation');if(params.diagnostics==='1')data.performance={stages,totalMs:Math.round(performance.now()-began)};
     data.pricing = { enabled };
     if(!params.include_all)this.responseCache.put(key, data);

@@ -23,3 +23,13 @@ function Prices(){
 }
 const roots=new WeakMap<HTMLElement,Root>();
 export function mountCurrentPrices(host:HTMLElement){roots.get(host)?.unmount();host.dataset.wbReactRoot='true';const root=createRoot(host);roots.set(host,root);root.render(<Prices/>);return()=>{root.unmount();roots.delete(host);};}
+
+export async function showMatchedPrices(models:string[],range:{start:string;end:string}){
+ const w=window as any,abort=new AbortController();
+ const panel=w.WorkbenchDialogs.open({title:'模型定价匹配',size:'large',body:'<div class="model-pricing-match" aria-busy="true">正在读取所选范围的模型单价…</div>',actions:[{id:'all-prices',label:'查看全部模型价格',onClick:()=>{panel.close();void w.WorkbenchSurfaces.open('prices');return true;}}]});
+ panel.d.addEventListener('close',()=>abort.abort(),{once:true});const host=panel.body.querySelector('.model-pricing-match');
+ const escape=(text:unknown)=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+ try{const data=await api('/api/pricing/matches',{models},abort.signal);if(abort.signal.aborted)return;const columns=[['input','输入'],['output','输出'],['cached','缓存读取'],['write','写入5m'],['write1h','写入1h']];host.innerHTML='<p class="pricing-scope">'+escape(range?.start)+' → '+escape(range?.end)+' · 每百万 Token</p><div class="control-table-wrap"><table class="control-table"><thead><tr><th>模型</th><th>匹配单价</th>'+columns.map(([,label])=>'<th>'+label+'</th>').join('')+'</tr></thead><tbody>'+data.rows.map((row:any)=>'<tr><td>'+escape(row.requested)+'</td><td>'+escape(row.matched||'未匹配')+'</td>'+columns.map(([key])=>'<td>'+escape(row.quote?.[key]==null?'—':(row.currency==='USD'?'$':'￥')+row.quote[key]+'/M')+'</td>').join('')+'</tr>').join('')+(!data.rows.length?'<tr><td colspan="7">该范围没有模型用量</td></tr>':'')+'</tbody></table></div>';}
+ catch(error){if(!abort.signal.aborted)host.textContent='价格读取失败，请关闭后重试。';}
+ finally{host.setAttribute('aria-busy','false');}
+}

@@ -53,7 +53,7 @@ export function ChipSelect({ label, value, options, onChange, disabled, icon, cl
     anchorPosition.current = { left: rect.left, top: rect.top };
     panel.style.minWidth = '0';
     panel.style.maxHeight = '360px';
-    placePopup(panel, trigger.current!, Math.max(rect.width, 180));
+    placePopup(panel, trigger.current!, rect.width);
   }
   function show(start = selected) {
     if (disabled || !list.current) return;

@@ -133,7 +133,7 @@ import {modelBrand} from "../../src/shared/model-brand";
     };
   }
   const modelKey = (r) =>
-    JSON.stringify([r.provider || "", r.model || "未区分模型"]);
+    JSON.stringify([r.provider || "", r.identity || r.model || "未区分模型"]);
   const highlight = (host, key) =>
     host
       .closest(".usage-charts")
@@ -277,6 +277,12 @@ import {modelBrand} from "../../src/shared/model-brand";
       resizeFrame,
       morphFrame,
       geometry = new Map();
+    const selectedModels=new Set();
+    const section=host.closest('.control-section'),heading=section?.querySelector('.usage-chart-heading');
+    const legend=heading?document.createElement('div'):null;
+    if(legend){legend.className='usage-trend-legend';legend.setAttribute('aria-label','突出显示模型');heading.insertBefore(legend,heading.querySelector('.usage-chart-tools'));register(host,()=>legend.remove());}
+    const paintSelection=()=>{const dim=selectedModels.size>0&&selectedModels.size<keys.length;host.querySelectorAll('.usage-bar[data-model-key]').forEach(bar=>{bar.style.fill=dim&&!selectedModels.has(bar.dataset.modelKey)?'var(--usage-muted-bar,var(--line))':modelColor(bar.dataset.modelKey);});legend?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(selectedModels.has(b.dataset.modelKey))));};
+    if(legend)listen(legend,'click',event=>{const button=event.target.closest('button[data-model-key]');if(!button)return;const key=button.dataset.modelKey;if(selectedModels.has(key))selectedModels.delete(key);else selectedModels.add(key);paintSelection();});
     const valid = (r) =>
       typeof r.total === "number" && Number.isFinite(r.total) && (host.dataset.signed === "true" || r.total >= 0);
     const reset = () => {
@@ -299,7 +305,7 @@ import {modelBrand} from "../../src/shared/model-brand";
         x = layout.x(active),
         y = layout.y(row.total || 0),
         mark = svg.querySelector(".usage-crosshair");
-      mark.setAttribute("visibility", "visible");
+      mark.setAttribute("visibility", mode === "bar" ? "hidden" : "visible");
       mark.querySelector("line").setAttribute("x1", x);
       mark.querySelector("line").setAttribute("x2", x);
       mark.querySelector("circle").setAttribute("cx", x);
@@ -501,6 +507,8 @@ import {modelBrand} from "../../src/shared/model-brand";
       }
       svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
       svg.innerHTML = `<defs><linearGradient id="${clipId}-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--accent, #1683ff)" stop-opacity=".34"/><stop offset="100%" stop-color="var(--accent, #1683ff)" stop-opacity=".03"/></linearGradient><clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><rect class="usage-reveal" x="${left - 2}" y="0" width="${right - left + 4}" height="260"/></clipPath></defs><text class="usage-chart-label" x="${left}" y="16">${escape(host.dataset.axisLabel || (host.dataset.format === "rate" ? "CNY / USD" : host.dataset.metric === "cost" ? (host.dataset.currency === "USD" ? "$" : "￥") : "Token"))}</text>${ticks.map((v) => `<line class="usage-gridline" x1="${left}" x2="${right}" y1="${layout.y(v)}" y2="${layout.y(v)}"/><text class="usage-chart-label" text-anchor="end" x="${left - 8}" y="${layout.y(v) + 4}">${escape(tickLabel(v))}</text>`).join("")}<path class="usage-coordinate-axis usage-main-axis" d="M ${left} ${top - 8} V ${bottom} H ${right + 7}"/><path class="usage-axis-arrow" d="M ${left - 4} ${top - 3} L ${left} ${top - 9} L ${left + 4} ${top - 3} M ${right + 2} ${bottom - 4} L ${right + 8} ${bottom} L ${right + 2} ${bottom + 4}"/>${indices.map((i) => `<line class="usage-coordinate-axis usage-date-mark" data-base-x="${layout.x(i)}" x1="${layout.x(i)}" x2="${layout.x(i)}" y1="${bottom}" y2="${bottom + 4}"/><text class="usage-chart-label usage-date-tick" data-base-x="${layout.x(i)}" text-anchor="${i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle"}" x="${layout.x(i)}" y="${bottom + 20}">${escape(rows[i].label||String(rows[i].date).slice(5))}</text>`).join("")}<text class="usage-chart-label usage-date-axis-label" text-anchor="end" x="${right}" y="255">日期</text><g class="usage-chart-data" clip-path="url(#${clipId})">${chart}</g>${!rows.some(valid) ? '<text class="usage-chart-label usage-no-data" text-anchor="middle" x="' + (left + right) / 2 + '" y="120">' +escape(host.dataset.noDataLabel||'暂无用量')+'</text>' : ""}<g class="usage-crosshair" visibility="hidden"><line y1="${top}" y2="${bottom}"/><circle r="4"/></g>`;
+      if(legend){for(const key of [...selectedModels])if(!keys.includes(key))selectedModels.delete(key);legend.hidden=mode!=='bar';const signature=keys.join('\0');if(legend.dataset.keys!==signature){legend.innerHTML=keys.map(key=>{let name;try{name=JSON.parse(key)[1]}catch{name=key}return '<button type="button" data-model-key="'+escape(key)+'" aria-pressed="false"><i style="background:'+modelColor(key)+'"></i>'+escape(name)+'</button>'}).join('');legend.dataset.keys=signature;}paintSelection();}
+
       if (
         vertical &&
         oldGeometry.size &&
@@ -738,12 +746,13 @@ import {modelBrand} from "../../src/shared/model-brand";
     const models = new Map();
     for (const g of groups) {
       if (!(Number(g.total) > 0)) continue;
-      const key = JSON.stringify([g.provider, g.model]),
+      const key = modelKey(g),
         old = models.get(key);
       if (old) old.total = metricAdd(old.total,g.total);
       else
         models.set(key, {
           provider: g.provider,
+          identity: g.identity,
           model: g.model,
           total: g.total,
         });
@@ -807,7 +816,7 @@ import {modelBrand} from "../../src/shared/model-brand";
         .forEach((el) => el.classList.remove("is-active"));
     };
     const tip = tooltip(host, reset);
-    const group = host.closest(".usage-charts"),
+    const group = host.closest("[data-session-distribution]")?null:host.closest(".usage-charts"),
       linked = (event) => {
         host
           .querySelectorAll(".is-active")

@@ -10,14 +10,14 @@ document.addEventListener('pointermove',event=>{if(active?.contains(event.target
 document.addEventListener('pointerout',event=>{if(active?.contains(event.target as Node)&&!active.contains((event as PointerEvent).relatedTarget as Node))hide();});
 document.addEventListener('focusin',event=>{const b=(event.target as Element).closest<HTMLElement>('.wb-help');if(b)show(b);});
 document.addEventListener('focusout',event=>{if(active?.contains(event.target as Node))hide();});
-document.addEventListener('click',event=>{const b=(event.target as Element).closest<HTMLElement>('.wb-help');if(b){event.preventDefault();event.stopPropagation();if(active!==b)show(b);}});
+document.addEventListener('click',event=>{const b=(event.target as Element).closest<HTMLElement>('.wb-help');if(b){event.preventDefault();event.stopPropagation();if(b.dataset.helpAction==='prices'){hide();b.dispatchEvent(new CustomEvent('usage-prices',{bubbles:true}));return;}if(active!==b)show(b);}});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')hide();});
 window.addEventListener('resize',hide);document.addEventListener('scroll',()=>{const b=active;if(b&&document.activeElement===b)requestAnimationFrame(()=>{if(b.isConnected&&document.activeElement===b)show(b);});else hide();},true);
-const prose='.control-heading>div>p,.wb-setting-switch>span>small,.usage-agent-cost-note,.usage-quota-daily p.meta,.backup-heading>div>p,.lingxi-avatar-editor>small,.skm-inline-note';
+const prose='.control-heading>div>p,.wb-setting-switch>span>small,.usage-agent-cost-note,.usage-quota-daily p.meta,.backup-heading>div>p,.lingxi-avatar-editor>small,.skm-inline-note,.current-price-note,.current-price-table>header>div>p';
 function annotate(root:ParentNode){
  const targets=[...(root instanceof Element&&root.matches(prose)?[root]:[]),...root.querySelectorAll(prose)];
  for(const node of targets){if(node.querySelector('a,input,button')||node.getAttribute('role')||!node.textContent?.trim()||/没有可用|不可读|失败|未返回|错误|无法|暂无/.test(node.textContent))continue;const parent=node.parentElement;const heading=node.matches('.skm-inline-note')?(parent?.querySelector('h2,h3,label')||node.previousElementSibling||parent):node.previousElementSibling||parent;const text=node.textContent.trim();if(heading&&!heading.querySelector('.wb-help'))heading.append(helpButton(text));node.remove();}
- for(const number of root.querySelectorAll<HTMLElement>('.usage-stat-card>strong[title]')){const label=number.previousElementSibling;if(!label)continue;const text=number.title;let b=label.querySelector<HTMLElement>('.wb-help');if(!b){b=helpButton(text);label.append(b);}b.dataset.help=text;number.removeAttribute('title');}
+ for(const number of root.querySelectorAll<HTMLElement>('.usage-stat-card>strong[title]')){const label=number.previousElementSibling;if(!label)continue;let text=number.title;if(/^[\d,.\s]+$/.test(text)){number.removeAttribute('title');continue;}if(number.matches('[data-summary-cost]'))text='按当前单价估算，点击查看本范围模型价格。';else if(number.matches('[data-stat=active]'))text='重叠时间只算一次。';else if(number.matches('[data-stat=work]'))text='并行请求分别计时。';let b=label.querySelector<HTMLElement>('.wb-help');if(!b){b=helpButton(text);label.append(b);}b.dataset.help=text;if(number.matches('[data-summary-cost]')){b.dataset.helpAction='prices';b.setAttribute('aria-label','查看本范围模型价格');}number.removeAttribute('title');}
 }
 const pending=new Set<Element>();let queued=false;
 new MutationObserver(records=>{

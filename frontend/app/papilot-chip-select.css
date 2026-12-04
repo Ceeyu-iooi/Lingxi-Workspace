@@ -1,6 +1,6 @@
 /* Papilot ChipSelect (MIT); shared by main and independent settings windows. */
 :where(.chip-select,.select-list){--r:var(--radius-sm,6px);--r-lg:var(--radius-popover,12px);--text:var(--ink);--text-3:var(--ink-3);--bg:var(--surface);--bg-muted:var(--surface-soft);--menu-bg:var(--surface);--menu-text:var(--ink);--menu-text-3:var(--ink-3);--menu-line:var(--line);--menu-hover:var(--surface-soft);--menu-shadow:var(--elevation-popover);--ease:var(--ease-out,cubic-bezier(.2,.7,.2,1))}
-.chip-select{position:relative;display:inline-flex;align-items:center;gap:6px;height:24px;max-width:240px;min-width:0;padding:0 6px 0 8px;border:1px solid transparent;border-radius:var(--r);font-size:12px;font-weight:500;text-align:left;color:var(--text);background:var(--bg);cursor:pointer;transition:border-color .15s,background-color .15s}
+.chip-select{position:relative;display:inline-flex;align-items:center;gap:6px;height:24px;width:176px;max-width:100%;min-width:0;padding:0 6px 0 8px;border:1px solid transparent;border-radius:var(--r);font-size:12px;font-weight:500;text-align:left;color:var(--text);background:var(--bg);cursor:pointer;transition:border-color .15s,background-color .15s}
 .chip-select:hover:not(:disabled),.chip-select[aria-expanded=true]{border-color:var(--line);background-color:var(--bg)}
 .chip-select:focus-visible{outline:none;border-color:var(--accent);box-shadow:none}
 .chip-select>svg{flex:none;color:var(--text-3)}
