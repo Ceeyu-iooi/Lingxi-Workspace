@@ -1,5 +1,5 @@
 {
-  "version": "0.1.59",
+  "version": "0.1.60",
   "files": [
     {
       "file": "PRODUCT.md",
@@ -23,7 +23,7 @@
     },
     {
       "file": "TOKEN_ACCOUNTING.md",
-      "sha256": "398cf0e41cb4ccb0231ea5353b679f955eae242d405ca26fd24dcaf5ea904e13"
+      "sha256": "7742eb1b9718786a6e96d748a6fa65e7ff4322a13c708c41643d6c75d38873a2"
     },
     {
       "file": "UI_DESIGN.md",
@@ -43,7 +43,7 @@
     },
     {
       "file": "VERSION",
-      "sha256": "286efde49a317bfa3895b15a1e782bc090c5ba40f71ca0f9c6eaae470d1dfb68"
+      "sha256": "98dd682010591634781b7c8b2bd1e630eb2d868deffe1526cbb03ac09dd6b366"
     },
     {
       "file": "DESIGN.md",
@@ -75,7 +75,7 @@
     },
     {
       "file": "src/server/agents.ts",
-      "sha256": "f8af93be257e220af10cb14c48cd7182dc9ba8213a6a5af6be0b74779d1cc742"
+      "sha256": "efcccf3dedd37ae1798f3074f241cef60eff5cb568ba51d86403b607e439ff43"
     },
     {
       "file": "src/server/avatar-worker.ts",
@@ -1131,7 +1131,7 @@
     },
     {
       "file": "docs/design-coverage.json",
-      "sha256": "616a1a0034dde718d2250fb7c09b38163731c19c7760181776d0fdbbfdeb71ba"
+      "sha256": "da56e631b84adfb0f4461a5b8fc929157f3f4d512edce667c68b263fc1c92c39"
     },
     {
       "file": "docs/design-reference-audit.json",
