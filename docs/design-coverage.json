@@ -425,7 +425,7 @@
     "hourly": "removed;unsupported-request-rejected"
   },
   "usageRefinement": {
-    "toolbar": "one-row-wide;natural-wrap-narrow;actual-range-visible;no-period-scroll",
+    "toolbar": "container-width-responsive;125-percent-zoom;one-row-wide;natural-wrap-narrow;actual-range-visible;no-period-scroll",
     "models": "collapsible-families-concrete-models-keyboard;wide-wrapping-popup",
     "counts": "full-integer-rolling;wan-yi-secondary;exact-beyond-safe-integer",
     "skyline": "shared-blue-scale;scaled-hit;three-axes;plain-unknown-cells;220ms-view-transition",

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.55",
+  "version": "0.1.56",
   "files": [
     {
       "file": "PRODUCT.md",
@@ -27,7 +27,7 @@
     },
     {
       "file": "UI_DESIGN.md",
-      "sha256": "c4e0ce3589cd6704feb626f1ad2d9e52bf6dcbfd14151e68df218c78e4f27c3d"
+      "sha256": "4b5805db9f7db9cd4b7b836d64cfffce146bd2bfe4bdb574d1cbd1010b23ffdd"
     },
     {
       "file": "ARCHITECTURE.md",
@@ -43,11 +43,11 @@
     },
     {
       "file": "VERSION",
-      "sha256": "f9053f799affbb63b8aee3aae069e12943ea1e19d0d952a4449eea43c56ec94b"
+      "sha256": "d0bb6d812c4e90e51125d492f802f07ef44caa77d04b54c86f6fb6c1e2ade20e"
     },
     {
       "file": "DESIGN.md",
-      "sha256": "48b1ed02d81ad3572468f5754f2284d611d326a0aab83de312fb4864fc93c2ca"
+      "sha256": "8a823b0fbfe47282416050ceac8bac64ee24a942f451e7a8b1933b3c3504af41"
     },
     {
       "file": "start.bat",
@@ -559,7 +559,7 @@
     },
     {
       "file": "frontend/app/usage-dashboard.css",
-      "sha256": "73ff3c9fcaf2e3dd2f246a48144ec428d896f79bb9965e1c45c0abdfc99bf37c"
+      "sha256": "b228b26dc0ef9d3717e22a4c92a05d39116af6b2f6db7393e510b7cab64782f3"
     },
     {
       "file": "frontend/app/usage-skyline.ts",
@@ -1123,7 +1123,7 @@
     },
     {
       "file": "docs/design-coverage.json",
-      "sha256": "d8784bfe3310e389a34239422bea0a22931493561db7e1c268ca18ad1a4a4dfd"
+      "sha256": "214cfc380f173485846e063f8e2383db1c4e8707117624b214770d90974f6a4f"
     },
     {
       "file": "docs/design-reference-audit.json",
