@@ -1,3 +1,4 @@
+import {helpButton} from "../app/help-tooltip";
 // @ts-nocheck
 import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/local-agent-sources.ts";
 // Compatibility controller: retain the validated interactions during the React migration.
@@ -903,7 +904,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       )
       .join(
         "",
-      )}</select></label><label class="usage-source-slot"><span id="usage-source-label">来源</span><select id="usage-source"><option value="">全部</option></select><span class="usage-account-select" hidden><img class="usage-provider-logo" alt="" hidden><select id="usage-account"><option value="">选择连接</option></select></span></label>${["provider", "model", "project"].map((k) => `<label>${{ provider: "服务商", model: "模型", project: "工作区" }[k]}<select id="usage-${k}"><option value="">全部</option></select></label>`).join("")}</div><p id="usage-source-notice" class="usage-source-notice" role="status" hidden></p><div id="usage-body"></div><section class="control-section usage-connect"><label class="control-field">日志目录<input id="codex-path"></label><div class="control-actions">${button("连接日志", "codex-connect", false)}${button("断开", "codex-disconnect")}</div><p id="usage-sync-result" class="meta"></p></section></div>`;
+      )}</select></label><label class="usage-source-slot"><span id="usage-source-label">来源</span><select id="usage-source"><option value="">全部</option></select><span class="usage-account-select" hidden><img class="usage-provider-logo" alt="" hidden><select id="usage-account"><option value="">选择连接</option></select></span></label>${["provider", "model", "project"].map((k) => `<label>${{ provider: "服务商", model: "模型", project: "工作区" }[k]}<select id="usage-${k}"><option value="">全部</option></select></label>`).join("")}</div><p id="usage-source-notice" class="usage-source-notice" role="status" hidden></p><div id="usage-body"></div><section class="control-section usage-connect"><label class="control-field">日志目录<input id="codex-path"></label><div class="control-actions">${button("连接日志", "codex-connect", false)}${button("断开", "codex-disconnect")}<span id="usage-sync-result" class="meta"></span></div></section></div>`;
     const body = q("#usage-body", root),
       accounts = q("#usage-accounts", root);
     window.usageView.init(body);
@@ -1372,6 +1373,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         if(current?.status==='collecting')note.textContent='正在自动读取日志，已出现的用量会继续补齐历史…';
         else if(current?.status==='error')note.textContent=current.error;
         else if(current?.status==='ready')note.textContent=current.error||'已自动同步 '+new Date(current.syncedAt).toLocaleTimeString();
+        if(note.textContent&&current?.status!=='error'){const text=note.textContent;note.replaceChildren(helpButton(text));}
         // Keep the previous snapshot so update() can avoid repainting an
         // unchanged result. request() still fetches the latest data.
         if(changed||Date.now()-snapshotAt>=60000){snapshotAt=Date.now();request(true);}

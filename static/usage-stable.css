@@ -23,7 +23,7 @@
 .usage-stable .usage-table-tools select{width:160px;max-width:100%;box-sizing:border-box;min-width:0}
 .usage-stable .usage-table-tools [data-table-count]{min-width:50px;white-space:nowrap;font-size:11px;color:var(--ink-2)}
 .usage-stable .usage-table-panel .control-table-wrap{flex:1;min-height:0;scrollbar-gutter:stable;overflow:auto}
-.usage-stable .usage-connect{height:148px;box-sizing:border-box}
+.usage-stable .usage-connect{height:auto;box-sizing:border-box;display:grid;gap:12px;padding:18px}.usage-connect .control-field{margin:0}.usage-connect .control-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.usage-connect #usage-sync-result{margin:0;display:inline-flex;align-items:center}
 .usage-stable #usage-sync-result{height:24px;line-height:24px;overflow:auto;white-space:nowrap;margin:4px 0 0}
 .usage-stable .usage-updated{height:20px;line-height:20px;white-space:nowrap}
 @media(max-width:1100px){}
@@ -134,7 +134,7 @@
 .usage-stable .usage-tabs .usage-manage-button{margin:0 0 7px auto;min-width:0;height:34px;border:0;border-radius:10px;padding:7px 12px;color:var(--ink);background:var(--color-hover);font-size:12px;white-space:nowrap;flex:none}
 .usage-stable .usage-tabs .usage-manage-button:hover{color:var(--color-usage-chart-1);background:color-mix(in srgb,var(--color-usage-chart-1) 12%,var(--color-card))}
 .usage-stable .usage-pie-heading,.usage-stable .usage-chart-heading{display:flex;align-items:center;justify-content:space-between;min-height:34px;gap:12px;flex-wrap:nowrap}
-.usage-stable .usage-pie-heading h3,.usage-stable .usage-chart-heading h3{margin:0 auto 0 0;flex:1;min-width:0}
+.usage-stable .usage-pie-heading h3{margin:0 auto 0 0;flex:1;min-width:0}.usage-stable .usage-chart-heading h3{margin:0;flex:0 0 auto;min-width:0}
 .usage-stable .usage-chart-tools{display:flex;align-items:center;gap:6px;flex:none}
 .usage-stable .usage-chart-tools .btn{width:34px;min-width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:10px;flex:none}
 .usage-stable .usage-chart-tools svg{width:20px;height:20px}.usage-stable .usage-chart-tools .usage-money-toggle{font-size:18px;line-height:1}.usage-stable .usage-table-tools select{appearance:none;background-color:var(--color-card);color:var(--ink);border:1px solid var(--line);border-radius:13px;min-height:36px;padding:7px 32px 7px 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='m6 9 6 6 6-6' stroke='%236b7280' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px;background-position:right 12px center}

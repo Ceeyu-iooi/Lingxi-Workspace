@@ -192,7 +192,7 @@
 .usage-bar.is-active{filter:brightness(1.13);stroke:var(--color-card);stroke-width:1}
 .usage-bar:focus-visible{stroke:var(--ink);stroke-width:2}
 .usage-chart-heading{gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.usage-chart-heading h3{flex:1;margin:0;font-size:14px}
+.usage-chart-heading h3{flex:0 0 auto;margin:0;font-size:14px}
 .usage-chart-mode,.usage-chart-range{display:flex;gap:6px;align-items:center;color:var(--ink-2);font-size:12px}
 .usage-chart-heading select{padding:5px 7px;max-width:125px;font-size:12px}
 @media(prefers-reduced-motion:reduce){.usage-bar{transition:none}}

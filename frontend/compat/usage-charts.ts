@@ -53,7 +53,7 @@ import {modelBrand} from "../../src/shared/model-brand";
     );
   };
   const value = (host, n) =>
-    host.dataset.format === "rate"
+    host.dataset.format === "percent" ? Number(n).toFixed(1)+"%" : host.dataset.format === "rate"
       ? Number(n).toFixed(6)
       : host.dataset.format === "decimal"
         ? Number(n).toLocaleString('en-US',{maximumSignificantDigits:10})
@@ -61,7 +61,7 @@ import {modelBrand} from "../../src/shared/model-brand";
         ? money(n, host.dataset.currency)
         : num(n);
   const unit = (host) =>
-    host.dataset.unit || (host.dataset.metric === "cost" ? "" : " Token");
+    host.dataset.format === "percent" ? "" : host.dataset.unit || (host.dataset.metric === "cost" ? "" : " Token");
   const updates = new WeakMap();
   const cleanups = new WeakMap(),
     hosts = new Set();
@@ -298,6 +298,8 @@ import {modelBrand} from "../../src/shared/model-brand";
     };
     const tip = tooltip(host, reset);
     svg.setAttribute("aria-describedby", tip.id);
+    if(legend){const showOther=event=>{const button=event.target.closest('[data-other-models]');if(!button)return;const rest=JSON.parse(button.dataset.keys||'[]'),rect=button.getBoundingClientRect();tip.show({primary:'其他 '+rest.length+' 个模型',rows:rest.map(key=>({label:JSON.parse(key)[1],value:'',color:modelColor(key)}))},event.clientX??rect.right,event.clientY??rect.top);};listen(legend,'pointerover',showOther);listen(legend,'focusin',showOther);listen(legend,'pointerleave',()=>tip.hide());listen(legend,'focusout',()=>tip.hide());}
+
     const show = (index, clientX, clientY, segment) => {
       if (!rows.length) return;
       active = Math.max(0, Math.min(rows.length - 1, index));
@@ -325,6 +327,7 @@ import {modelBrand} from "../../src/shared/model-brand";
         : `${row.date}\n${host.dataset.experimental === "true" ? "该日等价值未知" : "平台未返回该日" + (host.dataset.metric === "cost" ? "费用" : "用量")}`;
       const suffix = host.dataset.axisInset === "fixed" ? "" : unit(host);
       const detailRows = segment ? [{ label: segment.dataset.model, value: value(host, Number(segment.dataset.total)) + suffix, color: segment.getAttribute("fill") || "#2563EB" }] : (row.models || []).slice().sort((a,b)=>b.total-a.total || modelKey(a).localeCompare(modelKey(b))).map(m=>({ label:m.model, value:m.total==null?"未知":(m.exactTotal?full(m.exactTotal):value(host,m.total))+suffix, color:modelColor(modelKey(m)) }));
+      if(row.note)detailRows.push({label:row.note,value:'',color:''});
       const exact=row.exactTotal?full(row.exactTotal):value(host,row.total);
       if(host.dataset.axisInset!=='fixed'&&host.dataset.metric==='cost'&&row.provided===false)detailRows.push({label:'范围',value:'仅显示已知金额，缺价部分未计入',color:''});
       tip.show({primary:valid(row)?(row.provided===false?'已知 ':'')+exact+suffix:host.dataset.emptyLabel||"未返回",date:row.caption||row.date,rows:detailRows}, clientX ?? screen.x, clientY ?? screen.y);
@@ -507,7 +510,15 @@ import {modelBrand} from "../../src/shared/model-brand";
       }
       svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
       svg.innerHTML = `<defs><linearGradient id="${clipId}-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--accent, #1683ff)" stop-opacity=".34"/><stop offset="100%" stop-color="var(--accent, #1683ff)" stop-opacity=".03"/></linearGradient><clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><rect class="usage-reveal" x="${left - 2}" y="0" width="${right - left + 4}" height="260"/></clipPath></defs><text class="usage-chart-label" x="${left}" y="16">${escape(host.dataset.axisLabel || (host.dataset.format === "rate" ? "CNY / USD" : host.dataset.metric === "cost" ? (host.dataset.currency === "USD" ? "$" : "￥") : "Token"))}</text>${ticks.map((v) => `<line class="usage-gridline" x1="${left}" x2="${right}" y1="${layout.y(v)}" y2="${layout.y(v)}"/><text class="usage-chart-label" text-anchor="end" x="${left - 8}" y="${layout.y(v) + 4}">${escape(tickLabel(v))}</text>`).join("")}<path class="usage-coordinate-axis usage-main-axis" d="M ${left} ${top - 8} V ${bottom} H ${right + 7}"/><path class="usage-axis-arrow" d="M ${left - 4} ${top - 3} L ${left} ${top - 9} L ${left + 4} ${top - 3} M ${right + 2} ${bottom - 4} L ${right + 8} ${bottom} L ${right + 2} ${bottom + 4}"/>${indices.map((i) => `<line class="usage-coordinate-axis usage-date-mark" data-base-x="${layout.x(i)}" x1="${layout.x(i)}" x2="${layout.x(i)}" y1="${bottom}" y2="${bottom + 4}"/><text class="usage-chart-label usage-date-tick" data-base-x="${layout.x(i)}" text-anchor="${i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle"}" x="${layout.x(i)}" y="${bottom + 20}">${escape(rows[i].label||String(rows[i].date).slice(5))}</text>`).join("")}<text class="usage-chart-label usage-date-axis-label" text-anchor="end" x="${right}" y="255">日期</text><g class="usage-chart-data" clip-path="url(#${clipId})">${chart}</g>${!rows.some(valid) ? '<text class="usage-chart-label usage-no-data" text-anchor="middle" x="' + (left + right) / 2 + '" y="120">' +escape(host.dataset.noDataLabel||'暂无用量')+'</text>' : ""}<g class="usage-crosshair" visibility="hidden"><line y1="${top}" y2="${bottom}"/><circle r="4"/></g>`;
-      if(legend){for(const key of [...selectedModels])if(!keys.includes(key))selectedModels.delete(key);legend.hidden=mode!=='bar';const signature=keys.join('\0');if(legend.dataset.keys!==signature){legend.innerHTML=keys.map(key=>{let name;try{name=JSON.parse(key)[1]}catch{name=key}return '<button type="button" data-model-key="'+escape(key)+'" aria-pressed="false"><i style="background:'+modelColor(key)+'"></i>'+escape(name)+'</button>'}).join('');legend.dataset.keys=signature;}paintSelection();}
+      if(legend){
+        for(const key of [...selectedModels])if(!keys.includes(key))selectedModels.delete(key);legend.hidden=mode!=='bar';
+        const totals=new Map(keys.map(key=>[key,metricSum(rows.flatMap(row=>(row.models||[]).filter(model=>modelKey(model)===key).map(model=>model.total||0)))]));
+        const ranked=[...keys].sort((a,b)=>metricCompare(totals.get(b),totals.get(a))||a.localeCompare(b));
+        legend.innerHTML=ranked.map(key=>{let name;try{name=JSON.parse(key)[1]}catch{name=key}return '<button type="button" data-model-key="'+escape(key)+'" aria-pressed="false"><i style="background:'+modelColor(key)+'"></i>'+escape(name)+'</button>'}).join('')+'<button type="button" data-other-models hidden>其他</button>';
+        const all=[...legend.querySelectorAll('[data-model-key]')],other=legend.querySelector('[data-other-models]'),available=legend.getBoundingClientRect().width,gap=6*(legend.getBoundingClientRect().width/Math.max(1,legend.clientWidth));let used=0,visible=0;
+        for(const button of all){const size=button.getBoundingClientRect().width+gap;if(used+size+(visible<all.length-1?64:0)>available)break;used+=size;visible++;}
+        all.forEach((button,index)=>button.hidden=index>=visible);other.hidden=visible===all.length;other.dataset.keys=JSON.stringify(ranked.slice(visible));paintSelection();
+      }
 
       if (
         vertical &&
@@ -781,7 +792,7 @@ import {modelBrand} from "../../src/shared/model-brand";
     return rows
       .map(
         (r, i) =>
-          `<div data-pie-legend="${i}" tabindex="0" role="button" aria-label="${escape(r.model)} ${value(host, r.total)}${unit(host)}"><span class="usage-model-name"><i class="brand-dot" style="background:${r.color}"></i>${escape(r.model)}<small>${escape(r.provider)}</small></span><span class="usage-model-bar"><i style="background:${r.color};--model-width:${(r.total / max) * 100}%"></i></span><span class="usage-model-value"><b>${value(host, r.total)}</b><small>${((r.total / total) * 100).toFixed(1)}%</small></span></div>`,
+          `<div data-pie-legend="${i}" tabindex="0" role="button" aria-label="${escape(r.model)} ${value(host, r.total)}${unit(host)}"><span class="usage-model-name"><i class="brand-dot" style="background:${r.color}"></i><span class="usage-model-label">${escape(r.model)}</span><small class="usage-model-provider">${escape(r.provider)}</small></span><span class="usage-model-bar"><i style="background:${r.color};--model-width:${(r.total / max) * 100}%"></i></span><span class="usage-model-value"><b>${value(host, r.total)}</b></span><span class="usage-model-percent">${((r.total / total) * 100).toFixed(1)}%</span></div>`,
       )
       .join("");
   }

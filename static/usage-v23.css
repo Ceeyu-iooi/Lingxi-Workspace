@@ -12,8 +12,8 @@
 .usage-model-tag em { display:grid; place-items:center; width:20px; height:20px; border-radius:6px; font-style:normal; font-size:10px; font-weight:700; letter-spacing:-.02em; color:var(--brand-strong,var(--accent)); background:color-mix(in srgb,var(--brand,var(--accent)) 14%,transparent); border:1px solid color-mix(in srgb,var(--brand,var(--accent)) 26%,transparent) }
 .usage-model-cell { display:flex; align-items:center; gap:2px; min-width:0 }
 .usage-model-cell>span { min-width:0 }
-.usage-legend .usage-model-name { display:flex; align-items:center; gap:2px; flex-wrap:wrap }
-.usage-legend .usage-model-name .brand-dot { margin-right:5px }
+
+
 /* module titles get the same green dot as the taskbar panel */
 :is(.usage-stable,.usage-surface,.usage-view,.control-surface,.overview-board) :is(.control-section>h3,.control-section>.section-title>h3,.section-title>h3,h3.module-title):not(.no-dot)::before { content:""; display:inline-block; width:7px; height:7px; margin-right:8px; border-radius:50%; background:linear-gradient(135deg,#34d399,#10b981); vertical-align:1px; flex:none }
 /* press feedback for every button inside the usage surfaces */

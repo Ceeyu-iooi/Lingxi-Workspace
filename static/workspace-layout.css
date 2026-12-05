@@ -72,9 +72,9 @@
 .usage-stable :is([data-usage-table],[data-usage-sessions]) .control-table-wrap{flex:0 1 auto;max-height:340px;border-radius:9px;border:1px solid var(--line)}
 .usage-stable :is([data-usage-table],[data-usage-sessions]) .control-table{border-collapse:separate;border-spacing:0}
 .usage-stable :is([data-usage-table],[data-usage-sessions]) thead th{position:sticky;top:0;z-index:2;padding:0;background:var(--surface);box-shadow:inset 0 -1px var(--line)}
-.usage-stable :is([data-usage-table],[data-usage-sessions]) thead button{display:flex;align-items:center;gap:6px;min-width:max-content;width:100%;min-height:42px;padding:8px 12px;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.usage-stable :is([data-usage-table],[data-usage-sessions]) thead [aria-sort]:not([aria-sort=none]) button{color:var(--accent-text);text-decoration:underline;text-underline-offset:4px}
-.usage-stable :is([data-usage-table],[data-usage-sessions]) thead button:hover{text-decoration:underline;text-underline-offset:4px}
+.usage-stable :is([data-usage-table],[data-usage-sessions]) thead button{display:flex;align-items:center;gap:7px;min-width:max-content;width:100%;min-height:30px;padding:0;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.usage-stable :is([data-usage-table],[data-usage-sessions]) thead [aria-sort]:not([aria-sort=none]) button{color:var(--accent-text);text-decoration:none}
+.usage-stable :is([data-usage-table],[data-usage-sessions]) thead button:hover{text-decoration:none}
 .usage-stable .usage-session-toggle{display:flex;align-items:center;gap:6px;width:100%;min-width:0;padding:4px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}
 .usage-session-toggle span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .usage-session-toggle[aria-expanded=true] span:first-child{rotate:90deg}

@@ -27,7 +27,7 @@
 
   /** @type {Record<string, { yaw: number, pitch: number, zoom: number, panX: number, panY: number }>} */
   const CAMERA_PRESETS = {
-    iso: { yaw: 0.26, pitch: 0.54, zoom: 1.0, panX: 0, panY: 0 },
+    iso: { yaw: 0.13, pitch: 0.54, zoom: 1.0, panX: 0, panY: 0 },
     skyline: { yaw: 0.22, pitch: 0.26, zoom: 1.12, panX: 0, panY: 0 },
     top: { yaw: 0.04, pitch: 1.24, zoom: 1.0, panX: 0, panY: 0 }
   };
@@ -182,21 +182,12 @@
     }
 
     const padX = Math.min(20, width * 0.04);
-    const padTop = Math.min(14, height * 0.06);
+    const padTop = Math.min(32, height * 0.12);
     const padBot = Math.min(30, height * 0.11);
     const availW = Math.max(40, width - padX * 2);
     const availH = Math.max(40, height - padTop - padBot);
-    const maxAbsX = Math.max(Math.abs(minX), Math.abs(maxX));
-    const maxAbsY = Math.max(Math.abs(minY), Math.abs(maxY));
-    const baseScale = Math.min(
-      (availW * 0.5) / Math.max(1e-6, maxAbsX),
-      (availH * 0.5) / Math.max(1e-6, maxAbsY)
-    );
-    const fit = {
-      cx: width * 0.5,
-      cy: padTop + availH * 0.5,
-      baseScale
-    };
+    const baseScale=Math.min(availW/Math.max(1e-6,maxX-minX),availH/Math.max(1e-6,maxY-minY));
+    const fit={cx:padX+(availW-(maxX-minX)*baseScale)/2-minX*baseScale,cy:padTop+(availH-(maxY-minY)*baseScale)/2-minY*baseScale,baseScale};
     cachedHeroFit = { key, fit };
     return fit;
   }
@@ -963,12 +954,13 @@
       lastPaintedTargets = paintedTargets;
 
       // Three axes use the exact projection and camera used by the bars.
-      const label=(text,x,y)=>{const w=ctx.measureText(text).width;if(x<8||x+w>width-8||y<14||y>height-10)return;ctx.fillText(text,x,y);};
-      ctx.strokeStyle=rgba(palette.textRgb,.28);ctx.fillStyle=rgba(palette.textRgb,.58);ctx.lineWidth=1;ctx.font='12px '+(doc.defaultView?.getComputedStyle?.(hostEl)?.fontFamily||'sans-serif');ctx.textAlign='left';
+      const occupied=[];
+      const label=(text,x,y,align='left')=>{const w=ctx.measureText(text).width,left=align==='right'?x-w:align==='center'?x-w/2:x,box={x:left-3,y:y-10,w:w+6,h:15};if(left<8||left+w>width-8||y<14||y>height-10||occupied.some(b=>box.x<b.x+b.w&&box.x+box.w>b.x&&box.y<b.y+b.h&&box.y+box.h>b.y))return;occupied.push(box);ctx.textAlign=align;ctx.fillText(text,x,y);};
+      ctx.strokeStyle=rgba(palette.textRgb,.22);ctx.fillStyle=rgba(palette.textRgb,.64);ctx.lineWidth=.8;ctx.font='11px '+(doc.defaultView?.getComputedStyle?.(hostEl)?.fontFamily||'sans-serif');ctx.textAlign='left';
       const origin=projectPoint(bx0,0,bz0,camera,viewport);
-      for(const [x,y,z,label] of [[bx1,0,bz0,'日期'],[bx0,0,bz1,'星期'],[bx0,MAX_H,bz0,axisTitle]]){const p=projectPoint(x,y,z,camera,viewport);ctx.beginPath();ctx.moveTo(origin.x,origin.y);ctx.lineTo(p.x,p.y);ctx.stroke();if(p.x>=8&&p.x<width-70&&p.y>=20&&p.y<height-12)ctx.fillText(label,p.x+6,p.y-6);}
-      for(const ratio of [0,.5,1]){const y=ratio?MIN_H+Math.pow(ratio,.65)*(MAX_H-MIN_H):0,p=projectPoint(bx0,y,bz0,camera,viewport);label(axisFormat(axisMax*ratio),p.x+6,p.y+4);}
-      const weekdays=['一','二','三','四','五','六','日'];for(let i=0;i<7;i++){const p=projectPoint(bx1,0,i-3,camera,viewport);label(weekdays[i],p.x+6,p.y);}
+      for(const [x,y,z,title] of [[bx1,0,bz0,'日期'],[bx0,0,bz1,'星期'],[bx0,MAX_H,bz0,axisTitle]]){const p=projectPoint(x,y,z,camera,viewport);ctx.beginPath();ctx.moveTo(origin.x,origin.y);ctx.lineTo(p.x,p.y);ctx.stroke();label(title,p.x+6,p.y-14);}
+      for(const ratio of [0,.5,1]){const y=ratio?MIN_H+Math.pow(ratio,.65)*(MAX_H-MIN_H):0,p=projectPoint(bx0,y,bz0,camera,viewport);label(axisFormat(axisMax*ratio),p.x-7,p.y+4,'right');}
+      const weekdays=['一','二','三','四','五','六','日'];for(let i=0;i<7;i++){const p=projectPoint(bx0,0,i-3,camera,viewport);label(weekdays[i],p.x-8,p.y+4,'right');}
       // 3. Dynamic Floor Month Labels along whichever Z edge sits lower/closer on screen
       const midPlusZ = projectPoint(0, 0, bz1 + 0.85, camera, viewport);
       const midMinusZ = projectPoint(0, 0, bz0 - 0.85, camera, viewport);
@@ -997,7 +989,7 @@
         ctx.fillStyle = activeMonth
           ? rgba(palette.textRgb, 0.94)
           : rgba(palette.textRgb, 0.58);
-        ctx.fillText(monthLabelFn(entry.m), entry.p.x, entry.p.y);
+        label(monthLabelFn(entry.m), entry.p.x, entry.p.y,'center');
       }
     }
 

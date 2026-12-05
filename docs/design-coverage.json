@@ -1,5 +1,5 @@
 {
-  "version": "0.1.60",
+  "version": "0.1.61",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -428,16 +428,16 @@
     "toolbar": "equal-width-flat-rounded-segments;no-selected-swell;container-responsive;three-columns-phone",
     "models": "collapsible-families-concrete-models-keyboard;wide-wrapping-popup",
     "counts": "280ms-numeric-interpolation;full-integer;wan-yi-secondary;red-two-decimal-USD;unsafe-integer-exact",
-    "skyline": "historical-purple;offscreen-label-culling;readable-three-axes;260ms-snapshot-transition",
+    "skyline": "230-290px-projection-bounds-fit;light-axes-collision-labels;offscreen-cull",
     "annotations": "top-right-pointer;viewport-fallback;no-help-cursor-or-native-title",
     "updates": "36px-circle-icon",
-    "distribution": "single-tool-metric-switch;two-column-legends;authorized-session-titles",
+    "distribution": "session-project-switch;real-sidebar-name-before-index;no-prompt-label;provider-second-line;separate-value-percent-columns",
     "settings": "Papilot-agent-card-grid;real-path-detection;expand-path;serial-autosave",
     "activity": "today-anchored-year;independent-date-filter;retains-agent-model-project",
-    "account": "equal-height-155deg-upper-5h-lower-week;adjacent-red-quota-blue-reset;official-subscription-reset-detail",
-    "trend": "bar-no-crosshair;additive-model-legend;dim-nonselected",
+    "account": "asymmetric-132-192deg-rounded-glass-arcs;layered-account;shared-percent-bar-chart;live-read-dialog",
+    "trend": "ranked-single-line-legend;overflow-other-tooltip;scoped-main-chart;no-bar-crosshair",
     "pricing": "scoped-match-dialog;all-prices-original-surface",
-    "taskbar": "preview-pointer-keyboard-reorder;cross-window-cancel;shared-svg;no-provider;stacked-no-crosshair",
+    "taskbar": "preview-only-sort;fixed-drop-slots;return-origin-restores;cross-window-cancel;no-checklists-or-zoom-reset",
     "hourly": "weekday-24hours;filtered-exact-tokens-prepared-cost-real-interval-union"
   }
 }

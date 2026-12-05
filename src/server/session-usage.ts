@@ -395,7 +395,9 @@ export function aggregateSessions(
     sessions: options.projectTree ? [] : sessionRows.slice(0, limit),
     ...(options.projectTree ? {projects: [...projects].map(([project, group]) => {
       let total = 0n, fullTotal = 0n, unknown = false, fullUnknown = false, requests = 0, lastAt = "", input = 0n, cached = 0n, measured = 0;
+      const projectCosts=new Map<string,ExactSum>();let pricedRequests=0,unpricedRequests=0;
       for (const b of group.values()) {
+        for(const [code,sum] of b.costs){if(!projectCosts.has(code))projectCosts.set(code,new ExactSum());projectCosts.get(code)!.add(sum.result());}pricedRequests+=b.pricedRequests;unpricedRequests+=b.unpricedRequests;
         total += b.total ?? 0n;
         fullTotal += b.fullTotal ?? 0n; fullUnknown ||= b.unknown.fullTotal > 0;
         unknown ||= b.unknown.total > 0;
@@ -405,7 +407,7 @@ export function aggregateSessions(
         cached += b.rateCached;
         measured += b.rateRows;
       }
-      return {project, total: countOut(unknown ? null : total), fullTotal: countOut(fullUnknown ? null : fullTotal), requests, lastAt: lastAt || null,
+      return {project, costs:[...projectCosts].map(([currency,sum])=>({currency,amount:sum.result(),pricedRequests,unpricedRequests})), total: countOut(unknown ? null : total), fullTotal: countOut(fullUnknown ? null : fullTotal), requests, lastAt: lastAt || null,
         cacheHitRate: input > 0n ? Math.min(1, Number(cached) / Number(input)) : null,
         cacheCoverage: requests ? measured / requests : null, sessions: [...group.values()].map(toRow).sort(compare).map(row => {
           const {session,title,unknownIdentity,total,fullTotal,requests,cacheHitRate,cacheCoverage,lastAt} = row;
