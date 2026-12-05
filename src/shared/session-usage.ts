@@ -106,7 +106,7 @@ export interface SessionUsageResult {
   /** Aggregate over all sessions in range, before any UI-side page limit. */
   summary: SessionUsageGroupSummary;
   projects?: {
-    project: string; total: Count; fullTotal?: Count; requests: number; lastAt: string | null;
+    project: string; total: Count; fullTotal?: Count; requests: number; lastAt: string | null; costs: SessionUsageCost[];
     cacheHitRate: number | null; cacheCoverage: number | null; sessions: ProjectSession[];
   }[];
   /** One bucket per source/session, independent of workspace tree duplication. */

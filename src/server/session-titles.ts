@@ -1,16 +1,21 @@
 import {closeSync, existsSync, openSync, readFileSync, readSync, realpathSync, readdirSync, statSync} from "node:fs";
 import {basename, dirname, extname, join, relative, isAbsolute, sep} from "node:path";
 import {DatabaseSync} from "node:sqlite";
-import {parseExact, type JsonObject, type ProfileStore} from "./profile.ts";
+import {hash, parseExact, type JsonObject, type ProfileStore} from "./profile.ts";
 
 const codexHeaders = new Map<string, {offset: number; session?: string; parent?: string; project?: string}>();
 
 /** Only explicit source titles. Session prompts and stable IDs are never used as labels. */
+export function sessionDisplayName(value: unknown): string | undefined {
+ if(typeof value!=="string")return;const text=value.trim();
+ if(!text||text.length>180||/[\r\n]/.test(text)||/^(?:#|<|\[?Image|Files mentioned|My request|[A-Z]:[\\/]|\/)/i.test(text)||/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(text))return;
+ return text;
+}
 export function sessionMetadata(profile: ProfileStore, source: string, root?: string) {
   const titles = new Map<string, {title?: string; project?: string; parent?: string}>();
   const add = (id: unknown, title: unknown, project?: unknown) => {
     if (typeof id !== "string" || !id) return;
-    const name = typeof title === "string" ? title.trim().slice(0, 300) : "";
+    const name = sessionDisplayName(title) || "";
     const directory = typeof project === "string" ? project.trim() : "";
     if (name || directory) titles.set(id, {title: name || undefined, project: directory || undefined});
   };
@@ -23,16 +28,14 @@ export function sessionMetadata(profile: ProfileStore, source: string, root?: st
         add(meta.session, meta.title);
       }
     } else if (source === "codex") {
-      const index = join(dirname(root), "session_index.jsonl");
-      for (const line of existsSync(index) && statSync(index).size <= 16 * 1024 * 1024 ? readFileSync(index, "utf8").split(/\r?\n/) : []) {
-        if (!line) continue;
-        try { const row = JSON.parse(line); add(row.id, row.thread_name); } catch { /* ignore an incomplete line */ }
-      }
-      // The desktop state database owns renamed thread titles; the JSONL index may lag.
-      const home=dirname(root);for(const name of readdirSync(home).filter(name=>/^state_\d+\.sqlite$/.test(name)).sort().reverse().slice(0,2)){
+      const home=dirname(root), named=new Set<string>(),firstMessages=new Map<string,string>();
+      // Codex keeps the sidebar name separately from its first-message title.
+      for(const name of readdirSync(home).filter(name=>/^state_\d+\.sqlite$/.test(name)).sort((a,b)=>Number(a.match(/\d+/)?.[0])-Number(b.match(/\d+/)?.[0])).slice(-2)){
         const file=join(home,name);if(statSync(file).size>256*1024*1024)continue;const rel=relative(realpathSync(home),realpathSync(file));if(isAbsolute(rel)||rel.startsWith('..'))continue;
-        let db:DatabaseSync|undefined;try{db=new DatabaseSync(file,{readOnly:true});const columns=new Set(db.prepare('PRAGMA table_info(threads)').all().map(row=>row.name));if(!columns.has('id')||!columns.has('title'))continue;const cwd=columns.has('cwd')?',cwd':'';for(const row of db.prepare('SELECT id,title'+cwd+' FROM threads'+(columns.has('updated_at')?' ORDER BY updated_at ASC':'')+' LIMIT 50000').iterate())add(row.id,row.title,row.cwd);}catch{/* Optional source state cannot hide verified usage. */}finally{db?.close();}
+        let db:DatabaseSync|undefined;try{db=new DatabaseSync(file,{readOnly:true});const columns=new Set(db.prepare('PRAGMA table_info(threads)').all().map(row=>row.name));if(!columns.has('id')||!columns.has('title'))continue;const fields=['id','title','name','first_user_message','cwd'].filter(key=>columns.has(key));for(const row of db.prepare('SELECT '+fields.join(',')+' FROM threads LIMIT 50000').iterate()){if(typeof row.first_user_message==='string')firstMessages.set(String(row.id),hash(row.first_user_message.trim()));const explicit=sessionDisplayName(row.name),fallback=row.title!==row.first_user_message?sessionDisplayName(row.title):undefined;add(row.id,explicit||fallback,row.cwd);if(explicit)named.add(String(row.id));}}catch{/* Optional source metadata cannot hide verified usage. */}finally{db?.close();}
       }
+      const index=join(home,'session_index.jsonl');
+      for(const line of existsSync(index)&&statSync(index).size<=16*1024*1024?readFileSync(index,'utf8').split(/\r?\n/):[]){try{const row=JSON.parse(line),title=sessionDisplayName(row.thread_name);if(title&&!named.has(row.id)&&firstMessages.get(row.id)!==hash(title))titles.set(row.id,{...titles.get(row.id),title});}catch{/* Ignore incomplete index lines. */}}
       const canonical = realpathSync(root);
       const roots = [canonical];
       if (["sessions","archived_sessions"].includes(basename(canonical))) {

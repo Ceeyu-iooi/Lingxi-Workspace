@@ -71,4 +71,6 @@
 
 用量账户组合与独立日耗由usage-accounts/usage-view持有；趋势图例与模型/会话饼图共用usage-charts，身份与显示名分离。会话shares直接使用同一聚合桶，价版参与前后端缓存键。费用问号经current-prices-host按需打开范围匹配弹窗；所有价格进入原CurrentPrices页。任务栏图表修正样式在desktop/taskbar-charts.css，经floating构建入口消费；下拉复用ChipSelect，触发器与列表等宽。
 
-额度弧形由frontend/app/quota-arcs.ts共享至主站与浅深预览；usage-accounts负责真实额度及订阅渲染。分时聚合由src/server/hourly-activity.ts与usage-activity.ts分别提供精确用量和明确区间并集，usage-view按筛选与版本懒加载。模型和会话图例使用名称/数值两列，会话从授权元数据取名称，不显示ID；模型价表表头与数值列统一右对齐。任务栏工具栏复用SVG图标，仅保留本地工具；taskbar-settings预览内拖动排序并在跨窗口更新时取消旧拖动。
+额度弧形由frontend/app/quota-arcs.ts共享至主站与浅深预览；usage-accounts负责真实额度及订阅渲染。分时聚合由src/server/hourly-activity.ts与usage-activity.ts分别提供精确用量和明确区间并集，usage-view按筛选与版本懒加载。模型和会话图例使用名称/数值/百分比三列，供应商位于名称第二行，会话从授权元数据取名称，不显示ID；模型价表表头与数值列统一右对齐。任务栏工具栏复用SVG图标，仅保留本地工具；taskbar-settings预览内拖动排序并在跨窗口更新时取消旧拖动。
+
+会话元数据职责在session-titles.ts：name优先，索引次之，所有回退拒绝已知首条原文；不改写外部源。session-usage.ts复用筛选桶与ExactSum提供项目费用；完整路径只作分组身份，前端呈现末级名称。共享usage-charts.ts提供额度柱状、百分比轴、单行模型图例与溢出提示；主趋势选择器限定usage-charts，避免修改额度图。预览拖动以开始时槽位为参照，取消既有位移动画后测量，静止不交换、回原点恢复、同组一次保存；跨窗口更新与关闭释放拖动。
