@@ -134,7 +134,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
           "Token",
           "请求 / 失败",
         ];
-    return `<section class="control-section usage-table-panel" data-usage-table data-table-index="${index}"><h3>${index ? "最近请求" : "来源与模型明细"}</h3><div class="usage-table-tools"><span data-table-count></span></div><div class="control-table-wrap"><table class="control-table"><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody></tbody></table></div></section>`;
+    return `<section class="control-section usage-table-panel" data-usage-table data-table-index="${index}"><h3>${index ? "最近请求" : "来源与模型明细"}<small class="usage-table-count" data-table-count></small></h3><div class="usage-table-tools" hidden></div><div class="control-table-wrap"><table class="control-table"><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody></tbody></table></div></section>`;
   }
   function init(root) {
     if (states.has(root)) return states.get(root);
@@ -666,7 +666,8 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
         q(`[data-session-toggle="${id}"]`,tbody)?.focus({preventScroll:true});
       };
       const unnamed=projects.reduce((count,group)=>count+group.sessions.filter(row=>!isNamedUserSession(row)).length,0);
-      status.textContent=projects.length?(unnamed?`${unnamed} 条未命名或内部会话已计入汇总。`:""):"所选范围暂无会话记录";
+      status.textContent=projects.length?"":"所选范围暂无会话记录";
+      const heading=q("h3",section);heading.querySelector('.wb-help')?.remove();if(unnamed)heading.append(helpButton(`${unnamed} 条未命名或内部会话也计入统计。`));
       render();
     }).catch(error=>{
       if(!controller.signal.aborted&&root.isConnected){section._sessionRequest=null;status.textContent="会话读取失败："+error.message;}
@@ -932,7 +933,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
     window.WorkbenchUI.radio(q('[data-tool-metric]',host),{label:'工具占比统计量',items:[['token','Token'],['cost','费用']],value:state.toolMetric||'token',onChange:value=>{state.toolMetric=value;overview(root,state);}});
     window.WorkbenchUI.radio(q('[data-hour-metric]',host),{label:'分时活跃统计量',items:[['token','Token'],['cost','费用'],['duration','时长']],value:state.hourMetric||'token',onChange:value=>{state.hourMetric=value;overview(root,state);paintHourly(root);}});
     const signature=JSON.stringify([token,cost,valued?.costCurrency,state.toolMetric]);if(host.dataset.signature!==signature){paintTool();host.dataset.signature=signature;}
-    if(!state.quotaMounted){state.quotaMounted=true;state.quotaDays=7;const choices=q('[data-quota-period]',root),bars=q('[data-quota-bars]',root);let generation=0;const load=async()=>{const ticket=++generation;state.quotaFetched=Date.now();bars.setAttribute('aria-busy','true');window.WorkbenchUI.radio(choices,{label:'额度消耗日期',items:[[7,'7D'],[30,'30D'],[90,'90D']],value:state.quotaDays,onChange:days=>{state.quotaDays=days;void load();}});try{const result=await window.workbenchRequest('GET','/api/codex/quota/daily?days='+state.quotaDays);if(ticket!==generation||!root.isConnected)return;window.usageCharts.dispose(bars);const series=(result.series||[]).map(row=>({date:row.date,total:row.total??0,models:[],note:row.total==null?'未观测，显示为0':row.partial?'部分观测':''}));bars.innerHTML=window.usageCharts.trend(series,'周额度每日消耗','bar');const plot=q('.usage-plot',bars);plot.dataset.format='percent';plot.dataset.unit='';plot.dataset.axisLabel='额度';plot.dataset.axisInset='compact';window.usageCharts.mount(bars);}catch(error){if(ticket===generation)bars.textContent='额度记录读取失败，可切换日期重试';}finally{if(ticket===generation)bars.setAttribute('aria-busy','false');}};state.loadQuota=load;void load();}else if(Date.now()-state.quotaFetched>60000){void state.loadQuota();}
+    if(!state.quotaMounted){state.quotaMounted=true;state.quotaDays=7;const choices=q('[data-quota-period]',root),bars=q('[data-quota-bars]',root);let generation=0;const load=async()=>{const ticket=++generation;state.quotaFetched=Date.now();bars.setAttribute('aria-busy','true');window.WorkbenchUI.radio(choices,{label:'额度消耗日期',items:[[7,'7D'],[30,'30D'],[90,'90D']],value:state.quotaDays,onChange:days=>{state.quotaDays=days;void load();}});try{const result=await window.workbenchRequest('GET','/api/codex/quota/daily?days='+state.quotaDays);if(ticket!==generation||!root.isConnected)return;window.usageCharts.dispose(bars);const series=(result.series||[]).map(row=>({date:row.date,total:row.total??0,models:[],observed:row.total!=null,note:row.total==null?'未观测，显示为0':row.partial?'部分观测':''}));bars.innerHTML=window.usageCharts.trend(series,'周额度每日消耗','bar');const plot=q('.usage-plot',bars);plot.dataset.format='percent';plot.dataset.unit='';plot.dataset.axisLabel='额度';plot.dataset.axisInset='compact';plot.dataset.yAxis='hidden';plot.dataset.tooltipDetail='value';window.usageCharts.mount(bars);if(!series.some(row=>row.total>0)){const empty=document.createElement('div');empty.className='usage-chart-empty';empty.role='status';empty.textContent=series.some(row=>row.observed)?'本期暂无消耗':'暂无额度记录';bars.append(empty);}}catch(error){if(ticket===generation)bars.textContent='额度记录读取失败，可切换日期重试';}finally{if(ticket===generation)bars.setAttribute('aria-busy','false');}};state.loadQuota=load;void load();}else if(Date.now()-state.quotaFetched>60000){void state.loadQuota();}
 
   }
   function heatColor(value) {

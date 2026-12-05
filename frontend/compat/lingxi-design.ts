@@ -1,4 +1,5 @@
 // @ts-nocheck
+import {helpButton} from "../app/help";
 /** Shared product surfaces. Preview and the authenticated app use these builders. */
 (() => {
   const escape = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -90,7 +91,7 @@
   function resetCards(host, resetCredits) {
     const count = Number.isSafeInteger(resetCredits?.availableCount) && resetCredits.availableCount >= 0 ? resetCredits.availableCount : null;
     const credits = Array.isArray(resetCredits?.credits) ? resetCredits.credits : [];
-    host.innerHTML = `<div class="lingxi-reset-heading"><span>重置卡</span><strong>${count === null ? '未知' : count + ' 张'}</strong></div><div class="lingxi-reset-expiries"></div>`;
+    host.innerHTML = `<div class="lingxi-reset-heading"><span>重置卡</span><strong>${count === null ? '—' : count + ' 张'}</strong></div><div class="lingxi-reset-expiries"></div>`;
     const paint = () => {
       const rows = credits.map(card => {
         const expires = Number.isFinite(card?.expiresAt) ? card.expiresAt * 1000 : null;
@@ -100,13 +101,13 @@
         return `<div class="lingxi-reset-expiry"><time${expires === null ? '' : ` datetime="${new Date(expires).toISOString()}"`}>${escape(date)}</time><span>${escape(remaining)}</span></div>`;
       });
       if (count !== null && count > credits.length) rows.push(`<p class="meta">${count - credits.length} 张卡的到期时间未返回</p>`);
-      if (!rows.length) rows.push(`<p class="meta">${count === 0 ? '暂无可用重置卡' : '到期时间未返回'}</p>`);
+      if (!rows.length) rows.push(`<p class="account-empty">${count === 0 ? '暂无可用重置卡' : '读取账户后显示重置卡'}</p>`);
       host.querySelector('.lingxi-reset-expiries').innerHTML = rows.join('');
     };
     paint(); return paint;
   }
   async function login(host, completed = () => {}) {
-    host.innerHTML='<div class="lingxi-codex-login"><p class="meta">只读本机已登录账户，用于查询额度、订阅与重置卡。</p><dl class="codex-read-state"><dt>读取授权</dt><dd data-auth-state>正在检查…</dd><dt>登录凭据</dt><dd data-credential-state>—</dd></dl><div class="control-actions"><button type="button" class="onboarding-action" data-authorize disabled>读取账户</button><button type="button" class="onboarding-action quiet" data-revoke disabled>撤销授权</button></div><p data-login-status role="status"></p></div>';
+    host.innerHTML='<div class="lingxi-codex-login"><div class="codex-read-help">'+helpButton('只读本机登录，查询额度、订阅和重置卡。').outerHTML+'</div><dl class="codex-read-state"><dt>读取授权</dt><dd data-auth-state>正在检查…</dd><dt>登录凭据</dt><dd data-credential-state>—</dd></dl><div class="control-actions"><button type="button" class="onboarding-action" data-authorize disabled>读取账户</button><button type="button" class="onboarding-action quiet" data-revoke disabled>撤销授权</button></div><p data-login-status role="status"></p></div>';
     const authorize=host.querySelector('[data-authorize]'),revoke=host.querySelector('[data-revoke]'),status=host.querySelector('[data-login-status]');let busy=false,alive=true,generation=0,timer;
     const cleanup=()=>{alive=false;generation++;clearTimeout(timer);};host.closest('dialog')?.addEventListener('close',cleanup,{once:true});
     const current=ticket=>alive&&host.isConnected&&ticket===generation;
