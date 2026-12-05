@@ -264,6 +264,8 @@ import {modelBrand} from "../../src/shared/model-brand";
 
     host.classList.add("usage-chart-host");
     const svg = host.querySelector("svg");
+    const axes=(left,right)=>({line:host.dataset.yAxis==='hidden'?`M ${left} 215 H ${right+7}`:`M ${left} 22 V 215 H ${right+7}`,arrow:(host.dataset.yAxis==='hidden'?'':`M ${left-4} 27 L ${left} 21 L ${left+4} 27 `)+`M ${right+2} 211 L ${right+8} 215 L ${right+2} 219`});
+
     svg.setAttribute("preserveAspectRatio", "none");
     let rows = seriesRows(JSON.parse(host.dataset.series)),
       mode = host.dataset.mode === "stacked" ? "stacked" : host.dataset.mode === "bar" ? "bar" : host.dataset.mode === "area" ? "area" : "line",
@@ -314,7 +316,7 @@ import {modelBrand} from "../../src/shared/model-brand";
       mark.querySelector("circle").setAttribute("cy", y);
       mark
         .querySelector("circle")
-        .setAttribute("visibility", valid(row) ? "visible" : "hidden");
+        .setAttribute("visibility", valid(row) && !["bar","stacked"].includes(mode) ? "visible" : "hidden");
       svg
         .querySelectorAll(".usage-bar.is-active")
         .forEach((e) => e.classList.remove("is-active"));
@@ -330,7 +332,7 @@ import {modelBrand} from "../../src/shared/model-brand";
       if(row.note)detailRows.push({label:row.note,value:'',color:''});
       const exact=row.exactTotal?full(row.exactTotal):value(host,row.total);
       if(host.dataset.axisInset!=='fixed'&&host.dataset.metric==='cost'&&row.provided===false)detailRows.push({label:'范围',value:'仅显示已知金额，缺价部分未计入',color:''});
-      tip.show({primary:valid(row)?(row.provided===false?'已知 ':'')+exact+suffix:host.dataset.emptyLabel||"未返回",date:row.caption||row.date,rows:detailRows}, clientX ?? screen.x, clientY ?? screen.y);
+      tip.show({primary:host.dataset.tooltipDetail==='value'&&row.observed===false?'未观测':valid(row)?(row.provided===false?'已知 ':'')+exact+suffix:host.dataset.emptyLabel||"未返回",date:row.caption||row.date,rows:host.dataset.tooltipDetail==='value'?[]:detailRows}, clientX ?? screen.x, clientY ?? screen.y);
     };
     const clipId = "usage-reveal-" + ++sequence;
     const draw = () => {
@@ -368,7 +370,8 @@ import {modelBrand} from "../../src/shared/model-brand";
       if(['rate','decimal'].includes(host.dataset.format))({step,upper,lower}=decimalAxis(rows.filter(valid).map(r=>r.total),host.dataset.axisDomain==='extent'));
       const measure = document.createElement("canvas").getContext("2d");
       measure.font = "12px " + getComputedStyle(svg).fontFamily;
-      const left = host.dataset.axisInset === "fixed" ? 68 : Math.max(
+      const hideY=host.dataset.yAxis==='hidden';
+      const left = hideY?12:host.dataset.axisInset === "fixed" ? 68 : Math.max(
           host.dataset.axisInset === "compact" ? 38 : 96,
           Math.ceil(Math.max(measure.measureText(value(host, upper)).width,measure.measureText(value(host, lower)).width)) + (host.dataset.axisInset === "compact" ? 10 : 18),
         ),
@@ -509,7 +512,8 @@ import {modelBrand} from "../../src/shared/model-brand";
         emit();
       }
       svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-      svg.innerHTML = `<defs><linearGradient id="${clipId}-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--accent, #1683ff)" stop-opacity=".34"/><stop offset="100%" stop-color="var(--accent, #1683ff)" stop-opacity=".03"/></linearGradient><clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><rect class="usage-reveal" x="${left - 2}" y="0" width="${right - left + 4}" height="260"/></clipPath></defs><text class="usage-chart-label" x="${left}" y="16">${escape(host.dataset.axisLabel || (host.dataset.format === "rate" ? "CNY / USD" : host.dataset.metric === "cost" ? (host.dataset.currency === "USD" ? "$" : "￥") : "Token"))}</text>${ticks.map((v) => `<line class="usage-gridline" x1="${left}" x2="${right}" y1="${layout.y(v)}" y2="${layout.y(v)}"/><text class="usage-chart-label" text-anchor="end" x="${left - 8}" y="${layout.y(v) + 4}">${escape(tickLabel(v))}</text>`).join("")}<path class="usage-coordinate-axis usage-main-axis" d="M ${left} ${top - 8} V ${bottom} H ${right + 7}"/><path class="usage-axis-arrow" d="M ${left - 4} ${top - 3} L ${left} ${top - 9} L ${left + 4} ${top - 3} M ${right + 2} ${bottom - 4} L ${right + 8} ${bottom} L ${right + 2} ${bottom + 4}"/>${indices.map((i) => `<line class="usage-coordinate-axis usage-date-mark" data-base-x="${layout.x(i)}" x1="${layout.x(i)}" x2="${layout.x(i)}" y1="${bottom}" y2="${bottom + 4}"/><text class="usage-chart-label usage-date-tick" data-base-x="${layout.x(i)}" text-anchor="${i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle"}" x="${layout.x(i)}" y="${bottom + 20}">${escape(rows[i].label||String(rows[i].date).slice(5))}</text>`).join("")}<text class="usage-chart-label usage-date-axis-label" text-anchor="end" x="${right}" y="255">日期</text><g class="usage-chart-data" clip-path="url(#${clipId})">${chart}</g>${!rows.some(valid) ? '<text class="usage-chart-label usage-no-data" text-anchor="middle" x="' + (left + right) / 2 + '" y="120">' +escape(host.dataset.noDataLabel||'暂无用量')+'</text>' : ""}<g class="usage-crosshair" visibility="hidden"><line y1="${top}" y2="${bottom}"/><circle r="4"/></g>`;
+      const yAxisMarkup=hideY?'':`<text class="usage-chart-label" x="${left}" y="16">${escape(host.dataset.axisLabel || (host.dataset.format === "rate" ? "CNY / USD" : host.dataset.metric === "cost" ? (host.dataset.currency === "USD" ? "$" : "￥") : "Token"))}</text>${ticks.map((v) => `<line class="usage-gridline" x1="${left}" x2="${right}" y1="${layout.y(v)}" y2="${layout.y(v)}"/><text class="usage-chart-label" text-anchor="end" x="${left - 8}" y="${layout.y(v) + 4}">${escape(tickLabel(v))}</text>`).join("")}`;
+      svg.innerHTML = `<defs><linearGradient id="${clipId}-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--accent, #1683ff)" stop-opacity=".34"/><stop offset="100%" stop-color="var(--accent, #1683ff)" stop-opacity=".03"/></linearGradient><clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><rect class="usage-reveal" x="${left - 2}" y="0" width="${right - left + 4}" height="260"/></clipPath></defs>${yAxisMarkup}<path class="usage-coordinate-axis usage-main-axis" d="${axes(left,right).line}"/><path class="usage-axis-arrow" d="${axes(left,right).arrow}"/>${indices.map((i) => `<line class="usage-coordinate-axis usage-date-mark" data-base-x="${layout.x(i)}" x1="${layout.x(i)}" x2="${layout.x(i)}" y1="${bottom}" y2="${bottom + 4}"/><text class="usage-chart-label usage-date-tick" data-base-x="${layout.x(i)}" text-anchor="${i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle"}" x="${layout.x(i)}" y="${bottom + 20}">${escape(rows[i].label||String(rows[i].date).slice(5))}</text>`).join("")}<text class="usage-chart-label usage-date-axis-label" text-anchor="end" x="${right}" y="255">日期</text><g class="usage-chart-data" clip-path="url(#${clipId})">${chart}</g>${!rows.some(valid) ? '<text class="usage-chart-label usage-no-data" text-anchor="middle" x="' + (left + right) / 2 + '" y="120">' +escape(host.dataset.noDataLabel||'暂无用量')+'</text>' : ""}<g class="usage-crosshair" visibility="hidden"><line y1="${top}" y2="${bottom}"/><circle r="4"/></g>`;
       if(legend){
         for(const key of [...selectedModels])if(!keys.includes(key))selectedModels.delete(key);legend.hidden=mode!=='bar';
         const totals=new Map(keys.map(key=>[key,metricSum(rows.flatMap(row=>(row.models||[]).filter(model=>modelKey(model)===key).map(model=>model.total||0)))]));
@@ -694,12 +698,12 @@ import {modelBrand} from "../../src/shared/model-brand";
         .forEach((n) => n.setAttribute("x2", right));
       svg
         .querySelector(".usage-main-axis")
-        ?.setAttribute("d", `M ${left} 22 V 215 H ${right + 7}`);
+        ?.setAttribute("d", axes(left,right).line);
       svg
         .querySelector(".usage-axis-arrow")
         ?.setAttribute(
           "d",
-          `M ${left - 4} 27 L ${left} 21 L ${left + 4} 27 M ${right + 2} 211 L ${right + 8} 215 L ${right + 2} 219`,
+          axes(left,right).arrow,
         );
       svg.querySelectorAll(".usage-date-tick,.usage-date-mark").forEach((n) => {
         const x = left + (Number(n.dataset.baseX) - left) * scale;

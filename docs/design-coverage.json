@@ -1,5 +1,5 @@
 {
-  "version": "0.1.61",
+  "version": "0.1.62",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -434,10 +434,13 @@
     "distribution": "session-project-switch;real-sidebar-name-before-index;no-prompt-label;provider-second-line;separate-value-percent-columns",
     "settings": "Papilot-agent-card-grid;real-path-detection;expand-path;serial-autosave",
     "activity": "today-anchored-year;independent-date-filter;retains-agent-model-project",
-    "account": "asymmetric-132-192deg-rounded-glass-arcs;layered-account;shared-percent-bar-chart;live-read-dialog",
+    "account": "compact-header;inline-email-plan;neutral-transparent-details;unified-dates;unknown-clears-reset;asymmetric-glass-arcs",
     "trend": "ranked-single-line-legend;overflow-other-tooltip;scoped-main-chart;no-bar-crosshair",
     "pricing": "scoped-match-dialog;all-prices-original-surface",
     "taskbar": "preview-only-sort;fixed-drop-slots;return-origin-restores;cross-window-cancel;no-checklists-or-zoom-reset",
-    "hourly": "weekday-24hours;filtered-exact-tokens-prepared-cost-real-interval-union"
+    "hourly": "weekday-24hours;filtered-exact-tokens-prepared-cost-real-interval-union",
+    "quota": "shared-bar;hidden-y-axis-and-grid;value-date-only-tooltip;unknown-versus-zero-empty",
+    "tables": "inline-title-count;matched-header-cell-padding;no-empty-toolbar"
   }
 }
+

@@ -1,4 +1,4 @@
-import {helpButton} from "../app/help-tooltip";
+import {helpButton} from "../app/help";
 // @ts-nocheck
 import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/local-agent-sources.ts";
 // Compatibility controller: retain the validated interactions during the React migration.
@@ -45,7 +45,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
   const button = (text, id, ghost = true) =>
     `<button type="button" class="btn ${ghost ? "ghost" : ""}" id="${id}">${text}</button>`;
   const title = (text, description, actions = "") =>
-    `<div class="control-heading"><div><h2>${e(text)}</h2>${description?`<p>${e(description)}</p>`:""}</div><div class="control-actions">${actions}</div></div>`;
+    `<div class="control-heading"><div><h2>${e(text)}${description?helpButton(description).outerHTML:""}</h2></div><div class="control-actions">${actions}</div></div>`;
   const field = (name, text, value = "", type = "text") =>
     `<label class="control-field">${text}<input name="${name}" type="${type}" value="${e(value)}" ${type === "number" ? 'min="0" step="any"' : ""}></label>`;
   const blank = (text) => `<div class="control-empty">${e(text)}</div>`;
@@ -135,13 +135,10 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function viewHeader(root, text, desc, actions) {
-    paint(
-      root,
-      (root.closest(".settings-dialog")?.querySelector("#settings-title")?.textContent === text
-        ? `<div class="control-heading">${desc ? `<p>${e(desc)}</p>` : ""}${actions ? `<div class="control-actions">${actions}</div>` : ""}</div>`
-        : title(text, desc, actions)) + '<div class="control-content"></div>',
-    );
-    return q(".control-content", root);
+    const sharedTitle=root.closest('.settings-dialog')?.querySelector('#settings-title'),same=sharedTitle?.textContent===text;
+    if(same){sharedTitle.querySelector('[data-section-help]')?.remove();if(desc){const help=helpButton(desc);help.dataset.sectionHelp='';sharedTitle.append(help);}}
+    paint(root,(same?(actions?`<div class="control-heading"><div class="control-actions">${actions}</div></div>`:''):title(text,desc,actions))+'<div class="control-content"></div>');
+    return q('.control-content',root);
   }
   async function settings(root, legacy) {
     if (!root.closest("dialog")) clearInterval(usageTimer);
@@ -337,7 +334,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     const passwordDialog = (title, confirmPassword, submit, submitLabel) => {
       const modal=dialog(
         title,
-        `<label class="control-field">备份口令<input type="password" name="password" required minlength="8" maxlength="1024" autocomplete="new-password"></label>${confirmPassword ? '<label class="control-field">再次输入口令<input type="password" name="confirmPassword" required minlength="8" autocomplete="new-password"></label>' : ""}<p class="meta">口令只用于本次加密或恢复，不会保存在浏览器中。</p>`,
+        `<label class="control-field">备份口令${helpButton("口令仅用于本次加密或恢复，不保存在浏览器。").outerHTML}<input type="password" name="password" required minlength="8" maxlength="1024" autocomplete="new-password"></label>${confirmPassword ? '<label class="control-field">再次输入口令<input type="password" name="confirmPassword" required minlength="8" autocomplete="new-password"></label>' : ""}`,
         async (fields) => {
           if (confirmPassword && fields.password !== fields.confirmPassword)
             throw new Error("两次输入的口令不一致");
@@ -426,7 +423,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       const access = document.createElement("section");
       access.className = "control-section";
       access.innerHTML =
-        '<h3>局域网访问</h3><p class="meta">重启网页后台后生效。实例凭证每次启动更新，仅在本机显示。</p><label class="control-checkbox"><input type="checkbox" data-lan-enabled>允许局域网设备访问</label><span class="settings-save-status" data-lan-status role="status"></span><button class="btn ghost" data-lan-retry hidden>重试</button><details><summary>查看实例访问凭证</summary><input class="wb-instance-token" readonly aria-label="实例访问凭证" autocomplete="off"><button class="btn ghost" data-copy-token>复制凭证</button></details><p role="alert" class="control-form-error"></p>';
+        '<h3>局域网访问'+helpButton('重启后台后生效；实例凭证每次启动更新，仅本机可见。').outerHTML+'</h3><label class="control-checkbox"><input type="checkbox" data-lan-enabled>允许局域网设备访问</label><span class="settings-save-status" data-lan-status role="status"></span><button class="btn ghost" data-lan-retry hidden>重试</button><details><summary>查看实例访问凭证</summary><input class="wb-instance-token" readonly aria-label="实例访问凭证" autocomplete="off"><button class="btn ghost" data-copy-token>复制凭证</button></details><p role="alert" class="control-form-error"></p>';
       body.append(access);
       const lanInput=q("[data-lan-enabled]",access);lanInput.disabled=true;
       let autosave;
@@ -704,7 +701,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     const edit = (p = {}) =>
       dialog(
         p.id ? "编辑模型服务" : "添加模型服务",
-        `<div class="control-form-grid">${field("name", "服务商名称", p.name || "")}${field("model", "模型名称", p.model || "")}${field("baseUrl", "API 地址（至 /v1）", p.baseUrl || "")}${field("apiKey", p.configured ? "API Key（留空保留）" : "API Key", "", "password")}</div><details><summary>设置费用估算单价（每百万 Token）</summary><p class="meta">按你实际套餐填写。未填写时不估算费用。</p><div class="control-form-grid">${field("input", "普通输入", p.rates?.input ?? "", "number")}${field("output", "输出", p.rates?.output ?? "", "number")}${field("cached", "缓存输入", p.rates?.cached ?? "", "number")}<label class="control-field">币种<select name="currency"><option>CNY</option><option ${p.rates?.currency === "USD" ? "selected" : ""}>USD</option></select></label></div></details><label class="control-checkbox"><input name="enabled" type="checkbox" ${p.enabled !== false ? "checked" : ""}>启用服务</label>`,
+        `<div class="control-form-grid">${field("name", "服务商名称", p.name || "")}${field("model", "模型名称", p.model || "")}${field("baseUrl", "API 地址（至 /v1）", p.baseUrl || "")}${field("apiKey", p.configured ? "API Key（留空保留）" : "API Key", "", "password")}</div><details><summary>设置费用估算单价（每百万 Token）${helpButton("按实际套餐填写；未填写的分项保持未知。").outerHTML}</summary><div class="control-form-grid">${field("input", "普通输入", p.rates?.input ?? "", "number")}${field("output", "输出", p.rates?.output ?? "", "number")}${field("cached", "缓存输入", p.rates?.cached ?? "", "number")}<label class="control-field">币种<select name="currency"><option>CNY</option><option ${p.rates?.currency === "USD" ? "selected" : ""}>USD</option></select></label></div></details><label class="control-checkbox"><input name="enabled" type="checkbox" ${p.enabled !== false ? "checked" : ""}>启用服务</label>`,
         async (f) => {
           const rates =
             f.input !== "" && f.output !== "" && f.cached !== ""
@@ -758,7 +755,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     };
   }
   function shortcuts(root) {
-    const body = viewHeader(root, "快捷键", "搜索、侧边栏和设置的组合键。"),
+    const body = viewHeader(root, "快捷键", "使用不重复的 Ctrl 或 Meta 组合键。"),
       defaults = { search: "Ctrl+K", sidebar: "Ctrl+B", settings: "Ctrl+," },
       values = { ...defaults, ...data.config.shortcuts };
     body.innerHTML = `<form id="shortcut-form" class="control-section">${Object.entries(
@@ -777,7 +774,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       )
       .join(
         "",
-      )}<p class="meta">使用不重复的 Ctrl 或 Meta 组合键。</p><div class="settings-save-status"><span role="status"></span><button type="button" class="btn ghost" data-autosave-retry hidden>重试</button></div><p role="alert" class="control-form-error"></p></form>`;
+      )}<div class="settings-save-status"><span role="status"></span><button type="button" class="btn ghost" data-autosave-retry hidden>重试</button></div><p role="alert" class="control-form-error"></p></form>`;
     const form=q("form",body), read=()=>({shortcuts:Object.fromEntries(new FormData(form))});
     const autosave=window.createSettingsAutosave({initial:read(),read,write:async patch=>{
       const next=patch.shortcuts;

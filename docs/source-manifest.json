@@ -1,5 +1,5 @@
 {
-  "version": "0.1.61",
+  "version": "0.1.62",
   "files": [
     {
       "file": "PRODUCT.md",
@@ -27,7 +27,7 @@
     },
     {
       "file": "UI_DESIGN.md",
-      "sha256": "8681fd7fef0e87d3df1122d9db9384fb5f42fa1daebbd5fa483ef893a45b6d20"
+      "sha256": "32d49a8a386bfe3848a1951333d58cba656638bdda33b0cc7ed561a5eae39cbf"
     },
     {
       "file": "ARCHITECTURE.md",
@@ -43,11 +43,11 @@
     },
     {
       "file": "VERSION",
-      "sha256": "32f3a386c6a95001218decab8b003509273439f064ffffc6ddd18e78318d10a3"
+      "sha256": "75656623888449f8704e532ea43ff9b999b8b6b6be2751817885d4b833fa0a09"
     },
     {
       "file": "DESIGN.md",
-      "sha256": "dea8f8f900333fe67bdf6fef8f067657a0ca64173a8ee4d2c5ab739aaa048a69"
+      "sha256": "c0570a4c12388b2b01ea1492623103d755dce4132aae58e3b8a335cd646d2cda"
     },
     {
       "file": "start.bat",
@@ -411,7 +411,7 @@
     },
     {
       "file": "frontend/app/current-prices.tsx",
-      "sha256": "712c7483b7737f69a44c61234c2d30809ea2954998219197de53eff5e3f82665"
+      "sha256": "a1e6906932aebf2a49b4d4861868e43a5c3d078fa1677dae9162085127d4b5c5"
     },
     {
       "file": "frontend/app/design-themes.ts",
@@ -439,7 +439,7 @@
     },
     {
       "file": "frontend/app/help.ts",
-      "sha256": "3f82ef7c35ef4e5a8e2cc1813eb52ebf455350468db2d5ca67d82d3fb1e61404"
+      "sha256": "17158957415c82b267f8e63e4fc75775e5f883f65ed3f387406cd0cc1dbcd188"
     },
     {
       "file": "frontend/app/index.html",
@@ -567,7 +567,7 @@
     },
     {
       "file": "frontend/app/usage-dashboard.css",
-      "sha256": "e0bb5fb72937625ebf628df627fbf62d977c845e92e4061d40f1809c799f9b05"
+      "sha256": "22c99e8492583c3df01106da8466509ef3b0ef3c52e21312ddd2ece4ca33667b"
     },
     {
       "file": "frontend/app/usage-skyline.ts",
@@ -591,7 +591,7 @@
     },
     {
       "file": "frontend/compat/control-center.ts",
-      "sha256": "4d2157302f29a6b4f65095b603069597d8f334f833a92c150d9fce4fb3cad3af"
+      "sha256": "960479f76303b4969bc5fbe88415aff35d5d5a1f02ecf8d9192ad57387f6c495"
     },
     {
       "file": "frontend/compat/dialogs.ts",
@@ -611,7 +611,7 @@
     },
     {
       "file": "frontend/compat/lingxi-design.ts",
-      "sha256": "09fbfda13a2e7b27c3d393d19b63da3b543e5c148d653304d9a657fd9f436fc1"
+      "sha256": "997d265d39ade51cfb2aee16b32939aabd505b2d6f38afb9ca81b420af9c6793"
     },
     {
       "file": "frontend/compat/news-board.ts",
@@ -667,11 +667,11 @@
     },
     {
       "file": "frontend/compat/usage-accounts.ts",
-      "sha256": "e407f314af1ef9ea78409ef0b057e4450351f16e56fba187602391f7e697c83a"
+      "sha256": "01028e3b1c6d545f306beb66c5d4eef928e1b9f9b24c4d37052f30b0c6b7626f"
     },
     {
       "file": "frontend/compat/usage-charts.ts",
-      "sha256": "39ff1eec069d09b8395471d7bd088a5730a483185ac0232d29c29d56f457c4c0"
+      "sha256": "40e9c80cec76476900f4bb988d7cc3d6b7bebfd9a348e9df439693576760c869"
     },
     {
       "file": "frontend/compat/usage-filters.ts",
@@ -683,7 +683,7 @@
     },
     {
       "file": "frontend/compat/usage-view.ts",
-      "sha256": "9a52060bf0b42ae630a7d24638be9cda2bb59faba5e582aa3470c03933634fa0"
+      "sha256": "4f63544e1c8dc8c9c7e67d25a44a1f855ee8548aa33d5501acb8934a2df20b38"
     },
     {
       "file": "frontend/compat/workbench-design.ts",
@@ -927,7 +927,7 @@
     },
     {
       "file": "static/lingxi-design.css",
-      "sha256": "ca14e569a400739b20003d47250a8558713cd28f539c093133f0f7cd981b9fcf"
+      "sha256": "bbe47c580639ab84efcbd1007be05b682455d32ed50131408d9118def4e02554"
     },
     {
       "file": "static/news-board.css",
@@ -963,7 +963,7 @@
     },
     {
       "file": "static/refinements.css",
-      "sha256": "8e6187451d15c16003c2cba1547ee1d43977cabe1e3472a98fa42906688dc41c"
+      "sha256": "3757bce5193ec0febbbe22e4ce010fea3c19284e9b7ba2c67507798ed053e025"
     },
     {
       "file": "static/settings-workspace.css",
@@ -1119,7 +1119,7 @@
     },
     {
       "file": "static/workspace-layout.css",
-      "sha256": "ff39dd114639b56878455c8a2d15008b9d6f158c9875287c0beda778e3d98aa7"
+      "sha256": "b8b490989077a71b2403a638addaff112b6d302701624c61824880eac4344354"
     },
     {
       "file": "static/zcode-tokens.css",
@@ -1131,7 +1131,7 @@
     },
     {
       "file": "docs/design-coverage.json",
-      "sha256": "b79c1ba3c9f5ce58297e971a9657b039e6ac13e75d6c8e87a3f818e8d8f6f976"
+      "sha256": "693b8080daaefc4fdeae23d199f2c0a05c6364441a77cf6c40435458eddbf38c"
     },
     {
       "file": "docs/design-reference-audit.json",
