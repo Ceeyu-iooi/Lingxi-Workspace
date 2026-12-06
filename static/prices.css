@@ -32,3 +32,16 @@ body[data-page=prices]{background:var(--lingxi-body,var(--surface));color:var(--
 [data-page=prices] .price-detail-scroll{max-width:600px;max-height:300px;overflow:auto;margin:12px 0}
 
 .price-sort{font:inherit;color:inherit;background:transparent;border:0;padding:0;cursor:pointer;text-align:inherit;white-space:nowrap}.price-sort span{margin-left:5px;color:var(--ink-3)}th[aria-sort="ascending"] .price-sort,th[aria-sort="descending"] .price-sort{color:var(--accent)}.price-sort:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+
+/* 非用量 UI 深入优化（oil-ui 轻路径，存量打磨）：当前单价页。
+   用量模块不动；只用共享令牌。页标题字重 500→650、面板标题与
+   趋势标题 500→600，与 DESIGN 标题/章节一致；数值卡片 500→600；
+   表头字重 600、颜色 ink-2；筛选标签字重 500；1100px 下页面
+   留白与汇率卡片间距收紧一级。 */
+[data-page=prices] h1{font-weight:650}
+[data-page=prices] .wb-panel h2{font-weight:600}
+[data-page=prices] .wb-fx-card strong{font-weight:600}
+[data-page=prices] .wb-price-trend h3{font-weight:600}
+[data-page=prices] .control-table thead th{font-weight:600;color:var(--ink-2)}
+[data-page=prices] .wb-price-filters label{font-weight:500}
+@media(max-width:1100px){[data-page=prices] .wb-standalone{padding:32px 24px 56px}[data-page=prices] .wb-fx-cards{gap:16px}}

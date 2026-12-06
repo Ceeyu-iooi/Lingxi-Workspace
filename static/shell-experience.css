@@ -92,3 +92,12 @@
 }
 
 .side .nav-item>svg{flex:none;color:var(--ink-2)}
+
+/* 非用量 UI 层次优化：外壳分隔与导航层级（仅视觉；用量模块不动）。
+   手段只用共享令牌：顶栏与内容以细线分隔，侧栏当前项在中性选中
+   底色之外加 2px 强调色内侧条（与设置导航的选中做法一致），
+   悬停用 surface-soft；顶栏 40px、侧栏 240px/64px 两态、圆角均不变。 */
+.layout>.shell-bar{border-bottom:1px solid var(--line)}
+.layout>.side{padding:var(--space-2) var(--space-2) var(--space-3)}
+:is(.side,.kit-nav-preview) .nav-item:hover{background:var(--surface-soft)}
+:is(.side .nav-item.active,.side .nav-item.on){box-shadow:inset 2px 0 var(--accent)}

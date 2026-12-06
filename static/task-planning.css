@@ -6,3 +6,14 @@
 .task-page-heading{display:flex;justify-content:space-between;align-items:center}.task-workspace button:focus-visible,.task-directory button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .task-workspace .btn{font-size:calc(var(--ui-font-size,14px) * .8571);white-space:nowrap;flex-shrink:0}.task-editor footer>.meta{min-width:0;overflow-wrap:anywhere}.task-fields>label{min-width:0}.task-fields input{box-sizing:border-box;min-width:0}
 @media(max-width:480px){.task-editor{margin:10px 6px 0;padding:8px}.task-fields{gap:10px}.task-workspace-heading,.task-toolbar{padding:12px 10px}.gantt-toolbar{padding:0 10px 12px}.task-editor footer{gap:6px}.task-editor footer>.btn{padding:0 8px}.task-ai-input>div{gap:7px}.task-ai-input>div>.btn{white-space:normal;text-align:left;max-width:100%;padding:8px;line-height:1.5}.task-config-link{overflow-wrap:anywhere}.task-toolbar{flex-wrap:wrap}.task-toolbar>input{flex-basis:100%}.gantt-toolbar input{max-width:100%;min-width:0}.gantt-toolbar label{min-width:0}.task-directory{padding:10px}.task-unscheduled{padding:12px 10px}.task-list-row{padding:12px 10px}.task-delete{padding:0 7px}.gantt-grid{--gantt-label:120px}}
+
+/* 非用量 UI 深入优化（oil-ui 轻路径，存量打磨）：项目/待办。
+   用量模块不动；只用共享令牌。目录标题字重补到 600，目录头
+   以细线分隔标题与搜索/项目列表；任务行标题字重 500→600；
+   甘特空状态用 surface-soft 表面区分于网格；760px 下目录头
+   与空状态收紧，工作区标题按章节字号 1.142857 收敛。 */
+.task-directory h3{font-weight:600}
+.task-directory-head{padding-bottom:12px;border-bottom:1px solid var(--layer-border)}
+.task-list-row strong{font-weight:600}
+.gantt-empty{background:var(--surface-soft)}
+@media(max-width:760px){.task-directory-head{padding-bottom:10px}.gantt-empty{padding:28px 16px}.task-workspace-heading h3{font-size:calc(var(--ui-font-size,14px) * 1.142857)}}

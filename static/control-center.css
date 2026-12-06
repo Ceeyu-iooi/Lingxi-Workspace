@@ -266,3 +266,16 @@
   .usage-legend span{line-height:1.5}
   .usage-legend b{margin:0}
 }
+
+/* 非用量 UI 深入优化（oil-ui 轻路径，存量打磨）：设置导航与 Agent 工作区。
+   以下选择器均为设置/资源/Agent 专属，usage-* 规则一律不动；
+   只用共享令牌。设置导航项字重补到 600、选中项加 2px 强调色
+   内侧条（与外壳侧栏选中做法一致）；设置分组标题字重 600；
+   设置表单网格行间距 0→16px；资源行标题字重 600；
+   760px 下设置导航与 Agent 布局单列收紧。 */
+.settings-nav-item{font-weight:600}
+.settings-nav-item.selected{box-shadow:inset 2px 0 var(--accent)}
+.settings-group h3{font-weight:600;color:var(--ink-2)}
+.control-form-grid{gap:16px}
+.resource-row h3{font-weight:600}
+@media(max-width:760px){.settings-layout{gap:16px}.agent-layout{gap:16px}.resource-row{padding:14px}}

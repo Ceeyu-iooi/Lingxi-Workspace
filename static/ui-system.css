@@ -38,3 +38,19 @@
 @media(max-width:600px){.settings-center-modal{width:calc((100vw - 24px)/var(--page-scale,1))!important;height:calc((100dvh - 24px)/var(--page-scale,1))!important;max-width:calc((100vw - 24px)/var(--page-scale,1))!important;max-height:calc((100dvh - 24px)/var(--page-scale,1))!important}}
 
 .wb-diff{white-space:pre-wrap;max-height:420px;overflow:auto}.wb-diff>span{display:block;white-space:pre-wrap;overflow-wrap:anywhere}.wb-diff-removed{background:color-mix(in srgb,var(--danger) 12%,transparent)}.wb-diff-added{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+
+/* 非用量 UI 深入优化（oil-ui 轻路径，存量打磨）：共享库/提示词/技能页头与编辑器。
+   .wb-page-head 只在 library-views（提示词/技能/资料库）使用，用量文件未用该类；
+   .wb-empty 只在 standalone-ui 的 Profile 引导使用。只用共享令牌。
+   页头以细线分隔标题与内容，页标题字重 600→650；编辑器对话框标题、
+   卡片标题与筛选区标题字重 500→600；空状态标题与正文间距 8px→12px；
+   统计数值字重 600；独立页头同款细线；760px 下页头与筛选布局收紧。 */
+.wb-page-head{padding-bottom:var(--space-4);border-bottom:1px solid var(--line)}
+.wb-page-head h1{font-weight:650}
+.wb-dialog-head h2{font-weight:600}
+.wb-library-card .wb-card-top h3{font-weight:600}
+.wb-filter-pane h3{font-weight:600}
+.wb-empty strong{margin-bottom:12px}
+.wb-stats-cards strong{font-weight:600}
+.wb-standalone-header{padding-bottom:var(--space-4);border-bottom:1px solid var(--line)}
+@media(max-width:760px){.wb-page-head{margin-bottom:16px}.wb-filter-layout{gap:16px}.wb-panel{padding:18px}}

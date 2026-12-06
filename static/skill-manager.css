@@ -3054,3 +3054,13 @@
 .skm-readme-table tbody th small { display:block; color:var(--ink-2); font-weight:400; }
 .skm-readme-table .skm-link { text-align:left; white-space:normal; }
 .skm-readme-table tbody td:last-child { color:var(--ink-2); }
+
+/* 非用量 UI 层次优化：技能目录页头、顶栏与卡片节奏（仅视觉）。
+   用量模块不动；只用共享令牌，卡片无阴影规则不变。
+   页头与顶栏以细线分隔内容区，目录标题字重与总览标题一致为 650，
+   卡片头部与标签区各加 4px/2px 留白，拉开标题—描述—底栏三级节奏。 */
+.skm-catalog .skm-topbar{border-bottom:1px solid var(--line)}
+.skm-catalog .skm-page-head{padding-bottom:var(--space-4);border-bottom:1px solid var(--layer-border)}
+.skm-catalog .skm-page-title{font-weight:650;letter-spacing:-.01em}
+.skm-catalog .skm-card-head{padding-top:var(--space-4)}
+.skm-catalog .skm-card-tags{padding-bottom:var(--space-3)}
