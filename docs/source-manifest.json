@@ -1,5 +1,5 @@
 {
-  "version": "0.1.62",
+  "version": "0.1.63",
   "files": [
     {
       "file": "PRODUCT.md",
@@ -27,7 +27,7 @@
     },
     {
       "file": "UI_DESIGN.md",
-      "sha256": "32d49a8a386bfe3848a1951333d58cba656638bdda33b0cc7ed561a5eae39cbf"
+      "sha256": "c581c0dcda6035c105b2cad1174c08682d1c8d31914b79a58e0a2704c7edfe6e"
     },
     {
       "file": "ARCHITECTURE.md",
@@ -43,11 +43,11 @@
     },
     {
       "file": "VERSION",
-      "sha256": "75656623888449f8704e532ea43ff9b999b8b6b6be2751817885d4b833fa0a09"
+      "sha256": "9c240ccb4b2e4dc6acde612c354703f16592e4d9a3c984c5170f9ec369703f91"
     },
     {
       "file": "DESIGN.md",
-      "sha256": "c0570a4c12388b2b01ea1492623103d755dce4132aae58e3b8a335cd646d2cda"
+      "sha256": "9e86dcb5cdd20e87d760bf64cd33feba5471049aef72a235cf712ea2d824b634"
     },
     {
       "file": "start.bat",
@@ -703,7 +703,7 @@
     },
     {
       "file": "static/app.css",
-      "sha256": "17c1556ca50f233261f9562b8527520f82bdcfe9a58fd6d3e017845dc400a23d"
+      "sha256": "910851d2c5b515c82ec7fb096f86b470bfce5e056bb9bb5d41b3fe68f03192a4"
     },
     {
       "file": "static/assets/agent-antigravity.svg",
@@ -883,7 +883,7 @@
     },
     {
       "file": "static/control-center.css",
-      "sha256": "4aedff42b27b97ef7a15230177d5958c1ef89f09d502376d0a9af7a40e84d459"
+      "sha256": "276540f343a276c06e7fd97cfee00195a8e8f249dfe85695f7d30fbd292fa3ee"
     },
     {
       "file": "static/design-palette.css",
@@ -931,7 +931,7 @@
     },
     {
       "file": "static/news-board.css",
-      "sha256": "bc0617c8f260b84af355ed8e8e0fd49159ba1e78e8d2c139d5688a5afad5b364"
+      "sha256": "feaecb2748ed191965cb2b2634cfec5c13b8be75ed612b02f7628465e6a67fbd"
     },
     {
       "file": "static/onboarding.css",
@@ -939,11 +939,11 @@
     },
     {
       "file": "static/overview.css",
-      "sha256": "1aeb4c7809616edce9fd24a02d3cf2cf569d620e8817c4a749cb68bd4ed55795"
+      "sha256": "c8f9fedd1ce9966a8e28a955cd4549518306ac2d6f4cace22ac951ee07b71b90"
     },
     {
       "file": "static/prices.css",
-      "sha256": "d0e8faa3b3fe79fd23ba6b5c4fe0c363ade54ff62430c5a2a806dbd06941e3b7"
+      "sha256": "348735c3838de31f320caa7a3855bde23ba3bb02385a4c7ff8305e55f43f4cad"
     },
     {
       "file": "static/prices.html",
@@ -967,7 +967,7 @@
     },
     {
       "file": "static/settings-workspace.css",
-      "sha256": "d6827fe6ce4485ca3f310b3a87ed03c9389779bf394d609ec97438ca9667f1b5"
+      "sha256": "612baf35a2ebe8ec732954c8a63371e1cb1e9291d9ba57584a24095d300350bf"
     },
     {
       "file": "static/shell/window-controls.css",
@@ -979,11 +979,11 @@
     },
     {
       "file": "static/shell-experience.css",
-      "sha256": "050831ebf2e70b29c6b12287113b606302a3741098ba7d340f7354f5dd4ce7a3"
+      "sha256": "aff39334aa8d9fce04a1564c8c5e2dfb141e3a6346f2e51a30224caf9e3fb8f0"
     },
     {
       "file": "static/skill-manager.css",
-      "sha256": "b73737d71a9093a73e6dc86654ba638d538ff847a094e16a74d0d93a374d6520"
+      "sha256": "06bb44b8db9427adb60e630315852ccccac0b2610f484c28926e0d735f06c093"
     },
     {
       "file": "static/startup.css",
@@ -991,7 +991,7 @@
     },
     {
       "file": "static/task-planning.css",
-      "sha256": "32f310194a57777c4184a3b4afc551a7d9b323e8e8b7a4eea7ce1f4c8c53456c"
+      "sha256": "f62a7fb3e70b4a066ac0af991ce281b93e3a1a130d420ca7c6604705618ffe97"
     },
     {
       "file": "static/theme.css",
@@ -1003,7 +1003,7 @@
     },
     {
       "file": "static/ui-system.css",
-      "sha256": "91da87272f17733eda831c8a465ddf4c7ec8dfb723537b4b653e5dfe2a48b6f2"
+      "sha256": "5deb42bd256b9661f3b384be057e474fd7e906fa26c229612a4d3b6172f947c5"
     },
     {
       "file": "static/usage-account-refinement.css",
@@ -1119,7 +1119,7 @@
     },
     {
       "file": "static/workspace-layout.css",
-      "sha256": "b8b490989077a71b2403a638addaff112b6d302701624c61824880eac4344354"
+      "sha256": "21306464ec63fabd5ac79cf9cd288b7d64bad1a9954d7573dad87fa0309014d8"
     },
     {
       "file": "static/zcode-tokens.css",
@@ -1131,7 +1131,7 @@
     },
     {
       "file": "docs/design-coverage.json",
-      "sha256": "693b8080daaefc4fdeae23d199f2c0a05c6364441a77cf6c40435458eddbf38c"
+      "sha256": "8b4a6c6ff24dfd0033dbaaf3e81a258b2dd0569cd9103f7e1c99e57fd60161b5"
     },
     {
       "file": "docs/design-reference-audit.json",
