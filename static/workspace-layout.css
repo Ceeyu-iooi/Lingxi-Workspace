@@ -154,3 +154,15 @@
 }
 
 @media(min-width:1160px){}
+
+/* 非用量 UI 层次优化：页面头、项目两栏、总结、记账与提示词/技能（仅视觉）。
+   用量模块（[data-module=usage] 及其 usage-* 规则）一律不动。
+   手段只用共享令牌：页面头底部分隔线；目录栏与工作区以
+   surface-soft / 白色面板区分；卡片底部与正文之间加 16px 节奏；
+   记账工具栏加细边。顶栏/侧栏尺寸与圆角角色均不变。 */
+.module-surface:not([data-module=usage]) :is(.greet,.wb-page-head,.hot-heading){padding-bottom:var(--space-4);border-bottom:1px solid var(--layer-border)}
+.module-surface[data-module=projects] .project-directory{border:1px solid var(--layer-border);border-radius:var(--radius-card)}
+.module-surface[data-module=projects] .project-workspace{padding:var(--space-5);background:var(--layer-panel);border:1px solid var(--layer-border);border-radius:var(--radius-card)}
+.module-surface[data-module=summary] .summary-writing{background:var(--layer-panel);border:1px solid var(--layer-border);border-radius:var(--radius-card)}
+.module-surface[data-module=finance] .finance-toolbar{border:1px solid var(--layer-border)}
+.module-surface:is([data-module=prompts],[data-module=skills]) .wb-library-card .wb-card-bottom{margin-top:var(--space-4)}

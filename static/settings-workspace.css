@@ -210,3 +210,13 @@
   .papilot-settings-host .settings-dialog .settings-search input{padding-inline-start:34px!important}
   .papilot-settings-host #settings-panel .set-row{flex-wrap:wrap}
 }
+
+/* 非用量 UI 层次优化：设置对话框标题与分组层级（仅视觉）。
+   只动 Papilot 设置外壳的标题/分组字重与颜色，用量采集卡片
+   （.agent-settings-group）与自动保存行为一律不动。
+   对话框标题与分组标题字重 500→600，分组标题颜色 ink-3→ink-2，
+   与正文字重拉开一级；尺寸、圆角与行高均不变。 */
+.settings-content-header #settings-title{font-weight:600}
+.settings-sidebar .settings-sidebar-title{font-weight:600}
+.settings-category-group h3{font-weight:600;color:var(--ink-2)}
+.settings-section-title{font-weight:600}

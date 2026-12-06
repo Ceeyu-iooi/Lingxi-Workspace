@@ -66,3 +66,16 @@
   .hot-notice { margin-bottom:12px; }
 }
 @media (prefers-reduced-motion:reduce) { .hot-board * { transition:none !important; } }
+
+/* 非用量 UI 深入优化（oil-ui 轻路径，存量打磨）：热点页。
+   用量模块不动；只用共享令牌。页头标题字重 700→650，与 DESIGN
+   标题 650 一致；卡片头与故事列表以细线分隔来源与内容；故事
+   行之间加细线，标题字重 500、首条 600 拉开一级；空状态留白
+   28px→32px；760px 下卡片头与故事行收紧。 */
+.hot-heading h2{font-weight:650}
+.hot-card-head{border-bottom:1px solid var(--line)}
+.hot-list li+li .hot-story{border-top:1px solid var(--line)}
+.hot-story-title{font-weight:500}
+.hot-list li[data-leading="true"] .hot-story-title{font-weight:600}
+.hot-source-empty,.hot-empty{padding:32px 18px}
+@media(max-width:760px){.hot-card-head{padding:16px 14px 12px}.hot-story{min-height:64px;padding:12px 10px}.hot-grid{gap:16px}}

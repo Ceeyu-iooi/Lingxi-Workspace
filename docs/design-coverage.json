@@ -115,7 +115,8 @@
     "independentTheme": "light/dark only; navigation follows mode",
     "windowTitle": "left logo plus purpose label",
     "accentRoles": "white on contrast-adjusted strong fill; readable soft pair",
-    "legacyColorAccent": "soft surface"
+    "legacyColorAccent": "soft surface",
+    "nonUsageUiHierarchy": "shell-overview-projects-prompts-skills-settings;usage-excluded;visual-only"
   },
   "sharedContracts": [
     "cold-start-sidebar",
