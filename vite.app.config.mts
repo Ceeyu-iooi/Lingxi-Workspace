@@ -70,6 +70,7 @@ export default defineConfig({
         previewDark: resolve(root, "frontend/app/preview-dark.html"),
         prices: resolve(root, "frontend/app/prices.html"),
         gitTimeline: resolve(root, "frontend/app/git-timeline.html"),
+        accountSync: resolve(root, "frontend/app/account-sync.html"),
       },
     },
   },

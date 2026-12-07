@@ -29,6 +29,8 @@
 
 ## 用灵犀工作坊做什么
 
+侧栏“账号与同步”可连接自己部署的账号服务，使用设备码授权后上传本机核对的用量；业务资料由用户单独启用。邮件服务未配置时，注册与邮件重置暂不可用。
+
 <table>
 <tr>
 <td width="50%" valign="top">
@@ -100,7 +102,7 @@ npm start
 
 <p align="center"><img src="docs/images/architecture.svg" width="900" alt="灵犀工作坊架构图，包含网页、桌面、Node 后端、SQLite 与外部来源"></p>
 
-主应用使用 React 和 TypeScript，Git 时间轴独立使用 Semanote-Agent 的 Vue 组件。Node.js 后端通过 SQLite 管理 Profile、提示词、用量和记账数据。桌面版使用 Electron。 [架构与资料流](ARCHITECTURE.md) · [用量口径](TOKEN_ACCOUNTING.md)
+主应用使用 React 和 TypeScript，Git 时间轴独立使用 Semanote-Agent 的 Vue 组件。本机 Node.js 后台通过离线 SQLite 管理 Profile、提示词、用量和记账数据；可选 Linux 云服务用 MySQL 8.4 保存邮箱账号与设备同步资料。桌面版使用 Electron。 [架构与资料流](ARCHITECTURE.md) · [用量口径](TOKEN_ACCOUNTING.md) · [账号与云端同步](docs/cloud-service.md)
 
 ## 隐私
 

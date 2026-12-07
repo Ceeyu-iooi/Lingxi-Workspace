@@ -4,7 +4,6 @@ import "./current-prices-host";
 import "./taskbar-settings-host";
 import "./settings-autosave";
 import "./startup";
-
 import "./motion";
 import "./brand";
 import "./surfaces";
@@ -287,6 +286,7 @@ function App() {
           ))}
         </nav>
         <div className="side-foot">
+          <a className="nav-item" href="account-sync.html"><Icon name="user" size={20}/><span className="nav-label">账号与同步</span></a>
           <button
             id="control-profile"
             className="profile-trigger"

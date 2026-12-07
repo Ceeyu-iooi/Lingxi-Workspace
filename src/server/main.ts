@@ -1,4 +1,5 @@
 import {hourlyUsage} from "./hourly-activity.ts";
+import {cloudSyncRoutes} from './cloud-sync.ts';
 import {Dataset} from './usage-summary.ts';
 import {sourceUsage} from '../shared/usage-metrics.ts';
 import {addDays,shanghaiDay,dateRange} from './usage-summary.ts';
@@ -304,6 +305,7 @@ export async function startServer(
       return reply.code(410).send({ error: "此独立功能已停用" });
   });
   const recentResources=new Map<string,{lastRefresh:string;elapsedMs:number}>();
+  const cloudSync=cloudSyncRoutes(app,profile);
   app.addHook("onResponse", (request, _reply, done) => {
     const resource=request.url.split('?')[0].split("/")[2];
     if(!request.url.startsWith('/api/runtime/resources'))resourceManager?.record({source:'应用请求',pid:process.pid,method:request.method,url:'http://127.0.0.1'+request.url,status:_reply.statusCode,elapsedMs:Math.round(_reply.elapsedTime)});
@@ -1479,6 +1481,7 @@ export async function startServer(
   app.addHook("onClose", async () => {
     if(parentWatch)clearInterval(parentWatch);
     closing = true;
+    await cloudSync.close();
     clearInterval(background);scheduler?.close();resourceManager?.close();
     clearInterval(storagePacking);
     deepseekAuthorization?.cancel();

@@ -1,0 +1,53 @@
+name: lingxi-cloud
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
+      MYSQL_DATABASE: lingxi
+      MYSQL_USER: lingxi
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required}
+    volumes:
+      - ./profile/mysql:/var/lib/mysql
+      - ./profile/tls:/etc/mysql/lingxi-tls:ro
+    command:
+      [
+        "--port=13306",
+        "--mysqlx-port=13360",
+        "--bind-address=127.0.0.1",
+        "--mysqlx-bind-address=127.0.0.1",
+        "--innodb-buffer-pool-size=512M",
+        "--max-connections=80",
+        "--slow-query-log=ON",
+        "--long-query-time=1",
+        "--log-output=TABLE",
+        "--ssl-ca=/etc/mysql/lingxi-tls/ca.pem",
+        "--ssl-cert=/etc/mysql/lingxi-tls/server-cert.pem",
+        "--ssl-key=/etc/mysql/lingxi-tls/server-key.pem",
+        "--require-secure-transport=ON",
+      ]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    mem_limit: 1536m
+  cloud:
+    build: { context: ., network: host }
+    restart: unless-stopped
+    network_mode: host
+    env_file: ./profile/cloud.env
+    volumes: ["./profile/tls/ca.pem:/run/lingxi-mysql-ca.pem:ro"]
+    environment:
+      LINGXI_CLOUD_HOST: 127.0.0.1
+      LINGXI_CLOUD_ASSETS: /app/ui
+    depends_on:
+      mysql: { condition: service_healthy }
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 2
