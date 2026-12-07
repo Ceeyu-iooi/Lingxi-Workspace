@@ -15,7 +15,7 @@
     },
     {
       "file": "ARCHITECTURE.md",
-      "sha256": "fa02d8eaa82d9f14ac0ced7af07bbaf38caed1236ad01062f57c4ad11e32b41f"
+      "sha256": "e66eb8b4f3a6da4b40d57187d1ccb8155e371f7b99795d8335638cf6c3b4eaa4"
     },
     {
       "file": "BOOTSTRAP_USAGE.md",
@@ -31,7 +31,7 @@
     },
     {
       "file": "GIT_LOG.md",
-      "sha256": "939e977aa5f41c9a587c0b0e385ec5b02614e58797690512c90a86d7ced78109"
+      "sha256": "f015bbddf0c74a3e997ead5cd8ee13e786f69692384775dd004c9a30025b745f"
     },
     {
       "file": "LICENSE",
@@ -39,23 +39,23 @@
     },
     {
       "file": "PRODUCT.md",
-      "sha256": "0d3be0aeed47776bffec3170fd757ad46b89e7b6c589dab28f96103276d5f54e"
+      "sha256": "36945b1dc8acfb6d0fb3974f834c5ce165274b0b14fe440d419a1e4f23542fc3"
     },
     {
       "file": "README.md",
-      "sha256": "bac9e1c6cb21965275b9076f6c468bef2a1938f2191a81cbfa1157603a2a84ff"
+      "sha256": "279a5be8ebf424d8c8531b5c9b0295e70dd77a50754f8a902fcf013ef46360be"
     },
     {
       "file": "THIRD_PARTY_NOTICES.md",
-      "sha256": "1605d1131e3c55d374923fc46b16191fb0933c4f60c59fca4777f84da8de8f3f"
+      "sha256": "5cfc4de20e2c8aaec98b4ede450891b966fdfafbfeada4e8b8f20da4f834d41c"
     },
     {
       "file": "TOKEN_ACCOUNTING.md",
-      "sha256": "262e2afec80fe760e37245a95fb908ed61311922e82d10941f150beda17ee564"
+      "sha256": "9f1acdf837aab30e470a8987236822494e247c44ff90297be75dfcb16c509e7c"
     },
     {
       "file": "UI_DESIGN.md",
-      "sha256": "cd966996b9996c65ffafa2a29c614ddd29e12a75656c656b2c7671e12e9d9c6d"
+      "sha256": "7f896583617c7f1c3c981438e2e054e5fc6080db334f6f5ffc475f22ba155967"
     },
     {
       "file": "VERSION",
@@ -95,7 +95,7 @@
     },
     {
       "file": "docs/design-coverage.json",
-      "sha256": "5afea29bcbccc80e2b29f210e838f99036884852ea9e84616cd99b51f61f85b2"
+      "sha256": "1083a4531f9f21117f5b9958a4056366984f8aecfa7f246b22a930e67303c4ef"
     },
     {
       "file": "docs/design-reference-audit.json",
@@ -103,7 +103,7 @@
     },
     {
       "file": "docs/images/architecture.svg",
-      "sha256": "6c702d3560f2119ce724409dbd8300369684c9ab14a9bd2d779e9a2a6abac04d"
+      "sha256": "7b67557a6a5c9cfbebe9951c2ba5766af06f2599d0028569f5806c8c7afd6346"
     },
     {
       "file": "docs/images/overview.png",
@@ -235,7 +235,7 @@
     },
     {
       "file": "frontend/app/main.tsx",
-      "sha256": "14fa77f8e2095a1764252a9ef1b5e47d6b6ccc2ef978430dd6194519934c3287"
+      "sha256": "1263a8294d9d8828ad2354bfd4a6db4f8efb42d662d96555dee2197540a51705"
     },
     {
       "file": "frontend/app/motion.ts",
@@ -515,11 +515,11 @@
     },
     {
       "file": "package-lock.json",
-      "sha256": "b023573e24d603091f6fdb2ba21c2a07cdc11090a833885d306e32f700c72069"
+      "sha256": "2d989c3ee30186672db4f3fb882367583f41ff9082aa951226b0007e67135062"
     },
     {
       "file": "package.json",
-      "sha256": "7d106892f4c78c8bc4db6335ab95abd766b35e821a38dc490685159cc5575aed"
+      "sha256": "e3b47f77dbe94aff8a110d126af7c5624632b83c16bad03a9bb11f544db2f272"
     },
     {
       "file": "scripts/build_app.cjs",
