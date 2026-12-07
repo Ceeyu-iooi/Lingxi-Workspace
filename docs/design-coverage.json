@@ -1,5 +1,5 @@
 {
-  "version": "0.1.62",
+  "version": "0.1.64",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -442,6 +442,30 @@
     "hourly": "weekday-24hours;filtered-exact-tokens-prepared-cost-real-interval-union",
     "quota": "shared-bar;hidden-y-axis-and-grid;value-date-only-tooltip;unknown-versus-zero-empty",
     "tables": "inline-title-count;matched-header-cell-padding;no-empty-toolbar"
+  },
+  "cloudAccounts": {
+    "local": "/account-sync.html",
+    "cloud": "/account",
+    "admin": "/admin",
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "widths": [
+      1440,
+      390,
+      320
+    ],
+    "states": [
+      "email-disabled",
+      "login",
+      "device-preview",
+      "device-authorized",
+      "sync-committed",
+      "users",
+      "mysql-tables",
+      "zero-metrics"
+    ],
+    "scope": "isolated-runtime-synthetic-accounts"
   }
 }
-

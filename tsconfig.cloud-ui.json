@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.app.json",
+  "include": [
+    "frontend/cloud/**/*.tsx",
+    "frontend/cloud/env.d.ts",
+    "frontend/app/account-sync.tsx",
+    "vite.cloud.config.mts"
+  ]
+}
