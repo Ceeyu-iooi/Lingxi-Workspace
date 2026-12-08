@@ -12,7 +12,7 @@ async function main(){
   for(const file of fs.readdirSync(path.join(root,'.runtime/server')))if(file.endsWith('.mjs'))fs.copyFileSync(path.join(root,'.runtime/server',file),path.join(dest,'server',file));
   for(const file of ['VERSION','LICENSE','THIRD_PARTY_NOTICES.md'])fs.copyFileSync(path.join(root,file),path.join(dest,file));
   fs.copyFileSync(path.join(root,'scripts/collector.mjs'),path.join(dest,'collector.mjs'));
-  const deps=await requiredPackages(['src/server/main.ts','src/server/codex-reader-worker.ts','src/server/avatar-worker.ts']);
+  const deps=await requiredPackages(['src/server/main.ts','src/server/codex-reader-worker.ts','src/server/avatar-worker.ts','src/server/cloud-snapshot-worker.ts']);
   const dependencies=Object.fromEntries(deps.map(name=>[name,JSON.parse(fs.readFileSync(path.join(root,'node_modules',name,'package.json'),'utf8')).version]));
   const notices=[],visited=new Set();
   function license(name,parent=root){const paths=require('node:module').createRequire(path.join(parent,'package.json')).resolve.paths(name)||[];const dir=paths.map(p=>path.join(p,name)).find(p=>fs.existsSync(path.join(p,'package.json')));if(!dir||visited.has(dir))return;visited.add(dir);const info=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8'));for(const file of fs.readdirSync(dir))if(/^(LICENSE|LICENCE|COPYING)(\.|$)/i.test(file)&&fs.statSync(path.join(dir,file)).isFile())notices.push(info.name+' '+info.version+'\n'+fs.readFileSync(path.join(dir,file),'utf8'));for(const dependency of Object.keys(info.dependencies||{}))license(dependency,dir);}

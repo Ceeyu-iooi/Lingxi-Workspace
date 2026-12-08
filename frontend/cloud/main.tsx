@@ -6,6 +6,33 @@ import { SetupGuide } from "./setup";
 const CloudAdmin = React.lazy(() =>
   import("./management").then((m) => ({ default: m.CloudAdmin })),
 );
+function AdminEntry() {
+  const [account, setAccount] = useState<any>(undefined);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api("/api/admin/session").then(result => setAccount(result.account)).catch(() => setAccount(null));
+  }, []);
+  if (account === undefined) return <p role="status">正在检查管理会话…</p>;
+  if (account) return <React.Suspense fallback={<p role="status">正在加载管理后台…</p>}><CloudAdmin account={account} /></React.Suspense>;
+  return <main className="signin-page"><section className="cloud-auth signin-card">
+    <h1>登录管理后台</h1>
+    <form className="cloud-form" onSubmit={async event => {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(event.currentTarget));
+      setBusy(true);
+      setError("");
+      try { setAccount((await api("/api/admin/login", data)).account); }
+      catch (error) { setError((error as Error).message); }
+      finally { setBusy(false); }
+    }}>
+      <label className="cloud-field">管理员用户名<input name="username" defaultValue="Admin" autoComplete="username" readOnly /></label>
+      <label className="cloud-field">密码<input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>
+      <button className="primary" disabled={busy}>{busy ? "正在登录…" : "登录"}</button>
+    </form>
+    <ErrorMessage message={error} />
+  </section></main>;
+}
 function AccountApp() {
   const [account, setAccount] = useState<any>(null),
     [ready, setReady] = useState(false);
@@ -65,12 +92,6 @@ function AccountApp() {
         <p role="status">正在读取账号状态…</p>
       </PageFrame>
     );
-  if (account && location.pathname.startsWith("/admin"))
-    return (
-      <React.Suspense fallback={<p role="status">正在加载管理后台…</p>}>
-        <CloudAdmin account={account} />
-      </React.Suspense>
-    );
   return (
     <PageFrame>
       {!account ? (
@@ -85,11 +106,6 @@ function AccountApp() {
               </p>
             </div>
             <div className="cloud-actions">
-              {account.role === "admin" && (
-                <a className="cloud-admin-link" href="/admin">
-                  打开管理后台
-                </a>
-              )}
               <button
                 disabled={busy}
                 onClick={() =>
@@ -238,4 +254,4 @@ function AccountApp() {
     </PageFrame>
   );
 }
-createRoot(document.getElementById("root")!).render(location.pathname === "/setup" ? <SetupGuide /> : <AccountApp />);
+createRoot(document.getElementById("root")!).render(location.pathname === "/setup" ? <SetupGuide /> : /^\/admin(?:\/|$)/.test(location.pathname) ? <AdminEntry /> : <AccountApp />);

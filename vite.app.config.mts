@@ -71,6 +71,8 @@ export default defineConfig({
         prices: resolve(root, "frontend/app/prices.html"),
         gitTimeline: resolve(root, "frontend/app/git-timeline.html"),
         accountSync: resolve(root, "frontend/app/account-sync.html"),
+          accountInfo: resolve(root, "frontend/app/account-info.html"),
+          architecture: resolve(root, "frontend/app/architecture.html"),
       },
     },
   },

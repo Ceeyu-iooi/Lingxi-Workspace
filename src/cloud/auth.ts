@@ -213,7 +213,7 @@ export async function authRoutes(
           id: id(),
           email: address,
           display_name: name,
-          role: address === config.adminEmail ? "admin" : "user",
+          role: "user",
           status: "active",
         };
         await db.execute(
@@ -334,8 +334,8 @@ export async function authRoutes(
     };
   });
   app.post("/api/devices/approve", { config: authLimit }, async (request) => {
-    const account = await auth.account(request),
-      code = body(request)?.user_code;
+    const account = request.headers.authorization ? { id: (await auth.device(request)).account_id } : await auth.account(request);
+    const code = body(request)?.user_code;
     if (typeof code !== "string" || !/^\w{4}-\w{4}$/.test(code))
       throw problem(400, "请输入设备上显示的设备码");
     const [grant] = await rows(
@@ -353,7 +353,8 @@ export async function authRoutes(
     return { ok: true, name: grant.name };
   });
   app.get("/api/devices/preview", { config: authLimit }, async (request) => {
-    await auth.account(request);
+    if (request.headers.authorization) await auth.device(request);
+    else await auth.account(request);
     const code = (request.query as any)?.code;
     if (typeof code !== "string" || !/^\w{4}-\w{4}$/.test(code))
       throw problem(400, "请输入设备上显示的设备码");
@@ -419,8 +420,12 @@ export async function authRoutes(
       return reply.code("error" in result ? 400 : 200).send(result);
     },
   );
+  app.get("/api/devices/current", async (request) => {
+    const device = await auth.device(request);
+    return { id: device.id };
+  });
   app.get("/api/devices", async (request) => {
-    const account = await auth.account(request);
+    const account = request.headers.authorization ? {id:(await auth.device(request)).account_id} : await auth.account(request);
     return {
       data: await rows(
         store.pool,
@@ -432,10 +437,10 @@ export async function authRoutes(
   app.post<{ Params: { id: string } }>(
     "/api/devices/:id/revoke",
     async (request) => {
-      const account = await auth.account(request);
+      const account = request.headers.authorization ? {id:(await auth.device(request)).account_id} : await auth.account(request);
       await store.transaction(async (db) => {
         await db.execute(
-          "UPDATE devices SET revoked_at=? WHERE id=? AND account_id=?",
+          "UPDATE devices SET revoked_at=? WHERE id=? AND account_id=? AND revoked_at IS NULL",
           [Date.now(), request.params.id, account.id],
         );
         await store.audit(db, account.id, "device.revoke", request.params.id);

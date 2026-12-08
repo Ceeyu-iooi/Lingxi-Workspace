@@ -4,6 +4,7 @@ import "./current-prices-host";
 import "./taskbar-settings-host";
 import "./settings-autosave";
 import "./startup";
+
 import "./motion";
 import "./brand";
 import "./surfaces";
@@ -11,6 +12,7 @@ import "./overlay";
 import "./updates";
 import "./resources";
 import { Icon } from "./papilot-settings-icons";
+import { CloudUsage } from "./cloud-usage";
 import React, { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { installRuntime } from "virtual:lingxi-runtime";
@@ -125,7 +127,7 @@ function Menus() {
           <strong>文件</strong><a href="#/prompts">提示词库</a><a href="#/settings/data">数据与备份</a>
           <strong>编辑</strong><button onClick={(e)=>action('search',e)}>搜索与跳转</button>
           <strong>视图</strong><button onClick={(e)=>action('sidebar',e)}>收起 / 展开侧边栏</button><button onClick={(e)=>action('theme',e)}>切换主题</button><button onClick={(e)=>action('zoom-reset',e)}>实际大小</button>
-          <strong>帮助</strong><a href="#/settings/shortcuts">快捷键</a><button type="button" data-resource-manager>资源管理器</button><a href="preview.html">设计预览</a><a href="git-timeline.html">Git 时间轴</a>
+          <strong>帮助</strong><a href="#/settings/shortcuts">快捷键</a><button type="button" data-resource-manager>资源管理器</button><a href="preview.html">设计预览</a><a href="git-timeline.html">Git 时间轴</a><a href="architecture.html">技术架构</a>
         </div>
       </details>
       <details name="lingxi-title-menu">
@@ -153,13 +155,14 @@ function Menus() {
           <button onClick={(e) => action("theme", e)}>切换主题</button>
           <button onClick={(e) => action("zoom-reset", e)}>实际大小</button>
           <a href="#/settings/appearance">界面设置</a>
+          <a href="account-sync.html">账号与同步</a>
         </div>
       </details>
       <details name="lingxi-title-menu">
         <summary>帮助</summary>
         <div className="workbench-menu">
           <a href="#/settings/shortcuts">快捷键</a>
-          <button type="button" data-resource-manager>资源管理器</button><a href="preview.html">设计预览</a><a href="git-timeline.html">Git 时间轴</a>
+          <button type="button" data-resource-manager>资源管理器</button><a href="preview.html">设计预览</a><a href="git-timeline.html">Git 时间轴</a><a href="architecture.html">技术架构</a>
         </div>
       </details>
     </div>
@@ -168,12 +171,20 @@ function Menus() {
 function App() {
   const route = useSyncExternalStore(subscribe, readRoute),
     [ready, setReady] = useState(false),
+    [startupError, setStartupError] = useState(""),
     PageView = pages[route] || OverviewPage;
   useLayoutEffect(() => {
     let alive = true;
     (async () => {
-      if(!sessionStorage.getItem("lingxi-offline")) {
-        try { const response=await fetch("/api/cloud/status"); if(response.ok && !(await response.json()).connected) { location.replace("account-sync.html?startup=1"); return new Promise<Runtime>(()=>{}); } } catch {}
+      const response = await fetch("/api/cloud/status");
+      if (!response.ok || !(await response.json()).connected) {
+        location.replace("account-sync.html?startup=1");
+        return new Promise<Runtime>(() => {});
+      }
+      const verified = await fetch("/api/cloud/verify");
+      if (!verified.ok) {
+        location.replace("account-sync.html?startup=1");
+        return new Promise<Runtime>(() => {});
       }
       return installRuntime();
     })()
@@ -182,13 +193,9 @@ function App() {
         if (alive) setReady(true);
       })
       .catch((error) => {
-        const host = document.getElementById("main");
-        if (host) {
-          const note = document.createElement("p");
-          note.className = "wb-inline-error";
-          note.textContent = "界面载入失败：" + error.message;
-          host.replaceChildren(note);
-        }
+        if (!alive) return;
+        setStartupError(error.message);
+        void Promise.resolve((window as any).WorkbenchStartup?.finish()).then(() => window.workbenchDesktop?.applicationReady?.());
       });
     const closeMenus = (event: MouseEvent) => {
       const target=event.target instanceof Element?event.target:null;
@@ -208,6 +215,10 @@ function App() {
       document.removeEventListener("toggle", placeMenu, true);
     };
   }, []);
+  if (!ready) return <main id="main" className="wb-starting">
+    <p role={startupError ? "alert" : "status"}>{startupError ? "启动失败：" + startupError : "正在验证账号…"}</p>
+    {startupError && <a href="account-sync.html?startup=1">返回账号入口</a>}
+  </main>;
   return (
     <div id="app" className="layout">
       <header className="shell-bar">
@@ -302,9 +313,10 @@ function App() {
         </div>
       </aside>
       <div className="main-shell">
-        <main id="main">
+        <main id="main" hidden={route === "usage"}>
           <PageView ready={ready} />
         </main>
+        {ready && route === "usage" && <main><CloudUsage /></main>}
       </div>
       <div id="toast" className="toast" role="status" aria-live="polite" />
     </div>

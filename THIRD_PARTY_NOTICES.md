@@ -204,3 +204,5 @@ The 3D activity renderer is adapted from [Javis603/token-monitor](https://github
 The cloud administration interface uses [React-admin](https://github.com/marmelab/react-admin) (MIT), its Material UI dependencies, Polyglot i18n and [ra-language-chinese](https://github.com/chen4w/ra-language-chinese) (MIT). MySQL connectivity uses mysql2 (MIT), email delivery uses Nodemailer (MIT-0), and Fastify cookie/rate-limit plugins retain their MIT notices. Installed package licenses are retained in the cloud runtime. MySQL Community Server is a separate GPL server image, not embedded in the desktop application.
 
 The design refinement workflow used Unslop by [Damir Sokolovsky (@heydamir)](https://heydamir.design/unslop), licensed CC BY 4.0; no third-party template source or imagery was copied. The optional 1Panel skill is installed in the maintainer environment and is not bundled into the product.
+
+- Archify viewer, tt-a1i and contributors, Apache-2.0. The technical architecture page includes its generated viewer. See `docs/licenses/archify` and the notices embedded in the viewer.

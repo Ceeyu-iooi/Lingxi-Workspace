@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api, ErrorMessage } from "./ui";
+import "./signin.css";
 
 // Familiar single-column authentication structure, shared by the app and cloud.
-export function AuthForm({ prefix = "/api/auth", onSuccess }: {
-  prefix?: string; onSuccess: (result: any) => void;
+export function AuthForm({ prefix = "/api/auth", onSuccess, compact = false }: {
+  prefix?: string; compact?: boolean; onSuccess: (result: any) => void;
 }) {
+  const [showPassword, setShowPassword] = useState(false);
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [email, setEmail] = useState("");
   const [emailEnabled, setEmailEnabled] = useState(false);
@@ -33,9 +35,10 @@ export function AuthForm({ prefix = "/api/auth", onSuccess }: {
     try { await run(); } catch(e) { if(live.current) setError((e as Error).message); }
     finally { working.current = false; if(live.current) setBusy(false); }
   };
-  const change = (next: typeof mode) => { setMode(next); setError(""); setNotice(""); };
+  const change = (next: typeof mode) => { setShowPassword(false); setMode(next); setError(""); setNotice(""); };
   const title = mode === "login" ? "登录灵犀工作坊" : mode === "register" ? "创建灵犀账号" : "重置密码";
-  return <section className="cloud-auth">
+  return <main className={compact ? "signin-page" : undefined}><section className={compact ? "cloud-auth signin-card" : "cloud-auth"}>
+    {compact && <span className="signin-mark" aria-hidden="true">灵</span>}
     <h1>{title}</h1>
     <p className="muted">用一个账号，连接你的设备与用量记录</p>
     {!ready && !error && <p role="status">正在连接账号服务…</p>}
@@ -52,7 +55,7 @@ export function AuthForm({ prefix = "/api/auth", onSuccess }: {
     }}>
       <fieldset disabled={busy || !ready} className="cloud-auth-fields">
         {mode === "register" && <label className="cloud-field">昵称<input name="displayName" autoComplete="nickname" minLength={1} maxLength={80} required /></label>}
-        <label className="cloud-field">邮箱<input name="email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)} /></label>
+        <label className="cloud-field">邮箱<input name="email" type="email" autoComplete="email" placeholder={compact ? "请输入邮箱地址" : undefined} maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)} /></label>
         {mode !== "login" && <>
           <div className="cloud-actions"><button type="button" disabled={!emailEnabled || cooldown > 0} onClick={event => {
             const input = event.currentTarget.form?.elements.namedItem("email") as HTMLInputElement;
@@ -61,16 +64,20 @@ export function AuthForm({ prefix = "/api/auth", onSuccess }: {
           }}>{cooldown ? `${cooldown} 秒后重新获取` : "发送验证码"}</button></div>
           <label className="cloud-field">六位验证码<input name="code" className="code-input" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required /></label>
         </>}
-        <label className="cloud-field">{mode === "reset" ? "新密码" : "密码"}<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? 1 : 12} maxLength={128} required />{mode !== "login" && <small>12–128 个字符，支持密码管理器</small>}</label>
+        <div className="cloud-field"><div className="signin-label"><label htmlFor="account-password">{mode === "reset" ? "新密码" : "密码"}</label>{compact && mode === "login" && <button className="quiet" type="button" onClick={() => change("reset")}>忘记密码？</button>}</div><div className="signin-password"><input id="account-password" name="password" placeholder={compact ? "请输入密码" : undefined} type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? 1 : 12} maxLength={128} required />{compact && <button type="button" className="quiet" aria-pressed={showPassword} aria-label={showPassword ? "隐藏密码" : "显示密码"} onClick={() => setShowPassword(value => !value)}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></button>}</div>{mode !== "login" && <small>12–128 个字符，支持密码管理器</small>}</div>
         {mode !== "login" && <label className="cloud-field">确认密码<input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>}
+        {compact && mode !== "reset" && <label className="signin-remember"><input type="checkbox" name="remember" value="yes" defaultChecked />保持登录 30 天</label>}
         <button className="primary" disabled={mode !== "login" && !emailEnabled}>{busy ? "正在处理…" : mode === "login" ? (prefix === "/api/auth" ? "登录账号" : "登录并连接此设备") : mode === "register" ? "创建账号" : "重置密码"}</button>
       </fieldset>
       <ErrorMessage message={error} />
       {notice && <p className="cloud-success" role="status">{notice}</p>}
       {!ready && error && <button type="button" onClick={()=>void load()}>重新连接</button>}
       <div className="cloud-actions">
-        {mode === "login" ? <><button type="button" className="quiet" disabled={busy} onClick={()=>change("register")}>注册账号</button><button type="button" className="quiet" disabled={busy} onClick={()=>change("reset")}>忘记密码</button></> : <button type="button" className="quiet" disabled={busy} onClick={()=>change("login")}>返回登录</button>}
+        {mode === "login" ? !compact && <><button type="button" className="quiet" disabled={busy} onClick={()=>change("register")}>注册账号</button><button type="button" className="quiet" disabled={busy} onClick={()=>change("reset")}>忘记密码</button></> : <button type="button" className="quiet" disabled={busy} onClick={()=>change("login")}>返回登录</button>}
       </div>
     </form>
-  </section>;
+  </section>
+  {compact && <><p className="signin-create">{mode === "login" && <>没有账号？ <button type="button" className="quiet" disabled={busy} onClick={() => change("register")}>创建账号</button></>}</p>
+    <footer><a href="account-info.html#privacy">隐私</a><a href="account-info.html#terms">使用条款</a><a href="https://lingxi.ceeyuiooi.com/health" target="_blank" rel="noreferrer">服务状态</a></footer></>}
+  </main>;
 }

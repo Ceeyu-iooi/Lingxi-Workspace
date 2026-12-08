@@ -1,91 +1,93 @@
-* {
+:where(body:has(> #root, > #cloud-sync-root), .cloud-usage) * {
   box-sizing: border-box;
 }
-body {
+body:has(> #root, > #cloud-sync-root) {
   margin: 0;
   background: var(--canvas);
   color: var(--ink);
   font: 16px/1.6 var(--font-ui);
 }
-::selection {
-  background: var(--accent-soft);
-  color: var(--ink);
-}
-a {
-  color: var(--accent-text);
-  text-underline-offset: 4px;
-}
-button,
-input,
-select {
-  font: inherit;
-}
-button,
-a,
-input {
-  touch-action: manipulation;
-}
-button {
-  cursor: pointer;
-  min-height: 44px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  padding: 8px 16px;
-  background: var(--surface);
-  color: var(--ink);
-  transition:
-    background-color 160ms,
-    border-color 160ms,
-    transform 100ms;
-}
-button:hover {
-  background: var(--surface-soft);
-}
-button:active {
-  transform: translateY(1px);
-}
-button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--cloud-action-foreground, var(--accent-foreground));
+:where(body:has(> #root, > #cloud-sync-root), .cloud-usage) {
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+  a {
+    color: var(--accent-text);
+    text-underline-offset: 4px;
+  }
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+  button,
+  a,
+  input {
+    touch-action: manipulation;
+  }
+  button {
+    cursor: pointer;
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    padding: 8px 16px;
+    background: var(--surface);
+    color: var(--ink);
+    transition:
+      background-color 160ms,
+      border-color 160ms,
+      transform 100ms;
+  }
+  button:hover {
+    background: var(--surface-soft);
+  }
+  button:active {
+    transform: translateY(1px);
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--cloud-action-foreground, var(--accent-foreground));
+  }
+  button.primary:hover {
+    filter: brightness(0.94);
+  }
+  button.quiet {
+    border-color: transparent;
+    background: transparent;
+  }
+  button.danger {
+    color: var(--danger);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  input,
+  select {
+    min-height: 44px;
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    padding: 8px 12px;
+    background: var(--surface);
+    color: var(--ink);
+    caret-color: var(--accent);
+  }
+  input[type="checkbox"] {
+    min-height: 24px;
+    width: 24px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+  }
 }
 :root[data-theme="dark"] .cloud-main {
   --cloud-action-foreground: var(--canvas);
-}
-button.primary:hover {
-  filter: brightness(0.94);
-}
-button.quiet {
-  border-color: transparent;
-  background: transparent;
-}
-button.danger {
-  color: var(--danger);
-}
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-input,
-select {
-  min-height: 44px;
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  padding: 8px 12px;
-  background: var(--surface);
-  color: var(--ink);
-  caret-color: var(--accent);
-}
-input[type="checkbox"] {
-  min-height: 24px;
-  width: 24px;
-  accent-color: var(--accent);
-  flex-shrink: 0;
 }
 .cloud-header {
   display: flex;
@@ -415,3 +417,12 @@ input[type="checkbox"] {
 .cloud-auth-footer { max-width: 440px; margin: 20px auto; text-align: center; }
 
 .cloud-command { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-soft); padding: 16px; border-radius: 8px; }
+
+.storage-share { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.storage-share > :first-child { justify-self: start; text-align: left; overflow-wrap: anywhere; }
+.storage-share meter { width: 100%; }
+.storage-share output { font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .storage-share { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .storage-share meter { grid-column: 1 / -1; grid-row: 2; }
+}

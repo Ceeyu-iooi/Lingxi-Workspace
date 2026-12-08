@@ -22,7 +22,7 @@ export function useAccountWindow() {
       if (phase !== "prepare") return;
       // Do not serialize email, verification codes or passwords into drafts.
       if (document.querySelector("form fieldset[disabled]") ||
-          [...document.querySelectorAll<HTMLInputElement>("form input[type=password],form input[autocomplete=one-time-code]")].some(input => input.value)) {
+          [...document.querySelectorAll<HTMLInputElement>("form input[name=password],form input[name=confirmPassword],form input[autocomplete=one-time-code]")].some(input => input.value)) {
         throw Error("请先完成登录操作或清空密码与验证码，再关闭主窗口。");
       }
     });
