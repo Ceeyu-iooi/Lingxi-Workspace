@@ -1,5 +1,5 @@
 {
-  "version": "0.1.64",
+  "version": "0.1.65",
   "files": [
     {
       "file": ".gitattributes",
@@ -23,7 +23,7 @@
     },
     {
       "file": "DESIGN.md",
-      "sha256": "9e86dcb5cdd20e87d760bf64cd33feba5471049aef72a235cf712ea2d824b634"
+      "sha256": "e09c49e2c52d6fd8f7d0e005c2264f9b53a06f52304c30280d0fd3a965e04ae4"
     },
     {
       "file": "FIGMA_WORKFLOW.md",
@@ -31,7 +31,7 @@
     },
     {
       "file": "GIT_LOG.md",
-      "sha256": "d1e147d56c4670e88264de4a6ec1c10578ee3a8ae96d970fb6d06a07600d628c"
+      "sha256": "c6a2cda94396db66804aac3b08a0f8cbee15d224e2d54527543ac1bee689a614"
     },
     {
       "file": "LICENSE",
@@ -43,7 +43,7 @@
     },
     {
       "file": "README.md",
-      "sha256": "279a5be8ebf424d8c8531b5c9b0295e70dd77a50754f8a902fcf013ef46360be"
+      "sha256": "e188831cacc26bfc633d3a17513a25386bf9398027e9795e91492cb59c4972e6"
     },
     {
       "file": "THIRD_PARTY_NOTICES.md",
@@ -59,7 +59,7 @@
     },
     {
       "file": "VERSION",
-      "sha256": "42d7ee6a2ea1bd0d763aeaa4acb2dc7d464a4ffc2b795763db62f8ca2cf966b6"
+      "sha256": "9792969306b0d0c14562fbd21bea1360b5e9ad0742d454966bc7685621c4e83d"
     },
     {
       "file": "deploy/cloud/Dockerfile",
@@ -72,6 +72,10 @@
     {
       "file": "deploy/cloud/compose.yaml",
       "sha256": "4f4837d6873f28a3da29eaad0ea4452ecdc17879524a8c54d73f3a979b08f500"
+    },
+    {
+      "file": "deploy/cloud/install.sh",
+      "sha256": "522d0728d63119b73abae08099d214399256949d35a7606c5577ef9932e5d4ca"
     },
     {
       "file": "docs/FIRST_RUN_PLAN.md",
@@ -91,11 +95,11 @@
     },
     {
       "file": "docs/cloud-service.md",
-      "sha256": "40d1b1b3b9c6d30c3305a701f8647d98b488f2646be08b190b564f99b6669fc2"
+      "sha256": "d038ab833026eac9156052581077cbc528e9985b52c0d276c1e0d492173533a7"
     },
     {
       "file": "docs/design-coverage.json",
-      "sha256": "1083a4531f9f21117f5b9958a4056366984f8aecfa7f246b22a930e67303c4ef"
+      "sha256": "da537949843eaf2f74b66d6f5d255ff082e20eb4c13469fc69fc7e283bfaef91"
     },
     {
       "file": "docs/design-reference-audit.json",
@@ -163,7 +167,7 @@
     },
     {
       "file": "frontend/app/account-sync.tsx",
-      "sha256": "a95125aa2e7295fbb07157f0df2e768345d08fe824c6d082f697639ad623d145"
+      "sha256": "ff8eaa4ac372259b26a970bac067b1ba5710ad07095e541e107dc3357b2e0420"
     },
     {
       "file": "frontend/app/brand-suites.ts",
@@ -235,7 +239,7 @@
     },
     {
       "file": "frontend/app/main.tsx",
-      "sha256": "1263a8294d9d8828ad2354bfd4a6db4f8efb42d662d96555dee2197540a51705"
+      "sha256": "27d1d1ba5c55d012cb114ab2f637d3dce0a7324ac2dd663d46354249f6efab2d"
     },
     {
       "file": "frontend/app/motion.ts",
@@ -287,7 +291,7 @@
     },
     {
       "file": "frontend/app/preview.ts",
-      "sha256": "9f0d13887b2246ec1cd6d8562153e347dad8a08ed6701a55ce30f808e09da259"
+      "sha256": "d94f6419e7c6f04d11f6a49cdfdf4a49f779503514b672c755042ec815bec7b6"
     },
     {
       "file": "frontend/app/prices.html",
@@ -366,8 +370,12 @@
       "sha256": "d8a694a009f616269aaa5675ee0890f2184193750ba2bbeff73eec306263acc8"
     },
     {
+      "file": "frontend/cloud/auth-form.tsx",
+      "sha256": "33d279acce9c1c6bee0096109dd1a72661c966cd9c5f124e91107879026ddb97"
+    },
+    {
       "file": "frontend/cloud/cloud.css",
-      "sha256": "46dc7dac03f493c6e36082c3a05d53d29668b96ff164a4cb7db27424c06b71a4"
+      "sha256": "d938a48d3b9aa1b72208196bc8bb91a96d2bc3c9e445b38c2ca283eb1799ff92"
     },
     {
       "file": "frontend/cloud/env.d.ts",
@@ -379,15 +387,19 @@
     },
     {
       "file": "frontend/cloud/main.tsx",
-      "sha256": "a26b4787e0d1931a83fd2ed71da5489fa5c7df50c796315819a817d50562bae6"
+      "sha256": "c1922b6fe477c32df0ff03839a1991a26e748b7bfd809e56266822012e153d38"
     },
     {
       "file": "frontend/cloud/management.tsx",
       "sha256": "3f854e8445f96f686bc49cbc9db01122bf5392b41aa580972cd98ffa86a14c22"
     },
     {
+      "file": "frontend/cloud/setup.tsx",
+      "sha256": "001941a59aed60463cf006a576b73acde73f63789e794d5d1c766a1137127827"
+    },
+    {
       "file": "frontend/cloud/ui.tsx",
-      "sha256": "12a992b114e335fe0aaf9918df6e429165a3e7eaa1ba31b7d9a6c6876c36282a"
+      "sha256": "af78b5d19c7f4d62c24fccb818a58a68dbba33c73f082bf2a9afa85ebc53e9c2"
     },
     {
       "file": "frontend/compat/agent-valuation.ts",
@@ -499,7 +511,7 @@
     },
     {
       "file": "frontend/compat/usage-view.ts",
-      "sha256": "4f63544e1c8dc8c9c7e67d25a44a1f855ee8548aa33d5501acb8934a2df20b38"
+      "sha256": "356a18ce673bb3a3dcca911b49f864f99cf37183d42b85a1c3f54b2deb91659a"
     },
     {
       "file": "frontend/compat/workbench-design.ts",
@@ -515,11 +527,11 @@
     },
     {
       "file": "package-lock.json",
-      "sha256": "2d989c3ee30186672db4f3fb882367583f41ff9082aa951226b0007e67135062"
+      "sha256": "3b3c45e61d7d00058fd5bfeb12f9ecb1bba1d74d3f902e77ab8d19faa6ff7778"
     },
     {
       "file": "package.json",
-      "sha256": "e3b47f77dbe94aff8a110d126af7c5624632b83c16bad03a9bb11f544db2f272"
+      "sha256": "35cabd86d6e7b5edcfdf3964a66c0222dd5717c15eb191200aa16deecba9f069"
     },
     {
       "file": "scripts/build_app.cjs",
@@ -528,6 +540,10 @@
     {
       "file": "scripts/build_cloud.cjs",
       "sha256": "60469b27b9a63e66ce2dc96057f037a35d53af7e66dd390c5b8c116847b4cab9"
+    },
+    {
+      "file": "scripts/build_collector.cjs",
+      "sha256": "6df88b7e89bbba56d73398b558f7bb791a0bbc7e94b1b09a886a9bb938c569f0"
     },
     {
       "file": "scripts/build_design_tokens.cjs",
@@ -547,11 +563,15 @@
     },
     {
       "file": "scripts/cloud_sync.mjs",
-      "sha256": "c528f5da47150719bb78b1348c71139caba399f449e37506d5ebfe61f6b792de"
+      "sha256": "bd5bf0b8f5fb4595a90c2b9f3e6dd5d7aa053e33e9d78c4a24423e3c8db1aa46"
     },
     {
       "file": "scripts/collect_codex_logs.mjs",
       "sha256": "ca77af224c833307e20900273df9379a1f01207ad12276446eefc9dd45eb8604"
+    },
+    {
+      "file": "scripts/collector.mjs",
+      "sha256": "4609d2f462f21d4a6d4b4c7e995c083ff4cac7d3f7eed9802813a835962d8286"
     },
     {
       "file": "scripts/package_manifest.cjs",
@@ -579,7 +599,7 @@
     },
     {
       "file": "src/cloud/main.ts",
-      "sha256": "53911c7ab332ed484855cf86ab8aa9cd531a4ed95d002ac9793655fda84bbaf3"
+      "sha256": "c29c8b015573362616f51f5f0717e95499888d3741f8b0a1a863168278458f48"
     },
     {
       "file": "src/cloud/manage.ts",
@@ -631,7 +651,7 @@
     },
     {
       "file": "src/server/cloud-sync.ts",
-      "sha256": "36984c90e69405728ca5b58cd3a3193a49d9e3bbb463ff459e82cac9dfecda2e"
+      "sha256": "a85020e661d355c4d09d4460fefede26011bae53933f0db920aaae237ac9d142"
     },
     {
       "file": "src/server/codex-account.ts",
@@ -707,7 +727,7 @@
     },
     {
       "file": "src/server/main.ts",
-      "sha256": "dc479ab8b4165bf0e1cca46d979e1cf8335378fd1921e382fdd62732a50874e3"
+      "sha256": "e2275caa38b6e8d255e94126617873dff9c311dca1225ee401ff66b556281ca9"
     },
     {
       "file": "src/server/maintain.ts",
@@ -852,6 +872,10 @@
     {
       "file": "src/shared/chart-scale.ts",
       "sha256": "84ffb7812025a96d051319d37ac40172bb2e4cbb8e222c239749560931213cd8"
+    },
+    {
+      "file": "src/shared/cloud-service.ts",
+      "sha256": "52719b219a8f332a6df2113fad270683042e69499446a0eeea40052fc79eca10"
     },
     {
       "file": "src/shared/cloud-sync.ts",

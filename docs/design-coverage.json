@@ -1,5 +1,5 @@
 {
-  "version": "0.1.64",
+  "version": "0.1.65",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -29,7 +29,8 @@
       "floating",
       "responsive",
       "workbench-overview",
-      "interaction-states"
+      "interaction-states",
+      "account-entry"
     ],
     "pages": [
       "/git-timeline.html"
@@ -467,5 +468,15 @@
       "zero-metrics"
     ],
     "scope": "isolated-runtime-synthetic-accounts"
+  },
+  "startupAccounts": {
+    "surface": "account-sync.html",
+    "form": "frontend/cloud/auth-form.tsx",
+    "setup": "https://lingxi.ceeyuiooi.com/setup",
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "scope": "startup login/register/reset, explicit offline, device authorization and opt-in upload"
   }
 }

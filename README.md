@@ -111,3 +111,7 @@ npm start
 ## 贡献与许可
 
 [提交反馈](https://github.com/Ceeyu-iooi/Lingxi-Workspace/issues) · [设计规范](DESIGN.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [许可证](LICENSE)
+
+### 账号与多设备采集
+
+启动后可注册或登录邮箱账号，也可暂时离线使用。登录后在“账号与同步”选择上传范围；已有本地资料保留。账号服务为 [灵犀账号](https://lingxi.ceeyuiooi.com/account)。其他设备可安装客户端，或按 [CLI 接入指南](https://lingxi.ceeyuiooi.com/setup) 使用设备码授权独立采集；CLI 需要 Node.js 24+，关闭采集进程后停止同步。

@@ -20,7 +20,7 @@ CLI 只请求本机工作坊服务，设备令牌保存在对应 Profile 服务�
 
 邮箱验证码为六位数字，10 分钟内有效、同一用途一次性使用、60 秒重新发送、最多尝试五次。注册和重置分开校验；验证码使用服务端密钥 HMAC 保存，密码使用带随机盐的 scrypt。登录同时限制 IP 与邮箱尝试次数。Cookie 使用 HttpOnly、SameSite=Strict，生产环境强制 Secure；所有 Cookie 写操作核对来源。
 
-邮件未配置时，注册和邮件重置明确禁用，接口返回 503，不返回验证码或虚假发送成功。正式邮件送达、退信、域名 SPF/DKIM/DMARC 须在发信服务配置后实测。本次维护者选择暂不配置邮件、HTTPS 域名和管理员账号。
+邮件未配置时，注册和邮件重置明确禁用，接口返回 503，不返回验证码或虚假发送成功。正式邮件送达、退信、域名 SPF/DKIM/DMARC 须在发信服务配置后实测。正式账号入口为 https://lingxi.ceeyuiooi.com/account，邮件已使用杭州 SMTP 接入。管理员账号仍由维护者稍后配置。
 
 ## MySQL 中的数据
 
@@ -65,7 +65,7 @@ docker compose --env-file profile/compose.env up -d --build
 curl http://127.0.0.1:8787/health
 ```
 
-暂未配置 HTTPS 域名时使用 `NODE_ENV=development`、`LINGXI_CLOUD_ORIGIN=http://127.0.0.1:8787`，保持服务回环绑定，经 SSH 隧道访问：
+私有部署暂未配置 HTTPS 域名时使用 `NODE_ENV=development`、`LINGXI_CLOUD_ORIGIN=http://127.0.0.1:8787`，保持服务回环绑定，经 SSH 隧道访问：
 
 ```sh
 ssh -N -L 8787:127.0.0.1:8787 root@你的服务器
@@ -89,3 +89,22 @@ docker compose --env-file profile/compose.env run --rm \
 升级前对 MySQL 做一致性 `mysqldump --single-transaction`，同时保存当前 server/ui 和环境配置为一份受限恢复基线；备份不放公网。升级复用 profile，不运行 `down -v`。回滚先停止 cloud，再恢复上一份程序；涉及模式变更时从对应一致性备份恢复到新目录，核对账号与用量后再切换。完整本机 Profile 加密备份与云端数据库备份分别管理。
 
 数据库查询与协议模拟通过不代表真实邮件送达或 Windows 安装升级验收；当前验证范围以当次交付报告为准。
+
+## 启动登录与独立采集
+
+未连接账号的应用启动进入登录／注册／验证码重置表单。已有本地 Profile 不改名、不覆盖；新设备在用户主动登录成功后创建本地 Profile 并完成设备授权。可选择暂时离线使用；这仅在当前浏览器会话跳过账号引导，不伪装成云端登录。
+
+应用通过本机后台向固定账号服务提交登录；密码仅用于本次请求，不写入 Profile。云端会话只在后台内存短暂用于授权此设备，随后退出，客户端只保存设备令牌。登录不自动上传；在“账号与同步”明确保存同步范围后启用。私有部署可在本机后台设置 LINGXI_ACCOUNT_ORIGIN，普通前端不能指定密码发往任意地址。
+
+[设备接入指南](https://lingxi.ceeyuiooi.com/setup) 提供 Windows 客户端和 Linux/macOS 独立 CLI。CLI 需要 Node.js 24+ 和 npm；安装脚本校验版本化归档的 SHA-256，再安装锁定的运行依赖。程序位于 ~/.local/share/lingxi-collector/版本，资料固定在 ~/.lingxi/profile，可用 LINGXI_COLLECTOR_PROFILE 指定其他独立位置。
+
+```sh
+curl -fsSLo lingxi-install.sh https://lingxi.ceeyuiooi.com/install.sh
+sh lingxi-install.sh
+~/.local/bin/lingxi connect
+~/.local/bin/lingxi run
+```
+
+connect 显示设备名称、设备码和网页链接，网页先预览名称再确认；授权并不开始上传。run 明确启用本机已检测来源的用量采集并每 30 分钟同步，终端关闭或 Ctrl+C 后停止，可交由用户自己的 systemd 等进程管理器运行。sync 采集上传一次；status 查询状态；disconnect 仅断开此设备。业务资料始终排除。客户端与 CLI 可绑定同一邮箱；不同设备凭据与 Profile 独立，云端按稳定来源身份去重。
+
+账号服务通过已有 OpenResty 反向代理，80 跳转 HTTPS，使用 Let's Encrypt 证书与自动续期部署钩子；代理覆盖 X-Forwarded-For，本机后台仅信任 127.0.0.1。MySQL 与账号端口仍仅绑定回环。主站及邮件 DNS 记录保留。

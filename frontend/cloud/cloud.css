@@ -409,3 +409,9 @@ input[type="checkbox"] {
     scroll-behavior: auto !important;
   }
 }
+
+.cloud-auth-fields { border: 0; margin: 0; padding: 0; display: grid; gap: 16px; min-width: 0; }
+.cloud-auth-fields > .primary { width: 100%; }
+.cloud-auth-footer { max-width: 440px; margin: 20px auto; text-align: center; }
+
+.cloud-command { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-soft); padding: 16px; border-radius: 8px; }

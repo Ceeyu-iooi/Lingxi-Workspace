@@ -1,31 +1,26 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Brand, PageFrame, api, ErrorMessage } from "./ui";
+import { PageFrame, api, ErrorMessage } from "./ui";
+import { AuthForm } from "./auth-form";
+import { SetupGuide } from "./setup";
 const CloudAdmin = React.lazy(() =>
   import("./management").then((m) => ({ default: m.CloudAdmin })),
 );
 function AccountApp() {
   const [account, setAccount] = useState<any>(null),
-    [ready, setReady] = useState(false),
-    [mode, setMode] = useState<"login" | "register" | "reset">("login");
-  const [emailEnabled, setEmailEnabled] = useState(false),
-    [busy, setBusy] = useState(false),
+    [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [message, setMessage] = useState(""),
-    [cooldown, setCooldown] = useState(0);
+    [message, setMessage] = useState("");
   const [devices, setDevices] = useState<any[]>([]),
     [summary, setSummary] = useState<any>(null),
-    [code, setCode] = useState(""),
+    [code, setCode] = useState(new URLSearchParams(location.search).get("user_code") || ""),
     [preview, setPreview] = useState("");
   useEffect(() => {
     let live = true;
-    Promise.all([
-      api("/api/auth/config"),
-      api("/api/auth/session").catch(() => ({ account: null })),
-    ])
-      .then(([config, session]) => {
+    api("/api/auth/session")
+      .then((session) => {
         if (live) {
-          setEmailEnabled(config.emailEnabled);
           setAccount(session.account);
           setReady(true);
         }
@@ -51,11 +46,6 @@ function AccountApp() {
   useEffect(() => {
     if (account) void refresh().catch((e) => setError(e.message));
   }, [account]);
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
   const act = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -69,19 +59,6 @@ function AccountApp() {
       setBusy(false);
     }
   };
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    void act(async () => {
-      if (mode === "reset" && data.password !== data.confirmPassword)
-        throw Error("两次输入的密码不一致");
-      const result = await api("/api/auth/" + mode, data);
-      if (mode === "reset") {
-        setMessage(result.message);
-        setMode("login");
-      } else setAccount(result.account);
-    });
-  };
   if (!ready)
     return (
       <PageFrame>
@@ -94,168 +71,10 @@ function AccountApp() {
         <CloudAdmin account={account} />
       </React.Suspense>
     );
-  const title =
-    mode === "login"
-      ? "登录账号"
-      : mode === "register"
-        ? "创建灵犀账号"
-        : "重置密码";
   return (
     <PageFrame>
       {!account ? (
-        <section className="cloud-auth">
-          <h1>{title}</h1>
-          <p className="muted">连接本地设备，在账号中核对采集与同步数据</p>
-          {!emailEnabled && (
-            <p className="cloud-notice">
-              邮件服务尚未启用，注册与邮件重置暂不可用。已有账号可以登录。
-            </p>
-          )}
-          <form className="cloud-form" onSubmit={submit} key={mode}>
-            <label className="cloud-field">
-              邮箱
-              <input
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                maxLength={254}
-              />
-            </label>
-            {mode === "register" && (
-              <label className="cloud-field">
-                名称
-                <input
-                  name="displayName"
-                  autoComplete="nickname"
-                  required
-                  maxLength={80}
-                />
-              </label>
-            )}
-            {mode !== "login" && (
-              <>
-                <div className="cloud-actions">
-                  <button
-                    type="button"
-                    disabled={busy || cooldown > 0 || !emailEnabled}
-                    onClick={(e) => {
-                      const form = e.currentTarget.form!;
-                      const input = form.elements.namedItem(
-                        "email",
-                      ) as HTMLInputElement;
-                      if (!input.reportValidity()) return;
-                      void act(async () => {
-                        const result = await api("/api/auth/code", {
-                          email: input.value,
-                          purpose: mode === "register" ? "register" : "reset",
-                        });
-                        setCooldown(60);
-                        setMessage(result.message);
-                      });
-                    }}
-                  >
-                    {cooldown > 0 ? `${cooldown} 秒后重新获取` : "发送验证码"}
-                  </button>
-                </div>
-                <label className="cloud-field">
-                  六位验证码
-                  <input
-                    name="code"
-                    className="code-input"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    minLength={6}
-                    maxLength={6}
-                    required
-                  />
-                </label>
-              </>
-            )}
-            <label className="cloud-field">
-              {mode === "reset" ? "新密码" : "密码"}
-              <input
-                name="password"
-                type="password"
-                autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
-                }
-                required
-                minLength={mode === "login" ? 1 : 12}
-                maxLength={128}
-              />
-              {mode !== "login" && (
-                <small>12–128 个字符，可使用空格与密码管理器</small>
-              )}
-            </label>
-            {mode === "reset" && (
-              <label className="cloud-field">
-                确认新密码
-                <input
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={12}
-                  maxLength={128}
-                  required
-                />
-              </label>
-            )}
-            <ErrorMessage message={error} />
-            {message && (
-              <p role="status" className="cloud-success">
-                {message}
-              </p>
-            )}
-            <button
-              className="primary"
-              disabled={busy || (mode !== "login" && !emailEnabled)}
-            >
-              {busy ? "正在处理…" : title}
-            </button>
-            <div className="cloud-actions">
-              {mode === "login" ? (
-                <>
-                  <button
-                    className="quiet"
-                    type="button"
-                    onClick={() => {
-                      setMode("register");
-                      setError("");
-                      setMessage("");
-                    }}
-                  >
-                    注册账号
-                  </button>
-                  <button
-                    className="quiet"
-                    type="button"
-                    onClick={() => {
-                      setMode("reset");
-                      setError("");
-                      setMessage("");
-                    }}
-                  >
-                    忘记密码
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="quiet"
-                  onClick={() => {
-                    setMode("login");
-                    setError("");
-                    setMessage("");
-                  }}
-                >
-                  返回登录
-                </button>
-              )}
-            </div>
-          </form>
-        </section>
+        <AuthForm onSuccess={result => setAccount(result.account)} />
       ) : (
         <>
           <div className="cloud-heading-row">
@@ -419,4 +238,4 @@ function AccountApp() {
     </PageFrame>
   );
 }
-createRoot(document.getElementById("root")!).render(<AccountApp />);
+createRoot(document.getElementById("root")!).render(location.pathname === "/setup" ? <SetupGuide /> : <AccountApp />);

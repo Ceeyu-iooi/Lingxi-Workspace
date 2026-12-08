@@ -66,7 +66,7 @@ export function PageFrame({
           {local ? (
             <a href="index.html">返回工作台</a>
           ) : (
-            <a href="/account">我的账号</a>
+            <><a href="/account">我的账号</a><a href="/setup">连接设备</a></>
           )}
           <ThemeButton />
         </nav>

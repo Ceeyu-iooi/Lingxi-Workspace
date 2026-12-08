@@ -2,11 +2,10 @@ import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import type { CloudLinkState } from "../../src/shared/cloud-sync";
 import { PageFrame, ErrorMessage, api } from "../cloud/ui";
+import { AuthForm } from "../cloud/auth-form";
 function LocalAccount() {
   const dirty = useRef(false);
   const [state, setState] = useState<CloudLinkState | null>(null),
-    [origin, setOrigin] = useState(""),
-    [grant, setGrant] = useState<any>(null),
     [enabled, setEnabled] = useState(false),
     [business, setBusiness] = useState(false),
     [busy, setBusy] = useState(false),
@@ -18,7 +17,6 @@ function LocalAccount() {
       setEnabled(s.enabled);
       setBusiness(s.includeBusiness);
     }
-    if (s.origin) setOrigin(s.origin);
   };
   useEffect(() => {
     let live = true;
@@ -55,39 +53,6 @@ function LocalAccount() {
       clearInterval(timer);
     };
   }, [state?.deviceId]);
-  useEffect(() => {
-    if (!grant) return;
-    let live = true,
-      running = false;
-    const timer = setInterval(async () => {
-      if (running || !live) return;
-      if (Date.now() > grant.expires) {
-        setGrant(null);
-        setError("设备码已过期，请重新连接");
-        return;
-      }
-      running = true;
-      try {
-        const result = await api("/api/cloud/poll", {});
-        if (live && !result.pending) {
-          update(result);
-          setGrant(null);
-          setNotice("账号已连接，启用同步前请核对范围");
-        }
-      } catch (e) {
-        if (live) {
-          setError((e as Error).message);
-          setGrant(null);
-        }
-      } finally {
-        running = false;
-      }
-    }, 5000);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [grant]);
   const act = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -101,11 +66,13 @@ function LocalAccount() {
       setBusy(false);
     }
   };
+  if(!state) return <PageFrame local><p role="status">{error || "正在读取本机账号状态…"}</p>{error && <button onClick={()=>{setError("");void api("/api/cloud/status").then(update).catch(e=>setError(e.message));}}>重试</button>}</PageFrame>;
+  if(!state.connected) return <PageFrame local><AuthForm prefix="/api/cloud/auth" onSuccess={update} /><div className="cloud-auth-footer"><p className="muted">登录后连接此设备；用量与业务资料由你选择是否上传。</p><button onClick={()=>{ sessionStorage.setItem("lingxi-offline", "1"); location.href="index.html"; }}>暂时离线使用</button><p><a href={state.origin + "/setup"} target="_blank" rel="noopener noreferrer">其他设备与命令行接入</a></p></div></PageFrame>;
   return (
     <PageFrame local>
       <div className="cloud-heading-row">
         <div>
-          <h1>账号与同步</h1>
+          <h1>账号与同步</h1><a href="index.html">进入工作台 →</a>
           <p className="muted">本地采集照常运行，连接账号后由你决定同步范围</p>
         </div>
         {state?.connected && (
@@ -126,9 +93,8 @@ function LocalAccount() {
       )}
       <div className="cloud-split">
         <section className="cloud-panel">
-          <h2>{state?.connected ? "已连接账号" : "连接云端账号"}</h2>
-          {state?.connected ? (
-            <>
+          <h2>已连接账号</h2>
+          <>
               <dl className="cloud-kv">
                 <dt>邮箱</dt>
                 <dd>{state.accountEmail}</dd>
@@ -225,56 +191,6 @@ function LocalAccount() {
                 </button>
               </div>
             </>
-          ) : (
-            <>
-              <form
-                className="cloud-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void act(async () => {
-                    const result = await api("/api/cloud/pair", { origin });
-                    setGrant({
-                      ...result,
-                      expires: Date.now() + result.expires_in * 1000,
-                    });
-                  });
-                }}
-              >
-                <label className="cloud-field">
-                  账号服务地址
-                  <input
-                    type="url"
-                    value={origin}
-                    onChange={(e) => setOrigin(e.target.value)}
-                    placeholder="https://你的账号服务域名"
-                    required
-                    disabled={busy || !!grant}
-                  />
-                </label>
-                <button className="primary" disabled={busy || !!grant}>
-                  {busy ? "正在连接…" : "生成设备码"}
-                </button>
-              </form>
-              {grant && (
-                <div className="cloud-section">
-                  <p className="cloud-device-code">{grant.user_code}</p>
-                  <p>
-                    <a
-                      href={grant.verification_uri}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      打开账号页面并输入设备码
-                    </a>
-                  </p>
-                  <p className="muted" role="status">
-                    等待授权 · 设备码 10 分钟内有效
-                  </p>
-                  <button onClick={() => setGrant(null)}>取消本次连接</button>
-                </div>
-              )}
-            </>
-          )}
         </section>
         <aside className="cloud-panel">
           <h2>本机与云端的分工</h2>
