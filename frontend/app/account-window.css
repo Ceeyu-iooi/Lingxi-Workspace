@@ -1,0 +1,12 @@
+.account-desktop body {
+  padding-top: 40px;
+}
+.account-window-titlebar {
+  background: var(--surface);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.account-window-titlebar > span {
+  padding-left: 16px;
+  font-size: 13px;
+}

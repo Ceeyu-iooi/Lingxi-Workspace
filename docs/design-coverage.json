@@ -477,6 +477,7 @@
       "light",
       "dark"
     ],
-    "scope": "startup login/register/reset, explicit offline, device authorization and opt-in upload"
+    "scope": "startup login/register/reset, explicit offline, device authorization and opt-in upload",
+    "desktop": "shared window controls, immediate committed-frame readiness, no authentication draft persistence"
   }
 }
