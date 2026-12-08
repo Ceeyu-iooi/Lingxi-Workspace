@@ -31,7 +31,7 @@
     },
     {
       "file": "GIT_LOG.md",
-      "sha256": "c6a2cda94396db66804aac3b08a0f8cbee15d224e2d54527543ac1bee689a614"
+      "sha256": "fd890f0ed026e376763bf916cf621b3331a4b91c94c42dab7f39b008e79ffc16"
     },
     {
       "file": "LICENSE",
@@ -527,11 +527,11 @@
     },
     {
       "file": "package-lock.json",
-      "sha256": "3b3c45e61d7d00058fd5bfeb12f9ecb1bba1d74d3f902e77ab8d19faa6ff7778"
+      "sha256": "56ff482fb948a0758a74dc0d68def9b349f4feb7ea02c6684972023133009b79"
     },
     {
       "file": "package.json",
-      "sha256": "35cabd86d6e7b5edcfdf3964a66c0222dd5717c15eb191200aa16deecba9f069"
+      "sha256": "d650f90baf30d0399324de73585264c76f6f05f9be8114057b84a734229ae5d7"
     },
     {
       "file": "scripts/build_app.cjs",
@@ -1417,5 +1417,6 @@
       "file": "frontend/app/account-window.css",
       "sha256": "0ea1a5de22ebd20d72fc12cf07daf0973f219ce5f4c9755b09923b7dec964315"
     }
-  ]
+  ],
+  "note": "Corrected version-metadata digests for immutable0.1.66 tagged source; software source digests independently verified."
 }
