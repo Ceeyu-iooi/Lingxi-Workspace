@@ -130,7 +130,7 @@ export async function createCloud(
       return reply.code(404).send({ error: "接口不存在" });
     const pathname = new URL(request.url, "http://localhost").pathname;
     const file =
-      ["/", "/account", "/admin"].includes(pathname) ||
+      ["/", "/account", "/admin", "/setup"].includes(pathname) ||
       pathname.startsWith("/admin/")
         ? resolve(assets, "index.html")
         : resolve(assets, "." + pathname);

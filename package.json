@@ -1,6 +1,6 @@
 {
   "name": "lingxi-workbench-web",
-  "version": "0.1.64",
+  "version": "0.1.65",
   "private": true,
   "license": "CC-BY-NC-4.0",
   "engines": {
@@ -13,7 +13,8 @@
     "start": "node scripts/web_launcher.mjs",
     "check:types": "tsc --project tsconfig.server.json && tsc --project tsconfig.app.json",
     "build:cloud": "node scripts/build_cloud.cjs && vite build --config vite.cloud.config.mts",
-    "check:cloud": "tsc --project tsconfig.cloud.json && tsc --project tsconfig.cloud-ui.json"
+    "check:cloud": "tsc --project tsconfig.cloud.json && tsc --project tsconfig.cloud-ui.json",
+    "build:collector": "npm run build:server && node scripts/build_collector.cjs"
   },
   "dependencies": {
     "@jsquash/webp": "1.5.0",

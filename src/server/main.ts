@@ -279,7 +279,7 @@ export async function startServer(
       return reply
         .code(410)
         .send({ error: "账户登录、注册和密码功能已取消，请使用 Profile" });
-    if (["/api/profile/create", "/api/profile/session"].includes(route)) return;
+    if (["/api/profile/create", "/api/profile/session"].includes(route) || (local(request) && (route === "/api/cloud/status" || route.startsWith("/api/cloud/auth/")))) return;
     if (!profile.meta)
       return reply
         .code(409)
@@ -305,7 +305,7 @@ export async function startServer(
       return reply.code(410).send({ error: "此独立功能已停用" });
   });
   const recentResources=new Map<string,{lastRefresh:string;elapsedMs:number}>();
-  const cloudSync=cloudSyncRoutes(app,profile);
+  const cloudSync=cloudSyncRoutes(app,profile,initialize);
   app.addHook("onResponse", (request, _reply, done) => {
     const resource=request.url.split('?')[0].split("/")[2];
     if(!request.url.startsWith('/api/runtime/resources'))resourceManager?.record({source:'应用请求',pid:process.pid,method:request.method,url:'http://127.0.0.1'+request.url,status:_reply.statusCode,elapsedMs:Math.round(_reply.elapsedTime)});

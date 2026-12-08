@@ -12,6 +12,7 @@ import {
   type JsonObject,
 } from "./profile.ts";
 import type { CloudRecord, CloudLinkState } from "../shared/cloud-sync.ts";
+import { CLOUD_ORIGIN } from "../shared/cloud-service.ts";
 interface Link {
   origin: string;
   token: string;
@@ -69,6 +70,7 @@ export class CloudSync {
     expires: number;
   } | null = null;
   private busy = false;
+  private authenticating = false;
   private failure: string | null = null;
   private stopped = false;
   private controller = new AbortController();
@@ -101,7 +103,7 @@ export class CloudSync {
     const l = this.link();
     return {
       connected: !!l,
-      origin: l?.origin || "",
+      origin: l?.origin || process.env.LINGXI_ACCOUNT_ORIGIN || CLOUD_ORIGIN,
       deviceId: l?.deviceId || "",
       accountEmail: l?.accountEmail || "",
       enabled: !!l?.enabled,
@@ -110,6 +112,43 @@ export class CloudSync {
       status: this.busy ? "uploading" : this.failure ? "error" : "idle",
       error: this.failure,
     };
+  }
+  async authenticate(action: string, body: JsonObject, initialize: () => void) {
+    if (!["config", "code", "reset", "login", "register"].includes(action)) throw Error("账号操作不正确");
+    if(this.authenticating || this.busy) throw Error("账号或同步操作进行中，请稍后重试");
+    this.authenticating = true;
+    const origin = safeOrigin(process.env.LINGXI_ACCOUNT_ORIGIN || CLOUD_ORIGIN);
+    const call = async (path: string, data?: unknown, cookie?: string) => {
+      const response = await fetch(origin + path, {
+        method: data === undefined ? "GET" : "POST", redirect: "error",
+        signal: AbortSignal.any([this.controller.signal, AbortSignal.timeout(30000)]),
+        headers: { "Content-Type": "application/json", Origin: origin, ...(cookie ? { Cookie: cookie } : {}) },
+        ...(data === undefined ? {} : { body: JSON.stringify(data) }),
+      });
+      const value = await response.json();
+      if(!response.ok) throw Error(value.error || "账号服务请求失败，请稍后重试");
+      return { value, cookie: response.headers.getSetCookie().map(c => c.split(";")[0]).join("; ") };
+    };
+    let session = "";
+    try {
+      if(["login", "register"].includes(action) && this.link()) throw Error("本机已连接账号；请先断开后再切换");
+      const result = await call("/api/auth/" + action, action === "config" ? undefined : body);
+      if(!["login", "register"].includes(action)) return result.value;
+      session = result.cookie;
+      if(!session || !result.value.account?.email) throw Error("登录响应不完整，请重试");
+      if(!this.profile.meta) {
+        const name = String(result.value.account.display_name || result.value.account.email.split("@")[0]);
+        this.profile.create([...name].slice(0,30).join("")); initialize();
+      }
+      const grant = await this.pair(origin, true);
+      await call("/api/devices/approve", {user_code:grant.user_code}, session);
+      const state = await this.poll(true);
+      if("pending" in state) throw Error("设备授权尚未完成，请重试");
+      return state;
+    } finally {
+      if(session) await call("/api/auth/logout", {}, session).catch(()=>{});
+      this.authenticating = false;
+    }
   }
   private async request(
     origin: string,
@@ -146,7 +185,8 @@ export class CloudSync {
       throw Error(value.error || "账号服务请求失败");
     return value;
   }
-  async pair(origin: unknown) {
+  async pair(origin: unknown, signingIn = false) {
+    if(this.authenticating && !signingIn) throw Error("账号操作进行中，请稍后重试");
     if (this.busy) throw Error("同步期间不能更换账号服务");
     const target = safeOrigin(origin),
       result = await this.request(target, "/api/devices/authorize", {
@@ -170,7 +210,8 @@ export class CloudSync {
       interval: 5,
     };
   }
-  async poll() {
+  async poll(signingIn = false) {
+    if(this.authenticating && !signingIn) throw Error("账号操作进行中，请稍后重试");
     const grant = this.grant;
     if (!grant || grant.expires < Date.now())
       throw Error("设备码已过期，请重新连接");
@@ -200,6 +241,7 @@ export class CloudSync {
     return this.state();
   }
   configure(b: JsonObject) {
+    if(this.authenticating) throw Error("账号操作进行中，请稍后重试");
     if (this.busy) throw Error("请等待同步结束再修改同步范围");
     const l = this.link();
     if (!l) throw Error("请先连接账号");
@@ -216,6 +258,7 @@ export class CloudSync {
     return this.state();
   }
   disconnect() {
+    if(this.authenticating) throw Error("账号操作进行中，请稍后重试");
     if (this.busy) throw Error("请等待同步结束再断开连接");
     if (this.profile.meta) rmSync(this.file(), { force: true });
     this.grant = null;
@@ -312,6 +355,7 @@ export class CloudSync {
     };
   }
   async sync() {
+    if(this.authenticating) throw Error("账号操作进行中，请稍后重试");
     if (this.stopped) throw Error("后台正在关闭");
     if (this.busy) throw Error("已有同步正在执行");
     const l = this.link();
@@ -419,7 +463,7 @@ export class CloudSync {
     while (this.busy) await new Promise((r) => setTimeout(r, 20));
   }
 }
-export function cloudSyncRoutes(app: FastifyInstance, profile: ProfileStore) {
+export function cloudSyncRoutes(app: FastifyInstance, profile: ProfileStore, initialize: () => void = () => {}) {
   const cloud = new CloudSync(profile);
   app.addHook("preHandler", async (request, reply) => {
     if (
@@ -429,6 +473,8 @@ export function cloudSyncRoutes(app: FastifyInstance, profile: ProfileStore) {
       return reply.code(403).send({ error: "账号与本地同步仅允许本机操作" });
   });
   app.get("/api/cloud/status", () => cloud.state());
+  app.get("/api/cloud/auth/config", () => cloud.authenticate("config", {}, initialize));
+  for(const action of ["code", "reset", "login", "register"]) app.post("/api/cloud/auth/" + action, request => cloud.authenticate(action, (request.body || {}) as JsonObject, initialize));
   app.post("/api/cloud/pair", (request) =>
     cloud.pair((request.body as any)?.origin),
   );

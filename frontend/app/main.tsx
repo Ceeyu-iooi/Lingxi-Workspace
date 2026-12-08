@@ -171,7 +171,12 @@ function App() {
     PageView = pages[route] || OverviewPage;
   useLayoutEffect(() => {
     let alive = true;
-    installRuntime()
+    (async () => {
+      if(!sessionStorage.getItem("lingxi-offline")) {
+        try { const response=await fetch("/api/cloud/status"); if(response.ok && !(await response.json()).connected) { location.replace("account-sync.html?startup=1"); return new Promise<Runtime>(()=>{}); } } catch {}
+      }
+      return installRuntime();
+    })()
       .then((runtime) => {
         window.lingxiRuntime = runtime;
         if (alive) setReady(true);

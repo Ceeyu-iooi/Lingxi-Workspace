@@ -25,11 +25,7 @@ if (
 )
   throw Error("请先启动灵犀工作坊并选择 Profile");
 if (command === "connect") {
-  if (!args[1])
-    throw Error(
-      "用法：node scripts/cloud_sync.mjs connect https://账号服务域名",
-    );
-  const grant = await request("/api/cloud/pair", { origin: args[1] });
+  const grant = await request("/api/cloud/pair", { origin: args[1] || "https://lingxi.ceeyuiooi.com" });
   console.info(
     "打开 " + grant.verification_uri + "，登录并核对设备码：" + grant.user_code,
   );
