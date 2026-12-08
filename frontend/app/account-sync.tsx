@@ -3,7 +3,9 @@ import { createRoot } from "react-dom/client";
 import type { CloudLinkState } from "../../src/shared/cloud-sync";
 import { PageFrame, ErrorMessage, api } from "../cloud/ui";
 import { AuthForm } from "../cloud/auth-form";
+import { useAccountWindow } from "./account-window";
 function LocalAccount() {
+  useAccountWindow();
   const dirty = useRef(false);
   const [state, setState] = useState<CloudLinkState | null>(null),
     [enabled, setEnabled] = useState(false),

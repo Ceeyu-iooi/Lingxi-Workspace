@@ -1,5 +1,5 @@
 {
-  "version": "0.1.65",
+  "version": "0.1.66",
   "files": [
     {
       "file": ".gitattributes",
@@ -23,7 +23,7 @@
     },
     {
       "file": "DESIGN.md",
-      "sha256": "e09c49e2c52d6fd8f7d0e005c2264f9b53a06f52304c30280d0fd3a965e04ae4"
+      "sha256": "eecf0704c4b73b9305b57423b568cfb0d606bf467c304fdb87864eef397d3b4a"
     },
     {
       "file": "FIGMA_WORKFLOW.md",
@@ -59,7 +59,7 @@
     },
     {
       "file": "VERSION",
-      "sha256": "9792969306b0d0c14562fbd21bea1360b5e9ad0742d454966bc7685621c4e83d"
+      "sha256": "1a19e765f9c4d0b7161f994cf5a5322a967e68959e5961d6c028ac0df36482ff"
     },
     {
       "file": "deploy/cloud/Dockerfile",
@@ -99,7 +99,7 @@
     },
     {
       "file": "docs/design-coverage.json",
-      "sha256": "da537949843eaf2f74b66d6f5d255ff082e20eb4c13469fc69fc7e283bfaef91"
+      "sha256": "3737f346b47bc7727a27c21c8c84e9c0fb508321cbb18df8d33a0759188610ff"
     },
     {
       "file": "docs/design-reference-audit.json",
@@ -167,7 +167,7 @@
     },
     {
       "file": "frontend/app/account-sync.tsx",
-      "sha256": "ff8eaa4ac372259b26a970bac067b1ba5710ad07095e541e107dc3357b2e0420"
+      "sha256": "d3aadf64b930db59054868029e5ef7f6c319ad908d1e720dde3b0ffffcc5dbde"
     },
     {
       "file": "frontend/app/brand-suites.ts",
@@ -1408,6 +1408,14 @@
     {
       "file": "vite.cloud.config.mts",
       "sha256": "f2ed0183b5d19254846d9536b20294de1aae7af967228578a62c6606a3ebe0ef"
+    },
+    {
+      "file": "frontend/app/account-window.ts",
+      "sha256": "fc3252623f9cb2c111934901718bb33f0165cc29f969c6b35b4d4ea3944779ab"
+    },
+    {
+      "file": "frontend/app/account-window.css",
+      "sha256": "0ea1a5de22ebd20d72fc12cf07daf0973f219ce5f4c9755b09923b7dec964315"
     }
   ]
 }
