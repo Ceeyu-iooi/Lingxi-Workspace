@@ -4,6 +4,65 @@ import type { CloudLinkState } from "../../src/shared/cloud-sync";
 import { PageFrame, ErrorMessage, api } from "../cloud/ui";
 import { AuthForm } from "../cloud/auth-form";
 import { useAccountWindow } from "./account-window";
+type Device = { id: string; name: string; last_sync: number | null; revoked_at: number | null };
+function Devices({ current }: { current: string }) {
+  const [devices, setDevices] = useState<Device[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [grant, setGrant] = useState<{ code: string; name: string } | null>(null);
+  const [notice, setNotice] = useState("");
+  const [selected, setSelected] = useState<Device | null>(null);
+  const load = async () => setDevices((await api("/api/cloud/devices")).data);
+  useEffect(() => {
+    let live = true;
+    api("/api/cloud/devices").then(result => { if (live) setDevices(result.data); })
+      .catch(error => { if (live) setError(error.message); });
+    return () => { live = false; };
+  }, [current]);
+  return <section className="cloud-panel">
+    <h2>已授权设备</h2>
+    <ErrorMessage message={error} />
+    {!devices && !error && <p role="status">正在读取设备…</p>}
+    {devices?.map(device => <div className="cloud-device" key={device.id}>
+      <div><strong>{device.name}</strong><p className="muted">{device.id === current ? "本机" : device.revoked_at ? "授权已撤销" : device.last_sync ? new Date(Number(device.last_sync)).toLocaleString("zh-CN") : "尚未同步"}</p></div>
+      {device.id !== current && !device.revoked_at && <button disabled={busy} onClick={() => setSelected(device)}>撤销授权</button>}
+    </div>)}
+    <form className="cloud-form cloud-section" onSubmit={async event => {
+      event.preventDefault();
+      if (busy) return;
+      setBusy(true); setError(""); setNotice("");
+      try {
+        if (grant) {
+          await api("/api/cloud/devices/approve", { code: grant.code });
+          setNotice("已授权 " + grant.name);
+          setGrant(null);
+          setCode("");
+          await load();
+        } else {
+          const result = await api("/api/cloud/devices/preview", { code });
+          setGrant({ code, name: result.name });
+        }
+      } catch (error) { setError((error as Error).message); }
+      finally { setBusy(false); }
+    }}>
+      <label className="cloud-field">连接新设备<input value={code} type="text" autoComplete="off" placeholder="设备码" maxLength={9} disabled={busy} required onChange={event => { setCode(event.target.value); setGrant(null); }} /></label>
+      {grant && <p>确认将 {grant.name} 连接到此账号</p>}
+      <button disabled={busy}>{grant ? "确认授权" : "核对设备"}</button>
+    </form>
+    {notice && <p role="status">{notice}</p>}
+    {selected && <div className="cloud-section">
+      <p>撤销 {selected.name} 的授权？已上传的数据仍保留。</p>
+      <button disabled={busy} onClick={async () => {
+        setBusy(true); setError("");
+        try { await api("/api/cloud/devices/" + selected.id + "/revoke", {}); setSelected(null); await load(); }
+        catch (error) { setError((error as Error).message); }
+        finally { setBusy(false); }
+      }}>确认撤销</button>
+      <button disabled={busy} onClick={() => setSelected(null)}>取消</button>
+    </div>}
+  </section>;
+}
 function LocalAccount() {
   useAccountWindow();
   const dirty = useRef(false);
@@ -22,8 +81,16 @@ function LocalAccount() {
   };
   useEffect(() => {
     let live = true;
-    api("/api/runtime")
-      .then(() => api("/api/cloud/status"))
+    api("/api/cloud/status")
+      .then(async status => {
+        if (!status.connected) return status;
+        try { return await api("/api/cloud/verify"); }
+        catch (error) {
+          if ((error as {status?: number}).status === 401) return api("/api/cloud/disconnect", {});
+          if (live) setError("无法验证账号，请检查网络后重试");
+          return status;
+        }
+      })
       .then((s) => {
         if (live) update(s);
       })
@@ -69,17 +136,17 @@ function LocalAccount() {
     }
   };
   if(!state) return <PageFrame local><p role="status">{error || "正在读取本机账号状态…"}</p>{error && <button onClick={()=>{setError("");void api("/api/cloud/status").then(update).catch(e=>setError(e.message));}}>重试</button>}</PageFrame>;
-  if(!state.connected) return <PageFrame local><AuthForm prefix="/api/cloud/auth" onSuccess={update} /><div className="cloud-auth-footer"><p className="muted">登录后连接此设备；用量与业务资料由你选择是否上传。</p><button onClick={()=>{ sessionStorage.setItem("lingxi-offline", "1"); location.href="index.html"; }}>暂时离线使用</button><p><a href={state.origin + "/setup"} target="_blank" rel="noopener noreferrer">其他设备与命令行接入</a></p></div></PageFrame>;
+  if (!state.connected) return <AuthForm prefix="/api/cloud/auth" compact onSuccess={() => location.replace("index.html")} />;
   return (
     <PageFrame local>
       <div className="cloud-heading-row">
         <div>
-          <h1>账号与同步</h1><a href="index.html">进入工作台 →</a>
+          <h1>账号与同步</h1>
           <p className="muted">本地采集照常运行，连接账号后由你决定同步范围</p>
         </div>
         {state?.connected && (
           <a
-            href={state.origin + "/account"}
+            href={state.origin + "/setup"}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -183,32 +250,16 @@ function LocalAccount() {
                   onClick={() =>
                     void act(async () => {
                       update(await api("/api/cloud/disconnect", {}));
-                      setNotice(
-                        "本机已断开连接；云端保留已有数据，可在账号页面撤销设备授权",
-                      );
+
                     })
                   }
                 >
-                  断开本机连接
+                  退出账号 / 切换账号
                 </button>
               </div>
             </>
         </section>
-        <aside className="cloud-panel">
-          <h2>本机与云端的分工</h2>
-          <ol className="cloud-flow">
-            <li>本机读取已授权的 Agent 日志，核对用量与计价</li>
-            <li>设备码将这台设备连接到你的邮箱账号</li>
-            <li>分批上传，全部完成后云端才切换到新数据</li>
-          </ol>
-          <p className="muted">
-            凭据、聊天原文、日志文件、本机路径与技能正文保留在本机。项目与会话标识匿名化，账号与用量在云端按用户隔离。
-          </p>
-          <p className="muted">
-            本机数据库继续支持离线使用；Linux 服务使用 MySQL
-            保存账号与同步数据。
-          </p>
-        </aside>
+        <Devices key={state.deviceId} current={state.deviceId} />
       </div>
     </PageFrame>
   );

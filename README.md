@@ -114,4 +114,4 @@ npm start
 
 ### 账号与多设备采集
 
-启动后可注册或登录邮箱账号，也可暂时离线使用。登录后在“账号与同步”选择上传范围；已有本地资料保留。账号服务为 [灵犀账号](https://lingxi.ceeyuiooi.com/account)。其他设备可安装客户端，或按 [CLI 接入指南](https://lingxi.ceeyuiooi.com/setup) 使用设备码授权独立采集；CLI 需要 Node.js 24+，关闭采集进程后停止同步。
+应用启动后须登录邮箱账号。在设置的“账号与同步”中选择上传范围和管理设备，用量监测读取当前账号已提交的云端用量。其他设备可安装客户端，或按 [CLI 接入指南](https://lingxi.ceeyuiooi.com/setup) 使用设备码授权独立采集；CLI 需要 Node.js 24+，关闭采集进程后停止同步。

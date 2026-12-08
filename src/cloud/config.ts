@@ -30,7 +30,6 @@ export function cloudConfig(env: NodeJS.ProcessEnv = process.env) {
         }
       : null,
     from: env.SMTP_FROM || "",
-    adminEmail: (env.LINGXI_ADMIN_EMAIL || "").trim().toLowerCase(),
     trustedProxies: (env.LINGXI_TRUSTED_PROXIES || "")
       .split(",")
       .map((v) => v.trim())

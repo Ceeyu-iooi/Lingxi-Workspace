@@ -151,44 +151,29 @@ export async function syncRoutes(app: FastifyInstance, auth: Auth) {
           if (old.digest !== hash) throw problem(409, "重试批次内容不一致");
           return;
         }
-        for (const [position, record] of (
-          b.records as CloudRecord[]
-        ).entries()) {
-          await db.execute("INSERT INTO sync_records VALUES(?,?,?,?,?,?,?,?)", [
-            device.account_id,
-            device.id,
-            snapshot.id,
-            page,
-            position,
-            record.collection,
-            record.key,
-            JSON.stringify(record.payload),
+        const records = b.records as CloudRecord[];
+        const rawRows: (string | number | null)[][] = [];
+        const usageRows: (string | number | null)[][] = [];
+        for (const [position, record] of records.entries()) {
+          const payload = JSON.stringify(record.payload);
+          rawRows.push([device.account_id, device.id, snapshot.id, page, position, record.collection, record.key, payload]);
+          if (record.collection !== "events") continue;
+          const p = record.payload;
+          usageRows.push([
+            device.account_id, device.id, snapshot.id, digest(String(p.source) + "\0" + String(p.id)),
+            String(p.source), String(p.model), String(p.at), count(p.input, "input"), count(p.output, "output"),
+            count(p.cached, "cached"), count(p.reasoning, "reasoning"), count(p.total, "total"),
+            count(p.duration_ms, "duration_ms"), decimalCost(p.cost), p.currency ? String(p.currency) : null, payload,
           ]);
-          if (record.collection === "events") {
-            const p = record.payload as any;
-            await db.execute(
-              "INSERT INTO usage_metrics VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-              [
-                device.account_id,
-                device.id,
-                snapshot.id,
-                digest(p.source + "\0" + p.id),
-                p.source,
-                p.model,
-                p.at,
-                count(p.input, "input"),
-                count(p.output, "output"),
-                count(p.cached, "cached"),
-                count(p.reasoning, "reasoning"),
-                count(p.total, "total"),
-                count(p.duration_ms, "duration_ms"),
-                decimalCost(p.cost),
-                p.currency || null,
-                JSON.stringify(p),
-              ],
-            );
-          }
         }
+        if (rawRows.length) await db.execute(
+          "INSERT INTO sync_records VALUES " + rawRows.map(() => "(?,?,?,?,?,?,?,?)").join(","),
+          rawRows.flat(),
+        );
+        if (usageRows.length) await db.execute(
+          "INSERT INTO usage_metrics VALUES " + usageRows.map(() => "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").join(","),
+          usageRows.flat(),
+        );
         await db.execute("INSERT INTO sync_pages VALUES(?,?,?,?)", [
           snapshot.id,
           page,
@@ -243,7 +228,7 @@ export async function syncRoutes(app: FastifyInstance, auth: Auth) {
     },
   );
   app.get("/api/usage/summary", async (request) => {
-    const account = await auth.account(request);
+    const account = request.headers.authorization ? { id: (await auth.device(request)).account_id } : await auth.account(request);
     const [result] = await rows(
       store.pool,
       `SELECT COUNT(*) requests,SUM(total_tokens) knownTotal,SUM(total_tokens IS NULL) unknownTotal,
@@ -261,7 +246,7 @@ export async function syncRoutes(app: FastifyInstance, auth: Auth) {
     };
   });
   app.get("/api/usage/daily", async (request) => {
-    const account = await auth.account(request);
+    const account = request.headers.authorization ? { id: (await auth.device(request)).account_id } : await auth.account(request);
     return {
       data: await rows(
         store.pool,

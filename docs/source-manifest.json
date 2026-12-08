@@ -1,5 +1,5 @@
 {
-  "version": "0.1.66",
+  "version": "0.1.67",
   "files": [
     {
       "file": ".gitattributes",
@@ -23,7 +23,7 @@
     },
     {
       "file": "DESIGN.md",
-      "sha256": "eecf0704c4b73b9305b57423b568cfb0d606bf467c304fdb87864eef397d3b4a"
+      "sha256": "51d379acfd6bc57fa6e94af3e462627153da89117c477e4b2e4b49ede83e39d0"
     },
     {
       "file": "FIGMA_WORKFLOW.md",
@@ -31,7 +31,7 @@
     },
     {
       "file": "GIT_LOG.md",
-      "sha256": "fd890f0ed026e376763bf916cf621b3331a4b91c94c42dab7f39b008e79ffc16"
+      "sha256": "f631bd19f157303cbe8a4c3a19c9b812b521c5099f9e64275923e2041008d76b"
     },
     {
       "file": "LICENSE",
@@ -43,11 +43,11 @@
     },
     {
       "file": "README.md",
-      "sha256": "e188831cacc26bfc633d3a17513a25386bf9398027e9795e91492cb59c4972e6"
+      "sha256": "46412b1666efe1a670608dcfa77511831aca9a7d7d2510ba462e006185863e41"
     },
     {
       "file": "THIRD_PARTY_NOTICES.md",
-      "sha256": "5cfc4de20e2c8aaec98b4ede450891b966fdfafbfeada4e8b8f20da4f834d41c"
+      "sha256": "07874339f9bfc92ce4df06a6533a6af8ca6529bb12b7238473eb3e13715c3fc4"
     },
     {
       "file": "TOKEN_ACCOUNTING.md",
@@ -59,7 +59,7 @@
     },
     {
       "file": "VERSION",
-      "sha256": "1a19e765f9c4d0b7161f994cf5a5322a967e68959e5961d6c028ac0df36482ff"
+      "sha256": "3b52d171bb29fb50e97bd627ff8206311958c0349adc5ebdb7f6040521ed27d3"
     },
     {
       "file": "deploy/cloud/Dockerfile",
@@ -67,7 +67,7 @@
     },
     {
       "file": "deploy/cloud/cloud.env.example",
-      "sha256": "470de36af3384f38cf7e56d33d2129de5091d300ba3c661b5c84b161a5e150c3"
+      "sha256": "3340ac948767c0ff6c10a1bd89a330a2a661c48a7f9a5209f14ea485144ad62f"
     },
     {
       "file": "deploy/cloud/compose.yaml",
@@ -95,7 +95,7 @@
     },
     {
       "file": "docs/cloud-service.md",
-      "sha256": "d038ab833026eac9156052581077cbc528e9985b52c0d276c1e0d492173533a7"
+      "sha256": "1024833efb45ab7580ece8f68cc89562f221484d8d73038495e304d1ae0df1a2"
     },
     {
       "file": "docs/design-coverage.json",
@@ -154,6 +154,22 @@
       "sha256": "6d1b5fb373e508101104c0b5dabfc0a44b382ef2d9ed82f51d473f713e01b2d9"
     },
     {
+      "file": "docs/licenses/archify/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "file": "docs/licenses/archify/NOTICE",
+      "sha256": "4c88357b600f24214bd6d12ee70e37d66a160c6069bba2aec2d35486f6ff1a3a"
+    },
+    {
+      "file": "docs/licenses/archify/THIRD_PARTY_NOTICES.md",
+      "sha256": "6595f9485861d8e1f46bdae09bde7288be4f82f3f286e2a41d3f8356d6fdc3b9"
+    },
+    {
+      "file": "docs/lingxi-architecture.archify.json",
+      "sha256": "5c9f9bf8b09d7224521222a780451a58c5bc2ce52551b38d686b453b83c8b773"
+    },
+    {
       "file": "docs/product-manifest.json",
       "sha256": "172bcca98f5b88d3e9cd848547d0947b9ddb527a0743c56b0276826a15fce4ae"
     },
@@ -162,12 +178,28 @@
       "sha256": "71fa89fb28c30ef27d66c67d77d7e8d76e59a91fc8d3e4c6c8364a63388e1a8e"
     },
     {
+      "file": "frontend/app/account-info.html",
+      "sha256": "98a28819a9f31168077d1c75af7dc8f135793200e736ffd6074854bd92062a6b"
+    },
+    {
       "file": "frontend/app/account-sync.html",
       "sha256": "43f7ec451a80d77ccdc56ecf07f60aa877d09656a0c5acf4c4a7e567e55baa77"
     },
     {
       "file": "frontend/app/account-sync.tsx",
-      "sha256": "d3aadf64b930db59054868029e5ef7f6c319ad908d1e720dde3b0ffffcc5dbde"
+      "sha256": "9ca4fa2a65384fe9fac4b6852d175359fc47b242fea2309c9706133ff5b9bbc6"
+    },
+    {
+      "file": "frontend/app/account-window.css",
+      "sha256": "0ea1a5de22ebd20d72fc12cf07daf0973f219ce5f4c9755b09923b7dec964315"
+    },
+    {
+      "file": "frontend/app/account-window.ts",
+      "sha256": "9a30f79feae50acd0c12b38806315dcab2f18c12cd4d134537a4d465c90df49d"
+    },
+    {
+      "file": "frontend/app/architecture.html",
+      "sha256": "f9963d0bd7755cfdc999e14678795bec4de12f857231029ee3cbfd998bb27483"
     },
     {
       "file": "frontend/app/brand-suites.ts",
@@ -180,6 +212,10 @@
     {
       "file": "frontend/app/carousel.ts",
       "sha256": "f345962573e1b3a94aa65674c40205d581382c3b134ebdcd437fc75575eab101"
+    },
+    {
+      "file": "frontend/app/cloud-usage.tsx",
+      "sha256": "6802bd99ba3dc39cba4d2d86d98aa67326b9ae875d6f4c0b62e73c711a292d50"
     },
     {
       "file": "frontend/app/controller-order.json",
@@ -239,7 +275,7 @@
     },
     {
       "file": "frontend/app/main.tsx",
-      "sha256": "27d1d1ba5c55d012cb114ab2f637d3dce0a7324ac2dd663d46354249f6efab2d"
+      "sha256": "6c54c45b410fd20dbb21ffe6cb055bfb667c6fd2022f602f1884f232d16c8514"
     },
     {
       "file": "frontend/app/motion.ts",
@@ -371,11 +407,11 @@
     },
     {
       "file": "frontend/cloud/auth-form.tsx",
-      "sha256": "33d279acce9c1c6bee0096109dd1a72661c966cd9c5f124e91107879026ddb97"
+      "sha256": "5ec62714083965c6bd159f2fb88ef74165d429102dd15ee80e4b7b9b2c3cd3e9"
     },
     {
       "file": "frontend/cloud/cloud.css",
-      "sha256": "d938a48d3b9aa1b72208196bc8bb91a96d2bc3c9e445b38c2ca283eb1799ff92"
+      "sha256": "8d19a60761a41b721df0a504503da9ada14af2070d91c2c1e23211a3afd9af5e"
     },
     {
       "file": "frontend/cloud/env.d.ts",
@@ -387,15 +423,19 @@
     },
     {
       "file": "frontend/cloud/main.tsx",
-      "sha256": "c1922b6fe477c32df0ff03839a1991a26e748b7bfd809e56266822012e153d38"
+      "sha256": "1c791e3318afc84f8971165d2e872ffd93fc24116acc72082e9595f48b952d41"
     },
     {
       "file": "frontend/cloud/management.tsx",
-      "sha256": "3f854e8445f96f686bc49cbc9db01122bf5392b41aa580972cd98ffa86a14c22"
+      "sha256": "ad01b8bb631705aaa55881ec25d5940033bf9e5e88c788a74286a961f50862b4"
     },
     {
       "file": "frontend/cloud/setup.tsx",
       "sha256": "001941a59aed60463cf006a576b73acde73f63789e794d5d1c766a1137127827"
+    },
+    {
+      "file": "frontend/cloud/signin.css",
+      "sha256": "3f9482ed08f49d7a76a149342dd753faa2ee14454c3102af9bd2b98d0010bf58"
     },
     {
       "file": "frontend/cloud/ui.tsx",
@@ -407,7 +447,7 @@
     },
     {
       "file": "frontend/compat/app.ts",
-      "sha256": "172b3939c1384bc6354df154294560148c9d371be0c0ac03542da9c447bc04cb"
+      "sha256": "4f9720115c2900be1ccd18ad5eb30a10d166786bc893af9ac1a8b3016ca8cb8e"
     },
     {
       "file": "frontend/compat/commands.ts",
@@ -527,11 +567,11 @@
     },
     {
       "file": "package-lock.json",
-      "sha256": "56ff482fb948a0758a74dc0d68def9b349f4feb7ea02c6684972023133009b79"
+      "sha256": "a88f7e515405a3d44d3427baa09a7296c0f0ba8b554fb316802810fd56b05cf0"
     },
     {
       "file": "package.json",
-      "sha256": "d650f90baf30d0399324de73585264c76f6f05f9be8114057b84a734229ae5d7"
+      "sha256": "53ad11c41126e2d68e2f871499897cf12dc5cfd2a30f86e443ae4aa81191c6cb"
     },
     {
       "file": "scripts/build_app.cjs",
@@ -543,7 +583,7 @@
     },
     {
       "file": "scripts/build_collector.cjs",
-      "sha256": "6df88b7e89bbba56d73398b558f7bb791a0bbc7e94b1b09a886a9bb938c569f0"
+      "sha256": "5e8968011f15017fbb5e91beb26ace3f9bb2ddba7318dcd14a45cf7eb8717479"
     },
     {
       "file": "scripts/build_design_tokens.cjs",
@@ -551,7 +591,7 @@
     },
     {
       "file": "scripts/build_server.cjs",
-      "sha256": "fd3ab5bb1ae53cb5424dc099baf76707c51e175ea31db30300b4f3b50ba86fd1"
+      "sha256": "06bc82be534f83d9019aafd5d3d81c11fe9ca6dba17ad241ac379960b9a50546"
     },
     {
       "file": "scripts/bundle_backend.cjs",
@@ -582,16 +622,20 @@
       "sha256": "091944bf4f811f6d6f78ddcaaa5e9685e6c0775290c64a2a2b09a73acd7bbd1f"
     },
     {
+      "file": "src/cloud/admin-session.ts",
+      "sha256": "92a23b3c6539ad21a83e3d90b89ad40bee975224f9f6ff42802b5247b6ead248"
+    },
+    {
       "file": "src/cloud/admin.ts",
-      "sha256": "b4d13318cae0a61b3b77e67e85a98a1471395c37abff5150eb591c4663f5e643"
+      "sha256": "93e8661f674352e0a86cc6263c12537bd02872445031c405879c51ebccf0b92a"
     },
     {
       "file": "src/cloud/auth.ts",
-      "sha256": "32c1833fbbe3ba2e0094ce3a01e9ea59eb2c021c27be142e4ff8d1627a110c8b"
+      "sha256": "2579c3ddebc5abd8a5d4e8149a906e1d1bf8e2aecef94aa1d44fef7ae5174587"
     },
     {
       "file": "src/cloud/config.ts",
-      "sha256": "8696c734232abed83643c5a19a8f341a6d4aaf2b8cc69dc38a31fca86585a205"
+      "sha256": "3f3ce7e78f0d7d07ee89bfcaf46a326ed9f2ed361747064148191311942335ee"
     },
     {
       "file": "src/cloud/mail.ts",
@@ -599,7 +643,7 @@
     },
     {
       "file": "src/cloud/main.ts",
-      "sha256": "c29c8b015573362616f51f5f0717e95499888d3741f8b0a1a863168278458f48"
+      "sha256": "92b92474c9fd9ec43ec61e12f08ea7c94e34a7d5c28f813cfd6d5cd870a508f4"
     },
     {
       "file": "src/cloud/manage.ts",
@@ -623,7 +667,7 @@
     },
     {
       "file": "src/cloud/sync.ts",
-      "sha256": "fb4971c893b0eb6ca1864bee81b9ab70e3ce5c039d2d5c0400a69c33541477d9"
+      "sha256": "c78475e0a592976de349c3ac232a49dc396884fa4aafa99675e43a13b5cc00bc"
     },
     {
       "file": "src/server/agent-scheduler.ts",
@@ -650,8 +694,12 @@
       "sha256": "216a9f0c1e81dbac51e43449d1c6e85003322f4424bc341bfe80cfb988204bd5"
     },
     {
+      "file": "src/server/cloud-snapshot-worker.ts",
+      "sha256": "18e043681bfeff37c4c08b1d3f508607f2b07253532fe7a0f1386280626e30d6"
+    },
+    {
       "file": "src/server/cloud-sync.ts",
-      "sha256": "a85020e661d355c4d09d4460fefede26011bae53933f0db920aaae237ac9d142"
+      "sha256": "99cb7031b0901087f4194a5a9c72669346b379bce1b62bcaac2f7733dc886305"
     },
     {
       "file": "src/server/codex-account.ts",
@@ -1182,6 +1230,10 @@
       "sha256": "a6a70b6b31b86dd461b429d6205dea9858dd0488b0d2bfab4c444d950648979f"
     },
     {
+      "file": "static/lingxi-architecture.html",
+      "sha256": "aefd58a4f9d00b627b0ea71714de9302e1fdfed195ae1e8aa9ca6613386806b3"
+    },
+    {
       "file": "static/lingxi-design.css",
       "sha256": "bbe47c580639ab84efcbd1007be05b682455d32ed50131408d9118def4e02554"
     },
@@ -1387,7 +1439,7 @@
     },
     {
       "file": "tsconfig.app.json",
-      "sha256": "bd99758f7990777781ef0d2654894a5d78eef88d0079148ed231296e421bb969"
+      "sha256": "1a60a3faa6a056f75f2a254346d12b85c283ee2ed639e66716731bf1e5b7c5df"
     },
     {
       "file": "tsconfig.cloud-ui.json",
@@ -1403,20 +1455,11 @@
     },
     {
       "file": "vite.app.config.mts",
-      "sha256": "33a09d13c1c3da090bd793f68936b32e19ceaedf9a76b61f98315f5a5bd57533"
+      "sha256": "d4a6cabcc59388cefc928a0e68c4cef806994fa6d9ef2afd57c2393636f22361"
     },
     {
       "file": "vite.cloud.config.mts",
       "sha256": "f2ed0183b5d19254846d9536b20294de1aae7af967228578a62c6606a3ebe0ef"
-    },
-    {
-      "file": "frontend/app/account-window.ts",
-      "sha256": "fc3252623f9cb2c111934901718bb33f0165cc29f969c6b35b4d4ea3944779ab"
-    },
-    {
-      "file": "frontend/app/account-window.css",
-      "sha256": "0ea1a5de22ebd20d72fc12cf07daf0973f219ce5f4c9755b09923b7dec964315"
     }
-  ],
-  "note": "Corrected version-metadata digests for immutable0.1.66 tagged source; software source digests independently verified."
+  ]
 }

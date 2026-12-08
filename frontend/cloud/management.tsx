@@ -116,7 +116,7 @@ const dataProvider: DataProvider = {
   async update(resource, params) {
     const result = await api(
       "/api/admin/" + resource + "/" + encodeURIComponent(params.id),
-      { status: params.data.status },
+      { status: params.data.status, display_name: params.data.display_name },
       "PUT",
     );
     return { data: { ...params.data, ...result.data } };
@@ -141,21 +141,21 @@ const dataProvider: DataProvider = {
 };
 const authProvider: AuthProvider = {
   login: async () => {
-    location.href = "/account";
+    location.href = "/admin";
   },
   logout: async () => {
-    await api("/api/auth/logout", {});
-    location.href = "/account";
+    await api("/api/admin/logout", {});
+    location.href = "/admin";
   },
   checkAuth: async () => {
-    const { account } = await api("/api/auth/session");
+    const { account } = await api("/api/admin/session");
     if (account.role !== "admin") throw Error("需要管理员权限");
   },
   checkError: async (error) => {
     if (error.status === 401 || error.status === 403) throw error;
   },
   getIdentity: async () => {
-    const { account } = await api("/api/auth/session");
+    const { account } = await api("/api/admin/session");
     return { id: account.id, fullName: account.display_name };
   },
   getPermissions: async () => "admin",
@@ -184,7 +184,7 @@ const AccountEdit = () => (
   <Edit mutationMode="pessimistic" title="管理账号">
     <SimpleForm>
       <TextInput source="email" label="邮箱" disabled />
-      <TextInput source="display_name" label="名称" disabled />
+      <TextInput source="display_name" label="名称" />
       <SelectInput
         source="status"
         label="账号状态"
@@ -291,7 +291,53 @@ const Audit = () => (
     </Datagrid>
   </List>
 );
+type StorageRow = { id: string; email: string; collection: string; bytes: string; records: string; all_bytes: string };
+const bytesLabel = (n: number) => n >= 1048576 ? (n / 1048576).toFixed(2) + " MiB" : (n / 1024).toFixed(1) + " KiB";
+function StorageShares() {
+  const [rows, setRows] = useState<StorageRow[] | null>(null);
+  const [id, setId] = useState("");
+  const [error, setError] = useState("");
+  const load = () => {
+    setError("");
+    void api("/api/admin/storage").then(data => setRows(data.data)).catch(error => setError(error.message));
+  };
+  const accounts = new Map<string, { email: string; bytes: number }>();
+  for (const row of rows || []) {
+    accounts.set(row.id, { email: row.email, bytes: (accounts.get(row.id)?.bytes || 0) + Number(row.bytes) });
+  }
+  const categories: Record<string, string> = {
+    events: "用量记录", documents: "工作坊资料", cloud_manifest: "快照清单",
+    prompts: "提示词", prompt_versions: "提示词历史", prompt_folders: "提示词文件夹",
+    current_model_prices: "模型价格", codex_weekly_daily: "额度记录", radar_values: "计价记录",
+  };
+  const selected = accounts.get(id);
+  const total = Number(rows?.[0]?.all_bytes || 0);
+  const entries = selected
+    ? (rows || []).filter(row => row.id === id).map(row => ({key: row.collection, label: categories[row.collection] || row.collection, bytes: Number(row.bytes)}))
+    : [...accounts].map(([key, row]) => ({key, label: row.email, bytes: row.bytes}));
+  return <section className="cloud-panel">
+    <div className="cloud-heading-row"><h2>账号存储分布</h2><button onClick={load}>{rows ? "重新统计" : "读取存储分布"}</button></div>
+    <p className="muted">按 MySQL 中同步记录的 JSON 存储字节统计，包含历史快照。索引和共享表容量单独列在数据库页。</p>
+    <ErrorMessage message={error} />
+    {rows && <><label>查看范围 <select value={id} onChange={event => setId(event.target.value)}><option value="">所有账号</option>
+      {[...accounts].map(([key, row]) => <option key={key} value={key}>{row.email}</option>)}</select></label>
+      {!entries.length && <p>暂无已保存的同步记录</p>}
+      {entries.map(row => {
+        const share = row.bytes / (selected?.bytes || total || 1) * 100;
+        return <div className="storage-share" key={row.key}>
+          {selected ? <span>{row.label}</span> : <button className="quiet" onClick={() => setId(row.key)}>{row.label}</button>}
+          <meter min={0} max={100} value={share} aria-label={row.label + "占比"} />
+          <output>{bytesLabel(row.bytes)} · {share.toFixed(1)}%</output>
+        </div>;
+      })}
+    </>}
+  </section>;
+}
+const series = { requests: "API 请求 / 10 秒", errors: "服务端错误 / 10 秒", latency: "平均处理时长 (ms)", rss: "进程内存 (MiB)", heap: "堆内存 (MiB)" };
 function Dashboard() {
+  const [seriesKey, setSeriesKey] = useState<keyof typeof series>("requests");
+  const [minutes, setMinutes] = useState(30);
+  const [offset, setOffset] = useState(0);
   const [value, setValue] = useState<any>(null),
     [error, setError] = useState("");
   useEffect(() => {
@@ -343,11 +389,27 @@ function Dashboard() {
               <small>以 information_schema 实际统计为准</small>
             </div>
           </div>
-          <LineChart
-            data={value.metrics}
-            field="requests"
-            label="API 请求数 / 10 秒"
-          />
+          <section className="cloud-panel">
+            <div className="cloud-actions">
+              <label>指标 <select value={seriesKey} onChange={event => setSeriesKey(event.target.value as keyof typeof series)}>
+                {Object.entries(series).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+              </select></label>
+              <label>时间 <select value={minutes} onChange={event => { setMinutes(Number(event.target.value)); setOffset(0); }}>
+                <option value={5}>最近 5 分钟</option><option value={15}>最近 15 分钟</option><option value={30}>最近 30 分钟</option>
+              </select></label>
+            </div>
+            <LineChart data={value.metrics.slice(-minutes * 6).map((point: any) => ({
+              ...point, latency: point.requests ? point.elapsedMs / point.requests : 0,
+              rss: point.rss / 1048576, heap: point.heap / 1048576,
+            }))} field={seriesKey} label={series[seriesKey]} />
+            <label>查看采样 <input type="range" min="0" max={Math.max(0, Math.min(value.metrics.length, minutes * 6)-1)} value={offset} onChange={event => setOffset(Number(event.target.value))} /></label>
+            {!!value.metrics.length && (() => {
+              const point = value.metrics.at(-1-offset);
+              const v = seriesKey === "latency" ? (point.requests ? point.elapsedMs / point.requests : 0) : ["rss", "heap"].includes(seriesKey) ? point[seriesKey]/1048576 : point[seriesKey];
+              return <output> {new Date(point.at).toLocaleTimeString("zh-CN")} · {Number(v).toLocaleString("zh-CN", {maximumFractionDigits: 2})}</output>;
+            })()}
+          </section>
+          <StorageShares />
           <section className="cloud-section cloud-panel">
             <h2>后端进程</h2>
             <dl className="cloud-kv">
@@ -357,6 +419,9 @@ function Dashboard() {
               <dd>{(value.metrics.at(-1).rss / 1048576).toFixed(1)} MB</dd>
               <dt>堆内存</dt>
               <dd>{(value.metrics.at(-1).heap / 1048576).toFixed(1)} MB</dd>
+              <dt>服务器内存</dt><dd>{bytesLabel(value.host.memoryUsed)} / {bytesLabel(value.host.memoryTotal)}</dd>
+              <dt>服务所在磁盘</dt><dd>{value.host.diskTotal === null ? "不可用" : bytesLabel(value.host.diskUsed) + " / " + bytesLabel(value.host.diskTotal)}</dd>
+              <dt>平均负载（1 / 5 / 15 分钟）</dt><dd>{value.host.load.map((n: number) => n.toFixed(2)).join(" / ")}</dd>
               <dt>待提交同步</dt>
               <dd>{value.snapshots.pending ?? 0}</dd>
             </dl>
@@ -364,7 +429,7 @@ function Dashboard() {
               图表保留最近 30 分钟的本进程采样；重启后重新采集。主机
               CPU、磁盘和容器历史由 1Panel 查看。
             </p>
-            <a href="/account">返回个人账号</a>
+
           </section>
         </>
       ) : (

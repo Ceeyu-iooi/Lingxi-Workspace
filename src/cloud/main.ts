@@ -9,6 +9,7 @@ import { CloudStore } from "./store.ts";
 import { Auth, authRoutes } from "./auth.ts";
 import { createMailer, type Mailer } from "./mail.ts";
 import { adminRoutes, type Metric } from "./admin.ts";
+import { adminSessionRoutes } from "./admin-session.ts";
 import { syncRoutes } from "./sync.ts";
 export async function createCloud(
   config: CloudConfig,
@@ -45,7 +46,7 @@ export async function createCloud(
     if (origin && origin !== config.origin)
       return reply.code(403).send({ error: "请求来源不正确" });
     if (
-      request.cookies.lingxi_session &&
+      (request.cookies.lingxi_session || request.url.startsWith("/api/admin/")) &&
       !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
       origin !== config.origin
     )
@@ -104,7 +105,7 @@ export async function createCloud(
   sample();
   const sampler = setInterval(sample, 10000);
   sampler.unref();
-  adminRoutes(app, auth, metrics);
+  adminRoutes(app, auth, metrics, adminSessionRoutes(app, !config.development));
   app.get("/health", async () => {
     await store.pool.query("SELECT 1");
     return {

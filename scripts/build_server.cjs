@@ -11,6 +11,7 @@ Promise.all([
   bundleWorker('src/server/codex-reader-worker.ts','codex-reader-worker.mjs'),
   bundleWorker('src/server/maintain.ts','maintenance.mjs'),
   bundleWorker('src/server/avatar-worker.ts','avatar-worker.mjs'),
+  bundleWorker('src/server/cloud-snapshot-worker.ts','cloud-snapshot-worker.mjs'),
 ]).then(([main])=>{
   fs.writeFileSync(path.join(output,'build.json'),JSON.stringify({version:fs.readFileSync(path.join(root,'VERSION'),'utf8').trim(),backend:'node-typescript',builtAt:new Date().toISOString(),inlinedBytes:main.inlinedBytes,inlinedPackages:main.inlinedPackages},null,2));
   console.log('Node TypeScript backend built ('+main.inlinedPackages.length+' packages inlined)');

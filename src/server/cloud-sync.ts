@@ -1,5 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { hostname } from "node:os";
+import { Worker } from "node:worker_threads";
+import { existsSync } from "node:fs";
 import { createReadStream, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -7,11 +9,10 @@ import {
   ProfileStore,
   atomicJson,
   readJson,
-  hash,
   uid,
   type JsonObject,
 } from "./profile.ts";
-import type { CloudRecord, CloudLinkState } from "../shared/cloud-sync.ts";
+import type { CloudLinkState } from "../shared/cloud-sync.ts";
 import { CLOUD_ORIGIN } from "../shared/cloud-service.ts";
 interface Link {
   origin: string;
@@ -21,27 +22,8 @@ interface Link {
   enabled: boolean;
   includeBusiness: boolean;
   lastSync: string | null;
+  expiresAt?: number;
 }
-const metricTables = [
-  "current_model_prices",
-  "value_fx",
-  "codex_weekly_daily",
-  "radar_values",
-];
-const businessTables = [
-  "prompts",
-  "prompt_folders",
-  "prompt_versions",
-  "prompt_events",
-  "prompt_evaluations",
-];
-const documentEntities = new Set([
-  "projects",
-  "tasks",
-  "summaries",
-  "activities",
-  "transactions",
-]);
 const safeOrigin = (value: unknown) => {
   if (typeof value !== "string") throw Error("请填写账号服务地址");
   const url = new URL(value);
@@ -70,14 +52,16 @@ export class CloudSync {
     expires: number;
   } | null = null;
   private busy = false;
+  private sessionLink: Link | null = null;
   private authenticating = false;
   private failure: string | null = null;
   private stopped = false;
   private controller = new AbortController();
+  private retryAfter = 0;
   private timer: ReturnType<typeof setInterval>;
   constructor(private profile: ProfileStore) {
     this.timer = setInterval(() => {
-      if (!this.profile.meta || this.busy) return;
+      if (!this.profile.meta || this.busy || Date.now() < this.retryAfter) return;
       const l = this.link();
       if (
         l?.enabled &&
@@ -97,7 +81,40 @@ export class CloudSync {
     );
   }
   private link() {
-    return this.profile.meta ? readJson<Link | null>(this.file(), null) : null;
+    const link = this.sessionLink ?? (this.profile.meta ? readJson<Link | null>(this.file(), null) : null);
+    return link && (!link.expiresAt || link.expiresAt > Date.now()) ? link : null;
+  }
+  private saveLink(link: Link) {
+    if (this.sessionLink) this.sessionLink = link;
+    else atomicJson(this.file(), link);
+  }
+  async verify() {
+    const link = this.link();
+    if (!link) return this.state();
+    await this.request(link.origin, "/api/devices/current", undefined, link.token);
+    return this.state();
+  }
+  async usage(view: "summary" | "daily") {
+    const link = this.link();
+    if (!link) throw Object.assign(Error("请先登录账号"), {statusCode: 401});
+    return this.request(link.origin, "/api/usage/" + view, undefined, link.token);
+  }
+  async grantDevice(rawCode: unknown, approve: boolean) {
+    const link = this.link();
+    if (!link) throw Object.assign(Error("请先登录账号"), { statusCode: 401 });
+    const code = typeof rawCode === "string" ? rawCode.trim().toUpperCase() : "";
+    if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code))
+      throw Object.assign(Error("请输入设备上显示的设备码"), { statusCode: 400 });
+    return this.request(link.origin, approve ? "/api/devices/approve" : "/api/devices/preview?code=" + encodeURIComponent(code),
+      approve ? { user_code: code } : undefined, link.token);
+  }
+  async devices(revoke?: string) {
+    const link = this.link();
+    if (!link) throw Object.assign(Error("请先登录账号"), { statusCode: 401 });
+    if (revoke && (!/^[a-f0-9]{32}$/.test(revoke) || revoke === link.deviceId))
+      throw Object.assign(Error("请从退出账号操作管理本机权限"), { statusCode: 400 });
+    return this.request(link.origin, revoke ? "/api/devices/" + revoke + "/revoke" : "/api/devices",
+      revoke ? {} : undefined, link.token);
   }
   state(): CloudLinkState {
     const l = this.link();
@@ -144,6 +161,13 @@ export class CloudSync {
       await call("/api/devices/approve", {user_code:grant.user_code}, session);
       const state = await this.poll(true);
       if("pending" in state) throw Error("设备授权尚未完成，请重试");
+      const linked = this.link();
+      if (linked) {
+        if (body.remember !== "yes") {
+          rmSync(this.file(), { force: true });
+          this.sessionLink = linked;
+        } else this.saveLink({ ...linked, expiresAt: Date.now() + 30 * 86400000 });
+      }
       return state;
     } finally {
       if(session) await call("/api/auth/logout", {}, session).catch(()=>{});
@@ -168,7 +192,7 @@ export class CloudSync {
         "Content-Type": "application/json",
         ...(token ? { Authorization: "Bearer " + token } : {}),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
     });
     const text = await response.text();
     if (text.length > 2 * 1024 * 1024) throw Error("服务响应超出限制");
@@ -182,7 +206,7 @@ export class CloudSync {
       !response.ok &&
       !["authorization_pending", "slow_down"].includes(value.error)
     )
-      throw Error(value.error || "账号服务请求失败");
+      throw Object.assign(Error(value.error || "账号服务请求失败"), { statusCode: response.status });
     return value;
   }
   async pair(origin: unknown, signingIn = false) {
@@ -236,6 +260,7 @@ export class CloudSync {
       includeBusiness: false,
       lastSync: null,
     });
+    this.sessionLink = null;
     this.grant = null;
     this.failure = null;
     return this.state();
@@ -250,7 +275,7 @@ export class CloudSync {
       typeof b.includeBusiness !== "boolean"
     )
       throw Error("同步配置不正确");
-    atomicJson(this.file(), {
+    this.saveLink({
       ...l,
       enabled: b.enabled,
       includeBusiness: b.includeBusiness,
@@ -261,98 +286,10 @@ export class CloudSync {
     if(this.authenticating) throw Error("账号操作进行中，请稍后重试");
     if (this.busy) throw Error("请等待同步结束再断开连接");
     if (this.profile.meta) rmSync(this.file(), { force: true });
+    this.sessionLink = null;
     this.grant = null;
     this.failure = null;
     return this.state();
-  }
-  private *records(includeBusiness: boolean): Generator<CloudRecord> {
-    const db = this.profile.db;
-    const exists = (name: string) =>
-      !!db
-        .prepare(
-          "SELECT 1 FROM sqlite_schema WHERE name=? AND type IN ('table','view')",
-        )
-        .get(name);
-    const clean = (value: any): any =>
-      typeof value === "bigint"
-        ? value.toString()
-        : value instanceof Uint8Array
-          ? { $binary: Buffer.from(value).toString("base64") }
-          : Array.isArray(value)
-            ? value.map(clean)
-            : value && typeof value === "object"
-              ? Object.fromEntries(
-                  Object.entries(value).map(([k, v]) => [k, clean(v)]),
-                )
-              : value;
-    const manifest: { collection: string; count: number }[] = [];
-    const tables = [
-      "events",
-      ...metricTables,
-      ...(includeBusiness ? ["documents", ...businessTables] : []),
-    ];
-    for (const table of tables) {
-      if (!exists(table)) continue;
-      const fields = db.prepare(`PRAGMA table_info("${table}")`).all();
-      const owner = fields.some((r: any) => r.name === "owner")
-        ? "owner"
-        : fields.some((r: any) => r.name === "namespace")
-          ? "namespace"
-          : null;
-      const sql =
-        `SELECT * FROM "${table}"` + (owner ? ` WHERE "${owner}"=?` : "");
-      let count = 0;
-      for (const row of db
-        .prepare(sql)
-        .safeIntegers()
-        .iterate(...(owner ? [this.profile.owner] : []))) {
-        if (table === "documents" && !documentEntities.has(row.entity))
-          continue;
-        const payload = clean(row);
-        delete payload.owner;
-        delete payload.namespace;
-        if (table === "events") {
-          // Upload minimal accounting context; never device paths or source text.
-          payload.project = payload.project
-            ? "project:" + hash(String(payload.project))
-            : "";
-          payload.session = payload.session
-            ? "session:" + hash(String(payload.session))
-            : "";
-          payload.at = new Date(payload.at).toISOString();
-        }
-        if (table === "radar_values") {
-          delete payload.fingerprint;
-        }
-        const key =
-          table === "events"
-            ? hash(payload.source + "\0" + payload.id)
-            : hash(JSON.stringify(payload));
-        count++;
-        yield { collection: table, key, payload };
-      }
-      manifest.push({ collection: table, count });
-    }
-    yield {
-      collection: "cloud_manifest",
-      key: hash("manifest"),
-      payload: {
-        format: 1,
-        profileId: this.profile.owner,
-        createdAt: new Date().toISOString(),
-        tokenBasis: "complete-input-output",
-        tables: manifest,
-        localOnly: [
-          "credentials",
-          "raw agent logs",
-          "collector cursors",
-          "rebuildable caches",
-          "local paths",
-          "settings",
-          "skill bodies",
-        ],
-      },
-    };
   }
   async sync() {
     if(this.authenticating) throw Error("账号操作进行中，请稍后重试");
@@ -367,40 +304,26 @@ export class CloudSync {
       "runtime",
       "cloud-sync-" + uid() + ".ndjson",
     );
-    mkdirSync(join(this.profile.root, "runtime"), { recursive: true });
     try {
-      // Consistent read transaction; spool bounded pages before any network I/O.
-      // This never backs up or uploads credentials, browser files or source logs.
-      const { openSync, writeSync, closeSync } = await import("node:fs");
-      const fd = openSync(spool, "wx", 0o600);
-      let pages = 0;
-      this.profile.db.exec("BEGIN");
-      try {
-        let records: CloudRecord[] = [],
-          bytes = 0;
-        const flush = () => {
-          if (!records.length) return;
-          writeSync(fd, JSON.stringify({ records }) + "\n");
-          pages++;
-          records = [];
-          bytes = 0;
-        };
-        for (const record of this.records(l.includeBusiness)) {
-          const size = Buffer.byteLength(JSON.stringify(record));
-          if (size > 1500000)
-            throw Error("单条同步资料超过 1.5 MB，请缩小该资料后重试");
-          if (records.length >= 256 || bytes + size > 1500000) flush();
-          records.push(record);
-          bytes += size;
-        }
-        flush();
-        this.profile.db.exec("COMMIT");
-      } catch (error) {
-        this.profile.db.exec("ROLLBACK");
-        throw error;
-      } finally {
-        closeSync(fd);
-      }
+      mkdirSync(join(this.profile.root, "runtime"), { recursive: true });
+      // The worker uses a separate read-only connection and a consistent SQLite snapshot.
+      const compiled = new URL("./cloud-snapshot-worker.mjs", import.meta.url);
+      const worker = new Worker(existsSync(compiled) ? compiled : new URL("./cloud-snapshot-worker.ts", import.meta.url), {
+        workerData: { root: this.profile.root, owner: this.profile.owner, includeBusiness: l.includeBusiness, spool },
+      });
+      const pages = await new Promise<number>((resolve, reject) => {
+        let result: number | undefined;
+        let workerError: Error | undefined;
+        const abort = () => { void worker.terminate(); };
+        this.controller.signal.addEventListener("abort", abort, { once: true });
+        worker.once("message", (value: { pages: number }) => { result = value.pages; });
+        worker.once("error", (error) => { workerError = error; });
+        worker.once("exit", (code) => {
+          this.controller.signal.removeEventListener("abort", abort);
+          if (code === 0 && result !== undefined) resolve(result);
+          else reject(workerError || Error(this.stopped ? "后台正在关闭" : "生成同步快照失败"));
+        });
+      });
       const snapshot = await this.request(
         l.origin,
         "/api/sync/snapshots",
@@ -412,7 +335,7 @@ export class CloudSync {
       let page = 0;
       try {
         for await (const line of lines) {
-          const body = JSON.parse(line);
+          const body = line;
           let completed = false;
           for (let attempt = 0; attempt < 3 && !completed; attempt++) {
             try {
@@ -440,7 +363,7 @@ export class CloudSync {
         {},
         l.token,
       );
-      atomicJson(this.file(), { ...l, lastSync: new Date().toISOString() });
+      this.saveLink({ ...l, lastSync: new Date().toISOString() });
       return {
         snapshotId: snapshot.id,
         pages,
@@ -448,6 +371,7 @@ export class CloudSync {
         status: "idle",
       };
     } catch (error) {
+      this.retryAfter = Date.now() + 5 * 60000;
       this.failure =
         error instanceof Error ? error.message : "同步失败，稍后可重试";
       throw error;
@@ -473,6 +397,13 @@ export function cloudSyncRoutes(app: FastifyInstance, profile: ProfileStore, ini
       return reply.code(403).send({ error: "账号与本地同步仅允许本机操作" });
   });
   app.get("/api/cloud/status", () => cloud.state());
+  app.post("/api/cloud/devices/preview", request => cloud.grantDevice((request.body as JsonObject)?.code, false));
+  app.post("/api/cloud/devices/approve", request => cloud.grantDevice((request.body as JsonObject)?.code, true));
+  app.get("/api/cloud/devices", () => cloud.devices());
+  app.post<{Params: {id: string}}>("/api/cloud/devices/:id/revoke", request => cloud.devices(request.params.id));
+  app.get("/api/cloud/verify", () => cloud.verify());
+  app.get("/api/cloud/usage/summary", () => cloud.usage("summary"));
+  app.get("/api/cloud/usage/daily", () => cloud.usage("daily"));
   app.get("/api/cloud/auth/config", () => cloud.authenticate("config", {}, initialize));
   for(const action of ["code", "reset", "login", "register"]) app.post("/api/cloud/auth/" + action, request => cloud.authenticate(action, (request.body || {}) as JsonObject, initialize));
   app.post("/api/cloud/pair", (request) =>
