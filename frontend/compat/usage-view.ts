@@ -134,7 +134,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
           "Token",
           "请求 / 失败",
         ];
-    return `<section class="control-section usage-table-panel" data-usage-table data-table-index="${index}"><h3>${index ? "最近请求" : "来源与模型明细"}<small class="usage-table-count" data-table-count></small></h3><div class="usage-table-tools" hidden></div><div class="control-table-wrap"><table class="control-table"><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody></tbody></table></div></section>`;
+    return `<section class="control-section usage-table-panel" data-usage-table data-table-index="${index}"><h3><span data-table-title>${index ? "最近请求" : "来源与模型明细"}</span><small class="usage-table-count" data-table-count></small></h3><div class="usage-table-tools" hidden></div><div class="control-table-wrap"><table class="control-table"><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody></tbody></table></div></section>`;
   }
   function init(root) {
     if (states.has(root)) return states.get(root);
@@ -789,7 +789,7 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
       });
     q("[data-table-count]", section).textContent = fmt(rows.length) + " 条";
     if (index)
-      q("h3", section).textContent = s.aggregated ? "平台汇总记录" : "最近请求";
+      q("[data-table-title]", section).textContent = s.aggregated ? "平台汇总记录" : "最近请求";
   }
   function update(root, s) {
     const updateStarted = performance.now();

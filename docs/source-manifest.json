@@ -1,5 +1,5 @@
 {
-  "version": "0.1.70",
+  "version": "0.1.71",
   "files": [
     {
       "file": "PRODUCT.md",
@@ -43,7 +43,7 @@
     },
     {
       "file": "VERSION",
-      "sha256": "e9643ce9c708735f0e5a37d7f777a63164b38eb9110ad107123e9496a23565dd"
+      "sha256": "5672c133cd7ac65929e3ab42718933f17039e499352f0b533f9977747fd851fe"
     },
     {
       "file": "DESIGN.md",
@@ -683,7 +683,7 @@
     },
     {
       "file": "frontend/compat/usage-view.ts",
-      "sha256": "4f63544e1c8dc8c9c7e67d25a44a1f855ee8548aa33d5501acb8934a2df20b38"
+      "sha256": "356a18ce673bb3a3dcca911b49f864f99cf37183d42b85a1c3f54b2deb91659a"
     },
     {
       "file": "frontend/compat/workbench-design.ts",
