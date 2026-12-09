@@ -14,6 +14,7 @@ import {
 } from "./profile.ts";
 import type { CloudLinkState } from "../shared/cloud-sync.ts";
 import { CLOUD_ORIGIN } from "../shared/cloud-service.ts";
+import { dailyDashboard } from "./cloud-usage-dashboard.ts";
 interface Link {
   origin: string;
   token: string;
@@ -99,6 +100,25 @@ export class CloudSync {
     if (!link) throw Object.assign(Error("请先登录账号"), {statusCode: 401});
     return this.request(link.origin, "/api/usage/" + view, undefined, link.token);
   }
+  async dashboard(query: JsonObject, view?: "hourly" | "sessions") {
+    const link = this.link();
+    if (!link) throw Object.assign(Error("请先登录账号"), {statusCode: 401});
+    const search = new URLSearchParams();
+    for (const [key, values] of Object.entries(query)) {
+      for (const value of Array.isArray(values) ? values : [values])
+        if (typeof value === "string") search.append(key, value);
+    }
+    let data;
+    try {
+      data = await this.request(link.origin, "/api/usage/dashboard" + (view ? "/" + view : "") + "?" + search, undefined, link.token);
+    } catch (error) {
+      if (view || (error as {statusCode?: number}).statusCode !== 404) throw error;
+      const [summary, daily] = await Promise.all([this.usage("summary"), this.usage("daily")]);
+      data = dailyDashboard(summary, daily.data, query);
+    }
+    if (this.link()?.token !== link.token) throw Object.assign(Error("账号已切换，请重新读取用量"), {statusCode: 401});
+    return data;
+  }
   async grantDevice(rawCode: unknown, approve: boolean) {
     const link = this.link();
     if (!link) throw Object.assign(Error("请先登录账号"), { statusCode: 401 });
@@ -139,7 +159,7 @@ export class CloudSync {
       const response = await fetch(origin + path, {
         method: data === undefined ? "GET" : "POST", redirect: "error",
         signal: AbortSignal.any([this.controller.signal, AbortSignal.timeout(30000)]),
-        headers: { "Content-Type": "application/json", Origin: origin, ...(cookie ? { Cookie: cookie } : {}) },
+        headers: { Origin: origin, ...(cookie ? { Cookie: cookie } : {}), ...(data === undefined ? {} : { "Content-Type": "application/json" }) },
         ...(data === undefined ? {} : { body: JSON.stringify(data) }),
       });
       const value = await response.json();
@@ -179,7 +199,7 @@ export class CloudSync {
     path: string,
     body?: unknown,
     token?: string,
-    method = "POST",
+    method = body === undefined ? "GET" : "POST",
   ) {
     const response = await fetch(origin + path, {
       method,
@@ -189,7 +209,7 @@ export class CloudSync {
         AbortSignal.timeout(30000),
       ]),
       headers: {
-        "Content-Type": "application/json",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: "Bearer " + token } : {}),
       },
       ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
@@ -404,6 +424,9 @@ export function cloudSyncRoutes(app: FastifyInstance, profile: ProfileStore, ini
   app.get("/api/cloud/verify", () => cloud.verify());
   app.get("/api/cloud/usage/summary", () => cloud.usage("summary"));
   app.get("/api/cloud/usage/daily", () => cloud.usage("daily"));
+  app.get<{Querystring: JsonObject}>("/api/cloud/usage/dashboard", request => cloud.dashboard(request.query));
+  app.get<{Querystring: JsonObject}>("/api/cloud/usage/dashboard/hourly", request => cloud.dashboard(request.query, "hourly"));
+  app.get<{Querystring: JsonObject}>("/api/cloud/usage/dashboard/sessions", request => cloud.dashboard(request.query, "sessions"));
   app.get("/api/cloud/auth/config", () => cloud.authenticate("config", {}, initialize));
   for(const action of ["code", "reset", "login", "register"]) app.post("/api/cloud/auth/" + action, request => cloud.authenticate(action, (request.body || {}) as JsonObject, initialize));
   app.post("/api/cloud/pair", (request) =>

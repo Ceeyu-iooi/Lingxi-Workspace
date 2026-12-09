@@ -2,6 +2,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import { openSync, writeSync, closeSync } from "node:fs";
 import { join } from "node:path";
 import Database from "./sqlite.ts";
+import { registerStorageFunctions, registerUsagePayloadReaders } from "./usage-storage.ts";
 import { hash } from "./profile.ts";
 import type { CloudRecord } from "../shared/cloud-sync.ts";
 const metricTables = [
@@ -117,6 +118,8 @@ const { root, owner, includeBusiness, spool } = workerData as { root: string; ow
 const db = new Database(join(root, "data", "storage", "workbench.sqlite"), { readonly: true, fileMustExist: true });
 let fd: number | undefined;
 try {
+  registerStorageFunctions(db);
+  registerUsagePayloadReaders(db);
   db.exec("PRAGMA busy_timeout=15000; BEGIN");
   fd = openSync(spool, "wx", 0o600);
   let pages = 0, recordsPage: string[] = [], bytes = 0;

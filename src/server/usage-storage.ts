@@ -110,10 +110,8 @@ export function compactEventProjection(alias='e'){
     return (dictionaryColumns.has(column)||column==='id'?'(SELECT '+(column==='id'?'lingxi_id(value)':'value')+' FROM '+(column==='id'?'usage_ids':'usage_strings')+' WHERE k='+field+')':field)+' AS '+q(column);
   }).join(',');
 }
-export function installUsageStorage(db:SQLite,allowIdUpgrade=true){
-  const present=db.prepare("SELECT type FROM sqlite_schema WHERE name='events'").get();
-  if(!present)return false; // The first Monitor creates its initial schema.
-  const migrated=present.type==='view';
+// Read-only snapshot connections use the same decoders without running migrations.
+export function registerUsagePayloadReaders(db: SQLite) {
   const cache=new Map<number,{body:any[];bytes:number}>();let bytes=0;
   db.usageCacheStats=()=>({cacheBytes:bytes,budgetBytes:2*1024*1024});
   const unpack=(delta:any,body:any,size:any,digest:any,pack:any,ordinal:any,field:any,format=1)=>{
@@ -130,6 +128,13 @@ export function installUsageStorage(db:SQLite,allowIdUpgrade=true){
     const existing=cache.get(Number(pack));if(existing){const row=existing.body[Number(ordinal)];if(!Array.isArray(row)||Number(field)<0||Number(field)>=row.length)throw Error('用量证据定位无效');return row[Number(field)]??null;}
     const value=db.prepare('SELECT format,body,raw_size,digest FROM usage_packs WHERE k=?').get(pack);if(!value||![1,2].includes(value.format))throw Error('用量证据块格式无效');return unpack(null,value.body,value.raw_size,value.digest,pack,ordinal,field,value.format);
   });
+}
+
+export function installUsageStorage(db:SQLite,allowIdUpgrade=true){
+  const present=db.prepare("SELECT type FROM sqlite_schema WHERE name='events'").get();
+  if(!present)return false; // The first Monitor creates its initial schema.
+  const migrated=present.type==='view';
+  registerUsagePayloadReaders(db);
   if(migrated){
     const foreign=db.pragma('foreign_key_list(compact_events)') as any[];
     const trigger=db.prepare("SELECT sql FROM sqlite_schema WHERE name='compact_codex_evidence_insert'").get();

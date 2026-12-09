@@ -12,7 +12,6 @@ import "./overlay";
 import "./updates";
 import "./resources";
 import { Icon } from "./papilot-settings-icons";
-import { CloudUsage } from "./cloud-usage";
 import React, { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { installRuntime } from "virtual:lingxi-runtime";
@@ -30,6 +29,7 @@ declare global {
   interface Window {
     workbenchRuntime?: RuntimeInfo;
     workbenchDesktop?: { applicationReady?: () => Promise<void> };
+    WorkbenchWindow?: { mount: (host: HTMLElement) => () => void };
     lingxiRuntime?: Runtime;
     workbenchAppearance?: {
       setTheme: (value: string, origin?: Event) => void;
@@ -175,6 +175,8 @@ function App() {
     PageView = pages[route] || OverviewPage;
   useLayoutEffect(() => {
     let alive = true;
+    const titlebar = document.querySelector<HTMLElement>("#app > .shell-bar");
+    const disposeWindow = titlebar && window.WorkbenchWindow?.mount(titlebar);
     (async () => {
       const response = await fetch("/api/cloud/status");
       if (!response.ok || !(await response.json()).connected) {
@@ -210,17 +212,19 @@ function App() {
     document.addEventListener('toggle',placeMenu,true);
     return () => {
       alive = false;
+      if (typeof disposeWindow === "function") disposeWindow();
       document.removeEventListener("click", closeMenus);
       document.removeEventListener("keydown", escapeMenus);
       document.removeEventListener("toggle", placeMenu, true);
     };
   }, []);
-  if (!ready) return <main id="main" className="wb-starting">
-    <p role={startupError ? "alert" : "status"}>{startupError ? "启动失败：" + startupError : "正在验证账号…"}</p>
-    {startupError && <a href="account-sync.html?startup=1">返回账号入口</a>}
-  </main>;
   return (
-    <div id="app" className="layout">
+    <>
+    {!ready && startupError && <div className="wb-starting">
+      <p role="alert">启动失败：{startupError}</p>
+      <a href="account-sync.html?startup=1">返回账号入口</a>
+    </div>}
+    <div id="app" className="layout" inert={!ready}>
       <header className="shell-bar">
         <div className="shell-heading">
           <button
@@ -302,7 +306,6 @@ function App() {
           ))}
         </nav>
         <div className="side-foot">
-          <a className="nav-item" href="account-sync.html"><Icon name="user" size={20}/><span className="nav-label">账号与同步</span></a>
           <button
             id="control-profile"
             className="profile-trigger"
@@ -313,13 +316,13 @@ function App() {
         </div>
       </aside>
       <div className="main-shell">
-        <main id="main" hidden={route === "usage"}>
+        <main id="main">
           <PageView ready={ready} />
         </main>
-        {ready && route === "usage" && <main><CloudUsage /></main>}
       </div>
       <div id="toast" className="toast" role="status" aria-live="polite" />
     </div>
+    </>
   );
 }
 createRoot(document.getElementById("react-root")!).render(<App />);

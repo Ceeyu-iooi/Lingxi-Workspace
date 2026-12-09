@@ -193,7 +193,7 @@ const views = {
   projects: renderProjects,
   finance: renderFinance,
   settings: renderSettings,
-  usage: (root) => root.replaceChildren(),
+  usage: (root) => window.controlCenter.usage(root),
   prompts: (root) => window.LibraryViews.prompts(root),
   skills: (root) => window.LibraryViews.skills(root),
 };
