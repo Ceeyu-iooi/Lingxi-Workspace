@@ -29,7 +29,6 @@ declare global {
   interface Window {
     workbenchRuntime?: RuntimeInfo;
     workbenchDesktop?: { applicationReady?: () => Promise<void> };
-    WorkbenchWindow?: { mount: (host: HTMLElement) => () => void };
     lingxiRuntime?: Runtime;
     workbenchAppearance?: {
       setTheme: (value: string, origin?: Event) => void;
@@ -127,7 +126,7 @@ function Menus() {
           <strong>文件</strong><a href="#/prompts">提示词库</a><a href="#/settings/data">数据与备份</a>
           <strong>编辑</strong><button onClick={(e)=>action('search',e)}>搜索与跳转</button>
           <strong>视图</strong><button onClick={(e)=>action('sidebar',e)}>收起 / 展开侧边栏</button><button onClick={(e)=>action('theme',e)}>切换主题</button><button onClick={(e)=>action('zoom-reset',e)}>实际大小</button>
-          <strong>帮助</strong><a href="#/settings/shortcuts">快捷键</a><button type="button" data-resource-manager>资源管理器</button><a href="preview.html">设计预览</a><a href="git-timeline.html">Git 时间轴</a><a href="architecture.html">技术架构</a>
+          <strong>帮助</strong><a href="#/settings/shortcuts">快捷键</a><button type="button" data-resource-manager>资源管理器</button><a href="preview.html">设计预览</a><a href="git-timeline.html">Git 时间轴</a>
         </div>
       </details>
       <details name="lingxi-title-menu">
@@ -155,14 +154,13 @@ function Menus() {
           <button onClick={(e) => action("theme", e)}>切换主题</button>
           <button onClick={(e) => action("zoom-reset", e)}>实际大小</button>
           <a href="#/settings/appearance">界面设置</a>
-          <a href="account-sync.html">账号与同步</a>
         </div>
       </details>
       <details name="lingxi-title-menu">
         <summary>帮助</summary>
         <div className="workbench-menu">
           <a href="#/settings/shortcuts">快捷键</a>
-          <button type="button" data-resource-manager>资源管理器</button><a href="preview.html">设计预览</a><a href="git-timeline.html">Git 时间轴</a><a href="architecture.html">技术架构</a>
+          <button type="button" data-resource-manager>资源管理器</button><a href="preview.html">设计预览</a><a href="git-timeline.html">Git 时间轴</a>
         </div>
       </details>
     </div>
@@ -171,33 +169,22 @@ function Menus() {
 function App() {
   const route = useSyncExternalStore(subscribe, readRoute),
     [ready, setReady] = useState(false),
-    [startupError, setStartupError] = useState(""),
     PageView = pages[route] || OverviewPage;
   useLayoutEffect(() => {
     let alive = true;
-    const titlebar = document.querySelector<HTMLElement>("#app > .shell-bar");
-    const disposeWindow = titlebar && window.WorkbenchWindow?.mount(titlebar);
-    (async () => {
-      const response = await fetch("/api/cloud/status");
-      if (!response.ok || !(await response.json()).connected) {
-        location.replace("account-sync.html?startup=1");
-        return new Promise<Runtime>(() => {});
-      }
-      const verified = await fetch("/api/cloud/verify");
-      if (!verified.ok) {
-        location.replace("account-sync.html?startup=1");
-        return new Promise<Runtime>(() => {});
-      }
-      return installRuntime();
-    })()
+    installRuntime()
       .then((runtime) => {
         window.lingxiRuntime = runtime;
         if (alive) setReady(true);
       })
       .catch((error) => {
-        if (!alive) return;
-        setStartupError(error.message);
-        void Promise.resolve((window as any).WorkbenchStartup?.finish()).then(() => window.workbenchDesktop?.applicationReady?.());
+        const host = document.getElementById("main");
+        if (host) {
+          const note = document.createElement("p");
+          note.className = "wb-inline-error";
+          note.textContent = "界面载入失败：" + error.message;
+          host.replaceChildren(note);
+        }
       });
     const closeMenus = (event: MouseEvent) => {
       const target=event.target instanceof Element?event.target:null;
@@ -212,19 +199,13 @@ function App() {
     document.addEventListener('toggle',placeMenu,true);
     return () => {
       alive = false;
-      if (typeof disposeWindow === "function") disposeWindow();
       document.removeEventListener("click", closeMenus);
       document.removeEventListener("keydown", escapeMenus);
       document.removeEventListener("toggle", placeMenu, true);
     };
   }, []);
   return (
-    <>
-    {!ready && startupError && <div className="wb-starting">
-      <p role="alert">启动失败：{startupError}</p>
-      <a href="account-sync.html?startup=1">返回账号入口</a>
-    </div>}
-    <div id="app" className="layout" inert={!ready}>
+    <div id="app" className="layout">
       <header className="shell-bar">
         <div className="shell-heading">
           <button
@@ -322,7 +303,6 @@ function App() {
       </div>
       <div id="toast" className="toast" role="status" aria-live="polite" />
     </div>
-    </>
   );
 }
 createRoot(document.getElementById("react-root")!).render(<App />);

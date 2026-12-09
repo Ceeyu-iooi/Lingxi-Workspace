@@ -1,5 +1,5 @@
 {
-  "version": "0.1.65",
+  "version": "0.1.62",
   "specification": "DESIGN.md",
   "preview": {
     "light": "/preview.html",
@@ -29,8 +29,7 @@
       "floating",
       "responsive",
       "workbench-overview",
-      "interaction-states",
-      "account-entry"
+      "interaction-states"
     ],
     "pages": [
       "/git-timeline.html"
@@ -443,41 +442,5 @@
     "hourly": "weekday-24hours;filtered-exact-tokens-prepared-cost-real-interval-union",
     "quota": "shared-bar;hidden-y-axis-and-grid;value-date-only-tooltip;unknown-versus-zero-empty",
     "tables": "inline-title-count;matched-header-cell-padding;no-empty-toolbar"
-  },
-  "cloudAccounts": {
-    "local": "/account-sync.html",
-    "cloud": "/account",
-    "admin": "/admin",
-    "themes": [
-      "light",
-      "dark"
-    ],
-    "widths": [
-      1440,
-      390,
-      320
-    ],
-    "states": [
-      "email-disabled",
-      "login",
-      "device-preview",
-      "device-authorized",
-      "sync-committed",
-      "users",
-      "mysql-tables",
-      "zero-metrics"
-    ],
-    "scope": "isolated-runtime-synthetic-accounts"
-  },
-  "startupAccounts": {
-    "surface": "account-sync.html",
-    "form": "frontend/cloud/auth-form.tsx",
-    "setup": "https://lingxi.ceeyuiooi.com/setup",
-    "themes": [
-      "light",
-      "dark"
-    ],
-    "scope": "startup login/register/reset, explicit offline, device authorization and opt-in upload",
-    "desktop": "shared window controls, immediate committed-frame readiness, no authentication draft persistence"
   }
 }

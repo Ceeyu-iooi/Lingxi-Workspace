@@ -158,7 +158,7 @@ export class Dataset {
   ) {
       this.rows = rows.map(r => usageView({...r,local_date:r.local_date || shanghaiDay(r.at)}));
   }
-  snapshot(params: JsonObject = {}, days = 30, dailyLimit?: number) {
+  snapshot(params: JsonObject = {}, days = 30) {
     if (
       params.models !== undefined &&
       (!Array.isArray(params.models) ||
@@ -204,8 +204,7 @@ export class Dataset {
       ),
       empty = summarize([], this.currency),
       daily: JsonObject[] = [];
-    const firstDaily = dailyLimit ? [start, addDays(end, 1 - dailyLimit)].sort()[1] : start;
-    for (let day = firstDaily; day <= end; day = addDays(day, 1)) {
+    for (let day = start; day <= end; day = addDays(day, 1)) {
       const modelRows = new Map<string, JsonObject[]>();
       for (const row of byDay.get(day) || []) {
         const key = JSON.stringify([row.provider, row.model]);

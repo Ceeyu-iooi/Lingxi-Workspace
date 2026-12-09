@@ -26,7 +26,6 @@
     "frontend/app/git-timeline.ts",
     "frontend/app/standalone.tsx",
     "frontend/app/runtime.d.ts",
-    "frontend/cloud/env.d.ts",
     "src/shared/contracts.ts",
     "vite.app.config.mts"
   ]

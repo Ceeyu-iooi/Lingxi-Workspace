@@ -128,7 +128,7 @@ import {helpButton} from "../app/help";
     return `<strong class="lingxi-tip-primary">${escape(data.primary)}</strong>${data.date?`<small class="lingxi-tip-date">${escape(data.date)}</small>`:""}${data.rows?.length?`<div class="lingxi-tip-rows">${data.rows.map(r=>`<div><i style="background:${/^(?:#[0-9a-f]{3,8}|hsl\(\d{1,3} \d{1,3}% \d{1,3}%\))$/i.test(r.color)?r.color:'#2563EB'}"></i><span title="${escape(r.label)}">${escape(r.label)}</span><b>${escape(r.value)}</b></div>`).join("")}</div>`:""}`;
   }
   function header() {
-    const main=document.getElementById("main"), shell=main?.closest(".main-shell"); if(!main||!shell) return;
+    const main=document.getElementById("main"), shell=main?.parentElement; if(!main||!shell) return;
     let source=main.querySelector(".usage-tabs") || main.querySelector(".module-tabs") || main.querySelector(".module-surface .page-head");
     if(source && !source.textContent.trim())source=null;
     const panel=main.querySelector(".agent-value-panel"), valueHost=main.querySelector("[data-codex-value]");if(panel&&valueHost&&main.querySelector("#usage-body")?.dataset.usageScope==="codex"&&panel.parentElement!==valueHost)valueHost.replaceChildren(panel);
