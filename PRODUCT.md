@@ -16,7 +16,7 @@ web
 
 ## Operating Context
 
-React / TypeScript / Vite 前端，Node.js / TypeScript 本机后台与离线 SQLite；Linux 云服务使用 MySQL 8.4；Electron 提供桌面原生能力。Profile 是本机资料与配置边界，邮箱账号是云端身份边界，网页版和桌面版独立运行。
+React / TypeScript / Vite 前端，Node.js / TypeScript / SQLite 后端；Electron 提供桌面原生能力。Profile 是资料、身份与配置边界，网页版和桌面版独立运行。
 
 ## Capabilities and Constraints
 
@@ -39,7 +39,3 @@ README.md、AGENTS.md、DESIGN.md、UI_DESIGN.md、前端实际模块、static/a
 - 相同行为使用同一组件和同一状态语义。
 - 不用零或演示数据掩盖未知、失败和未授权。
 - 数据和输入不因页面切换、请求乱序或视觉重构丢失。
-
-## Cloud accounts
-
-可选邮箱账号与设备码绑定；软件内选择用量同步与业务资料范围，云端以 MySQL 保存已提交资料。管理员通过 React-admin 查看用户、设备、数据库容量与实际运行采样。邮件服务、HTTPS 域名和首次管理员由部署者配置，缺失时不显示虚假成功。

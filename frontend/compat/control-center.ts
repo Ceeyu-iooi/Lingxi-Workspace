@@ -6,7 +6,6 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
 (() => {
   const sections = [
     ["general", "个人资料", "Profile", "account"],
-    ["accountSync", "账号与同步", "Account & sync", "account"],
     ["appearance", "外观", "Appearance", "account"],
     ["modelProvider", "AI 服务", "AI services", "services"],
     ["usage", "用量与实验", "Usage", "services"],
@@ -171,7 +170,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     root
       .closest(".module-surface")
       ?.classList.toggle("wb-redesign", selected[0] !== "usage");
-    const settingsIcons = { general: "settings", accountSync: "user", appearance: "sun", modelProvider: "spark", usage: "chart", taskbar: "monitor", data: "database", shortcuts: "keyboard", about: "info" };
+    const settingsIcons = { general: "settings", appearance: "sun", modelProvider: "spark", usage: "chart", taskbar: "monitor", data: "database", shortcuts: "keyboard", about: "info" };
     const holder = window.WorkbenchPapilotSettings.render(root, {
       groups: groups.map(([id, name]) => ({
         label: data.config.locale === "en-US" ? (id === "account" ? "Personal" : "Services and usage") : name,
@@ -209,14 +208,6 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     }
     if(selected[0]==="taskbar"){void window.mountTaskbarSettings(panel);return;}
     if (selected[0] === "general") return accountSettings(panel);
-    if (selected[0] === "accountSync") {
-      const link = document.createElement("a");
-      link.className = "btn";
-      link.href = "account-sync.html";
-      link.textContent = "管理账号、同步与设备";
-      viewHeader(panel, "账号与同步", "").append(link);
-      return;
-    }
     if (selected[0] === "data") return dataSettings(panel);
     if (selected[0] === "appearance") return appearance(panel);
     if (selected[0] === "modelProvider") return providers(panel);
@@ -831,7 +822,11 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     window.usageCharts?.dispose(root);
     clearInterval(usageTimer);
     const surface=root.closest('.module-surface'),restored=surface?._wbSaved?.custom?.usage;
+    let valueCurrency =
+      window.wbLayoutStorage.getItem("wb-usage-value-currency") || "CNY";
+    if (!["USD", "CNY"].includes(valueCurrency)) valueCurrency = "CNY";
     let scope = restored?.scope || window.wbLayoutStorage.getItem("wb-usage-scope") || "overview",
+      connections = [],
       generation = 0,
       paintedKey = "",
       scheduled;
@@ -867,9 +862,11 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         cacheAt.set(key,Date.now());
         while (cache.size > 32) {const oldest=cache.keys().next().value;cache.delete(oldest);cacheAt.delete(oldest);}
       };
+    let accountsGeneration = 0;
     if (!["overview", "codex", "zcode", "dsh", ...extraAgentIds.filter(id => data.config[id + "Visible"] !== false)].includes(scope)) scope = "overview";
     window.usageCharts.track(root, () => {
       generation++;
+      accountsGeneration++;
       controllers.forEach((c) => c.abort());
       controllers.clear();
       inflight.clear();
@@ -892,7 +889,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       )
       .join(
         "",
-      )}</div></div><div class="usage-surface" id="usage-panel" role="tabpanel"><div class="usage-toolbar"><label>时间范围<select id="usage-days">${[
+      )}</div></div><div class="usage-surface" id="usage-panel" role="tabpanel"><div class="usage-account-slot" data-open="false"><div id="usage-accounts"></div></div><div class="usage-toolbar"><label>时间范围<select id="usage-days">${[
       [7, "近 7 天"],
       [30, "近 30 天"],
       [90, "近 90 天"],
@@ -904,16 +901,10 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       )
       .join(
         "",
-      )}</select></label>${["provider", "model", "project"].map((k) => `<label>${{ provider: "服务商", model: "模型", project: "工作区" }[k]}<select id="usage-${k}"><option value="">全部</option></select></label>`).join("")}</div><p id="usage-source-notice" class="usage-source-notice" role="status" hidden></p><div id="usage-body"></div></div>`;
-    const body = q("#usage-body", root);
+      )}</select></label><label class="usage-source-slot"><span id="usage-source-label">来源</span><select id="usage-source"><option value="">全部</option></select><span class="usage-account-select" hidden><img class="usage-provider-logo" alt="" hidden><select id="usage-account"><option value="">选择连接</option></select></span></label>${["provider", "model", "project"].map((k) => `<label>${{ provider: "服务商", model: "模型", project: "工作区" }[k]}<select id="usage-${k}"><option value="">全部</option></select></label>`).join("")}</div><p id="usage-source-notice" class="usage-source-notice" role="status" hidden></p><div id="usage-body"></div><section class="control-section usage-connect"><label class="control-field">日志目录<input id="codex-path"></label><div class="control-actions">${button("连接日志", "codex-connect", false)}${button("断开", "codex-disconnect")}<span id="usage-sync-result" class="meta"></span></div></section></div>`;
+    const body = q("#usage-body", root),
+      accounts = q("#usage-accounts", root);
     window.usageView.init(body);
-    const notice = q("#usage-source-notice", root);
-    const refreshCloud = document.createElement("button");
-    refreshCloud.className = "btn ghost";
-    refreshCloud.type = "button";
-    refreshCloud.textContent = "刷新云端数据";
-    refreshCloud.onclick = () => request(true);
-    q(".usage-toolbar", root).append(refreshCloud);
     window.workbenchUI?.sortable(
       q(".usage-tab-list", root),
       "[data-usage-tab]",
@@ -929,28 +920,65 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       },
       () => "wb-usage-models:" + scope,
     );
-    const dateFilter = window.usageFilters.range(root, () => request(), {segmented:true});
+    const dateFilter = window.usageFilters.range(root, () => request(),{segmented:true}),
+      keyFilter = window.usageFilters.keys(root, () => {
+        remember();
+        request();
+      });
+    const keySlot = document.createElement("label");
+    keySlot.className = "usage-key-slot";
+    keySlot.hidden = true;
+    keySlot.append(document.createTextNode("APIKey"), keyFilter.shell);
+    select("provider").closest("label").after(keySlot);
     const query = () => {
-      const params = new URLSearchParams({scope, ...dateFilter.params()});
-      for (const field of ["provider", "project"]) {
-        if (select(field).value) params.set(field, select(field).value);
+      const params = new URLSearchParams({ scope, ...dateFilter.params() });
+      if (scope !== "api") params.set("value_currency", valueCurrency);
+      if (scope === "codex") params.set("source", "codex");
+      ["source", "provider", "project"].forEach((k) => {
+        if (scope === "api" && ["source", "project", "provider"].includes(k))
+          return;
+        const v = select(k).value;
+        if (v && !(scope === "codex" && k === "source")) params.set(k, v);
+      });
+      modelFilter
+        .get()
+        .slice()
+        .sort()
+        .forEach((model) => params.append("models", model));
+      if (scope === "api") {
+        params.set("supplier", select("account").value);
+        if (keyFilter.get().length)
+          params.set("connection_ids", keyFilter.get().join(","));
       }
-      for (const model of [...modelFilter.get()].sort()) params.append("models", model);
       return params;
     };
     const paint = (result, key) => {
       const bindingStarted = performance.now();
-      const dailyOnly = result.dataSource?.kind === "cloud-daily";
-      for (const field of ["provider", "model", "project"]) select(field).closest("label").hidden = dailyOnly;
-      for (const field of ["provider", "project"])
-        window.usageView.options(select(field), result.options[field] || [], "全部");
+      ["source", "provider", "model", "project"].forEach((k) =>
+        window.usageView.options(
+          select(k),
+          (result.options[k] || []).filter(
+            (v) => k !== "source" || v !== "official",
+          ),
+          "全部",
+        ),
+      );
       modelFilter.update(result.options.model || []);
+      if (
+        scope === "codex" &&
+        result.dataSource?.kind === "local-logs" &&
+        !select("source").value
+      )
+        select("source").value = "codex";
       remember();
       drawUsage(body, result);
-      window.usageView.updateSessions(body,key,result.dataVersion,!dailyOnly);
-      if (!dailyOnly) window.usageView.updateHourly(body,key,result.dataVersion);
-      notice.textContent = dailyOnly ? result.dataSource.message : "当前账号的云端用量";
-      notice.hidden = false;
+      window.usageView.updateSessions(body,key,result.dataVersion+':'+result.priceVersion,scope!=="api"&&!result.aggregated&&result.dataSource?.kind!=="official-account");
+      window.usageView.updateHourly(body,key,result.dataVersion+':'+result.priceVersion);
+      const notice = q("#usage-source-notice", root);
+      if (isExtraAgent(scope) && !result.summary?.observations) {
+        notice.hidden = false;
+        notice.textContent = data.config[scope + "Enabled"] ? "所选范围暂无已核验的用量记录。" : "尚未连接本机用量来源。";
+      } else notice.hidden = true;
       body.dataset.bindingMs = (performance.now() - bindingStarted).toFixed(3);
       paintedKey = key;
       body.dataset.snapshotKey = key;
@@ -970,13 +998,12 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       const fresh=cache.get(key);
       if(!force&&fresh&&!fresh.warming&&Date.now()-(cacheAt.get(key)||0)<60000)return;
       body.setAttribute("aria-busy", "true");
-      refreshCloud.disabled = true;
       try {
         let pending = inflight.get(key);
         if (!pending) {
           const controller = new AbortController();
           controllers.set(key, controller);
-          pending = call("GET", "/api/cloud/usage/dashboard?" + key, undefined, {
+          pending = call("GET", "/api/usage?" + key, undefined, {
             signal: controller.signal,
           });
           inflight.set(key, pending);
@@ -1013,15 +1040,9 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
             if (ticket === generation && body.isConnected) update();
           }, 250);
       } catch (err) {
-        if (ticket === generation && body.isConnected && err.name !== "AbortError") {
-          notice.hidden = false;
-          notice.textContent = "云端用量读取失败：" + err.message;
-        }
+        if (ticket === generation && body.isConnected) toast(err.message, {kind:"error"});
       } finally {
-        if (ticket === generation) {
-          body.setAttribute("aria-busy", "false");
-          refreshCloud.disabled = false;
-        }
+        if (ticket === generation) body.setAttribute("aria-busy", "false");
       }
     };
     const request = (force = false) => {
@@ -1039,10 +1060,105 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         if (body.isConnected) update(force);
       }, 0);
     };
+    const groupRows = () =>
+      connections.filter(
+        (c) =>
+          c.kind !== "codex" &&
+          window.usageFilters.supplierId(c) === select("account").value,
+      );
+    const refreshAccounts = async (preferred) => {
+      const ticket = ++accountsGeneration;
+      if(scope!=="overview"){accounts.hidden=true;await update();return [];}
+      accounts.dataset.scope = "codex";
+      const next =
+        (await window.usageAccounts.render(
+          accounts,
+          "codex",
+          data.providers || [],
+          refreshAccounts,
+          Number(select("days").value) || 30,
+        )) || [];
+      if (ticket !== accountsGeneration || !body.isConnected)
+        return connections;
+      connections = next;
+      const account = select("account"),
+        prior =
+          account.value || window.wbLayoutStorage.getItem("wb-usage-supplier"),
+        available = connections.filter((c) => c.kind !== "codex"),
+        groups = [
+          ...new Map(
+            available.map((c) => [
+              window.usageFilters.supplierId(c),
+              {
+                id: window.usageFilters.supplierId(c),
+                name:
+                  c.kind === "deepseek"
+                    ? "DeepSeek"
+                    : c.kind === "glm"
+                      ? "GLM"
+                      : c.kind === "lmu"
+                        ? "LMU"
+                        : window.usageProviders?.[c.kind]?.name ||
+                          c.supplierName ||
+                          new URL(c.apiUrl).hostname,
+              },
+            ]),
+          ).values(),
+        ];
+      const signature = JSON.stringify(groups);
+      if (account.dataset.optionsKey !== signature) {
+        account.innerHTML = groups
+          .map((g) => `<option value="${e(g.id)}">${e(g.name)}</option>`)
+          .join("");
+        account.dataset.optionsKey = signature;
+      }
+      const preferredRow = available.find((c) => c.id === preferred),
+        preferredGroup =
+          preferredRow && window.usageFilters.supplierId(preferredRow);
+      account.value = groups.some((g) => g.id === preferredGroup)
+        ? preferredGroup
+        : groups.some((g) => g.id === prior)
+          ? prior
+          : groups[0]?.id || "";
+      if (account.value)
+        window.wbLayoutStorage.setItem("wb-usage-supplier", account.value);
+      keyFilter.update(groupRows());
+      accountLogo();
+      await update();
+      return connections;
+    };
+    const accountLogo = () => {
+      const img = q(".usage-provider-logo", root),
+        kind = groupRows()[0]?.kind,
+        src = {
+          deepseek: "assets/deepseek-logo.svg",
+          glm: "assets/glm-logo.png",
+        }[kind];
+      img.hidden = !src;
+      if (src) {
+        img.src = src;
+        img.alt = kind === "glm" ? "GLM" : "DeepSeek";
+      }
+    };
+    const sync = async (local) => {
+      const result = await call(
+        "POST",
+        local === "codex" ? "/api/usage/sync" : "/api/usage/" + local + "/sync",
+        {},
+      );
+      if (body.isConnected && scope === local)
+        q("#usage-sync-result", root).textContent =
+          `${result.imported} 条新增${result.corrected ? " · " + result.corrected + " 条历史重算" : result.updated ? " · " + result.updated + " 条更新" : ""}${result.errors.length ? " · " + result.errors.length + " 个读取问题" : ""}`;
+    };
     const configure = () => {
       q("#usage-source-notice", root).hidden = true;
       root.dataset.usageScope = scope;
       body.dataset.usageScope = scope;
+      window.usageAccounts.scope?.(accounts);
+      const slot = q(".usage-account-slot", root);
+      slot.dataset.open = String(scope === "overview");
+      slot.inert = scope !== "overview";
+      slot.setAttribute("aria-hidden", String(scope !== "overview"));
       q("#usage-panel", root).setAttribute(
         "aria-labelledby",
         "usage-tab-" + scope,
@@ -1053,21 +1169,47 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         b.tabIndex = selected ? 0 : -1;
         b.classList.toggle("ghost", !selected);
       });
+      select("source").hidden = scope === "api";
+      q(".usage-account-select", root).hidden = scope !== "api";
+      select("project").closest("label").hidden = scope === "api";
+      q(".usage-connect", root).hidden = scope === "api"||scope==="overview";
+      accountLogo();
+      q(".usage-source-slot",root).hidden=true;
+      q("#usage-source-label", root).textContent =
+        scope === "api" ? "供应商" : "来源";
+      select("provider").closest("label").hidden = scope === "api";
+      keySlot.hidden = scope !== "api";
+      select("project").disabled = scope === "api";
+      const local = scope === "api"||scope==="overview" ? "codex" : scope;
+      q("#codex-path", root).value = logPath(local);
+      q("#codex-path", root).parentElement.firstChild.textContent = extraAgentSources[local]?.input || "日志目录";
+      q("#codex-path", root).disabled = scope === "api";
+      q("#codex-connect", root).textContent = data.config[local + "Enabled"]
+        ? "同步日志"
+        : "连接日志";
+      q("#codex-connect", root).disabled = q(
+        "#codex-disconnect",
+        root,
+      ).disabled = scope === "api";
+      q("#usage-sync-result", root).textContent = "";
     };
-    const remember = () => filters.set(scope, {
-      provider: select("provider").value,
-      project: select("project").value,
-      models: modelFilter.get(),
-    });
-    const restoreFilters = () => {
-      const saved = filters.get(scope) || {};
-      for (const field of ["provider", "project"]) {
-        const value = saved[field] || "";
-        window.usageView.options(select(field), value ? [value] : []);
-        select(field).value = value;
-      }
-      modelFilter.load();
-      modelFilter.set(saved.models || modelFilter.get());
+    const remember = () => {
+      filters.set(
+        scope,
+        Object.fromEntries(
+          ["source", "provider", "model", "project", "account"].map((k) => [
+            k,
+            select(k).value,
+          ]),
+        ),
+      );
+      if (scope === "api" && select("account").value)
+        window.wbLayoutStorage.setItem(
+          "wb-usage-supplier",
+          select("account").value,
+        );
+      filters.get(scope).keys = keyFilter.get();
+      filters.get(scope).models = modelFilter.get();
     };
     qa("[data-usage-tab]", root).forEach(
       (tab) =>
@@ -1076,8 +1218,25 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
           remember();
           scope = tab.dataset.usageTab;
           window.wbLayoutStorage.setItem("wb-usage-scope", scope);
-          restoreFilters();
+          const saved = filters.get(scope) || {};
+          ["source", "provider", "model", "project"].forEach((k) => {
+            const v = saved[k] || "";
+            window.usageView.options(select(k), v ? [v] : []);
+            select(k).value = v;
+          });
+          modelFilter.load();
+          modelFilter.set(saved.models || modelFilter.get());
+          if (
+            saved.account &&
+            [...select("account").options].some(
+              (o) => o.value === saved.account,
+            )
+          )
+            select("account").value = saved.account;
+          keyFilter.update(groupRows());
+          keyFilter.set(saved.keys || []);
           configure();
+          if(scope==="overview")void refreshAccounts();
           request();
         }),
     );
@@ -1102,20 +1261,121 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       next.click();
       next.focus({ preventScroll: true });
     };
-    for (const field of ["provider", "project"])
-      select(field).onchange = () => { remember(); request(); };
-    if (restored) {
+    qa(".usage-toolbar select", root).forEach(
+      (control) =>
+        (control.onchange = () => {
+          if (control.id === "usage-account") {
+            ["provider", "model"].forEach((k) => (select(k).value = ""));
+            keyFilter.update(groupRows());
+            keyFilter.set([]);
+            accountLogo();
+          }
+          if (
+            scope === "codex" &&
+            control.id === "usage-source" &&
+            control.value !== "codex"
+          ) {
+            modelFilter.set([]);
+            select("provider").value = "";
+            select("project").value = "";
+          }
+          remember();
+          request();
+        }),
+    );
+    q("#codex-connect", root).onclick = () =>
+      action(async () => {
+        if (scope === "api") return;
+        const local = scope,
+          b = q("#codex-connect", root);
+        b.disabled = true;
+        try {
+          await call("POST", "/api/control/config", {
+            [local + "Enabled"]: true,
+            [local + "Path"]: q("#codex-path", root).value,
+          });
+          await load();
+          await sync(local);
+          if (scope === local) {
+            configure();
+            await update();
+          }
+        } finally {
+          b.disabled = scope === "api";
+        }
+      });
+    q("#codex-disconnect", root).onclick = () =>
+      action(async () => {
+        if (scope === "api") return;
+        const local = scope;
+        await call("POST", "/api/control/config", {
+          [local + "Enabled"]: false,
+        });
+        await load();
+        configure();
+      });
+    body.addEventListener("usage-value-currency", (event) => {
+      if (
+        scope === "api" ||
+        !["USD", "CNY"].includes(event.detail) ||
+        valueCurrency === event.detail
+      )
+        return;
+      valueCurrency = event.detail;
+      window.wbLayoutStorage.setItem("wb-usage-value-currency", valueCurrency);
+      request();
+    });
+    body.addEventListener("usage-value-refresh", () => {
+      cache.clear();cacheAt.clear();
+      request();
+    });
+    const featureChange = (event) => {
+      if (!body.isConnected) return;
+      generation++;
+      controllers.forEach((c) => c.abort());
+      controllers.clear();
+      inflight.clear();
+      cache.clear();cacheAt.clear();
+      cacheVersions.clear();
+      paintedKey = "";
+      window.usageView.policy(body, event.detail);
+      request();
+    };
+    const priceChanged=event=>{if(event.key!=="lingxi-current-prices")return;cache.clear();cacheAt.clear();cacheVersions.clear();request();};window.addEventListener("storage",priceChanged);window.usageCharts.track(root,()=>window.removeEventListener("storage",priceChanged));
+    window.addEventListener("workbench:features", featureChange);
+    window.usageCharts.track(root, () =>
+      window.removeEventListener("workbench:features", featureChange),
+    );
+    if(restored){
       dateFilter.restore(restored.dates);
-      restoreFilters();
+      const saved=filters.get(scope)||{};
+      ['source','provider','model','project','account'].forEach(k=>{const v=saved[k]||'';window.usageView.options(select(k),v?[v]:[]);select(k).value=v;});
+      modelFilter.set(saved.models||[]);
     }
     if(surface)surface._wbSnapshot=()=>{remember();return {usage:{scope,filters:[...filters],dates:dateFilter.params()}};};
     configure();
-    await update();
+    // Official quota I/O is independent of the local usage snapshot.
+    void update();
+    await refreshAccounts();
+    if(restored&&body.isConnected){keyFilter.set(restored.filters?.find(([key])=>key===scope)?.[1]?.keys||[]);await update();}
     if (!body.isConnected) return;
-    const timer=setInterval(()=>{
+    let refreshing=false,collectionKey='',snapshotAt=Date.now();
+    const timer=setInterval(async()=>{
       if(!body.isConnected){clearInterval(timer);clearTimeout(scheduled);return;}
-      if(!document.hidden&&!inflight.size&&location.hash.startsWith('#/usage'))request(true);
-    },60000);
+      if(document.hidden||refreshing||(!body.closest('dialog[open]')&&!location.hash.startsWith('#/usage')))return;
+      refreshing=true;try{const activeScope=scope,collection=await call('GET','/api/usage/collection');
+        if(activeScope!==scope||!body.isConnected)return;
+        const current=collection[scope];const note=q('#usage-sync-result',root);
+        const nextCollectionKey=JSON.stringify([scope,current]);const changed=collectionKey!==nextCollectionKey;collectionKey=nextCollectionKey;
+        if(current?.status==='collecting')note.textContent='正在自动读取日志，已出现的用量会继续补齐历史…';
+        else if(current?.status==='error')note.textContent=current.error;
+        else if(current?.status==='ready')note.textContent=current.error||'已自动同步 '+new Date(current.syncedAt).toLocaleTimeString();
+        if(note.textContent&&current?.status!=='error'){const text=note.textContent;note.replaceChildren(helpButton(text));}
+        // Keep the previous snapshot so update() can avoid repainting an
+        // unchanged result. request() still fetches the latest data.
+        if(changed||Date.now()-snapshotAt>=60000){snapshotAt=Date.now();request(true);}
+      }catch(_){}finally{refreshing=false;}
+    },2000);
     usageTimer = timer;
   }
   function drawUsage(root, s) {

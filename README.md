@@ -29,8 +29,6 @@
 
 ## 用灵犀工作坊做什么
 
-应用启动先登录邮箱账号，在设置的“账号与同步”用设备码授权本机，再选择上传范围；用量监测读取当前账号已提交的云端汇总，业务资料由用户单独启用。其他设备可用独立 CLI 采集。账号服务可自建，未配置邮件时注册与邮件重置暂不可用。
-
 <table>
 <tr>
 <td width="50%" valign="top">
@@ -74,7 +72,7 @@ npm start
 
 打开 [127.0.0.1:8765](http://127.0.0.1:8765/)。Windows 也可运行 `start.bat`。
 
-首次启动先登录邮箱账号并授权本机；新设备随后选择或创建 Profile 并填写用户名。用量监测与 AI 服务可按需连接。
+首次启动选择或创建 Profile 并填写用户名。用量监测与 AI 服务可按需连接。
 
 <details>
 <summary><b>更新、局域网和资料位置</b></summary>
@@ -102,7 +100,7 @@ npm start
 
 <p align="center"><img src="docs/images/architecture.svg" width="900" alt="灵犀工作坊架构图，包含网页、桌面、Node 后端、SQLite 与外部来源"></p>
 
-主应用使用 React 和 TypeScript，Git 时间轴独立使用 Semanote-Agent 的 Vue 组件。本机 Node.js 后台通过离线 SQLite 管理 Profile、提示词、用量和记账数据；可选 Linux 云服务用 MySQL 8.4 保存邮箱账号与设备同步资料。桌面版使用 Electron。 [架构与资料流](ARCHITECTURE.md) · [用量口径](TOKEN_ACCOUNTING.md) · [账号与云端同步](docs/cloud-service.md)
+主应用使用 React 和 TypeScript，Git 时间轴独立使用 Semanote-Agent 的 Vue 组件。Node.js 后端通过 SQLite 管理 Profile、提示词、用量和记账数据。桌面版使用 Electron。 [架构与资料流](ARCHITECTURE.md) · [用量口径](TOKEN_ACCOUNTING.md)
 
 ## 隐私
 
@@ -111,7 +109,3 @@ npm start
 ## 贡献与许可
 
 [提交反馈](https://github.com/Ceeyu-iooi/Lingxi-Workspace/issues) · [设计规范](DESIGN.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [许可证](LICENSE)
-
-### 账号与多设备采集
-
-应用启动后须登录邮箱账号。在设置的“账号与同步”中选择上传范围和管理设备，用量监测读取当前账号已提交的云端用量。其他设备可安装客户端，或按 [CLI 接入指南](https://lingxi.ceeyuiooi.com/setup) 使用设备码授权独立采集；CLI 需要 Node.js 24+，关闭采集进程后停止同步。

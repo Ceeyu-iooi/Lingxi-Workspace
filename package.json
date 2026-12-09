@@ -1,6 +1,6 @@
 {
   "name": "lingxi-workbench-web",
-  "version": "0.1.69",
+  "version": "0.1.70",
   "private": true,
   "license": "CC-BY-NC-4.0",
   "engines": {
@@ -11,10 +11,7 @@
     "build:server": "node scripts/build_server.cjs",
     "build:web": "npm run build:app && npm run build:server",
     "start": "node scripts/web_launcher.mjs",
-    "check:types": "tsc --project tsconfig.server.json && tsc --project tsconfig.app.json",
-    "build:cloud": "node scripts/build_cloud.cjs && vite build --config vite.cloud.config.mts",
-    "check:cloud": "tsc --project tsconfig.cloud.json && tsc --project tsconfig.cloud-ui.json",
-    "build:collector": "npm run build:server && node scripts/build_collector.cjs"
+    "check:types": "tsc --project tsconfig.server.json && tsc --project tsconfig.app.json"
   },
   "dependencies": {
     "@jsquash/webp": "1.5.0",
@@ -26,11 +23,7 @@
     "pngjs": "7.0.0",
     "yaml": "2.9.1",
     "yauzl": "3.4.0",
-    "yazl": "3.3.1",
-    "mysql2": "3.26.1",
-    "nodemailer": "10.6.4",
-    "@fastify/cookie": "11.1.5",
-    "@fastify/rate-limit": "11.3.0"
+    "yazl": "3.3.1"
   },
   "devDependencies": {
     "react": "19.3.0",
@@ -49,12 +42,8 @@
     "@vitejs/plugin-vue": "6.0.11",
     "vue": "3.5.46",
     "marked": "18.1.0",
-    "dompurify": "3.5.1",
+    "dompurify": "3.4.17",
     "@hugeicons/core-free-icons": "4.3.5",
-    "@hugeicons/react": "1.1.10",
-    "@types/nodemailer": "8.0.2",
-    "react-admin": "5.15.8",
-    "ra-i18n-polyglot": "5.15.8",
-    "ra-language-chinese": "2.0.10"
+    "@hugeicons/react": "1.1.10"
   }
 }

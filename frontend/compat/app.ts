@@ -193,10 +193,25 @@ const views = {
   projects: renderProjects,
   finance: renderFinance,
   settings: renderSettings,
-  usage: (root) => window.controlCenter.usage(root),
+  usage: (root) => renderControl("usage", root),
   prompts: (root) => window.LibraryViews.prompts(root),
   skills: (root) => window.LibraryViews.skills(root),
 };
+
+function renderControl(view, root) {
+  let host = root.querySelector(".control-host");
+  if (!host) {
+    host = document.createElement("div");
+    host.className = "control-host";
+    root.replaceChildren(host);
+    host.innerHTML =
+      '<div class="control-loading" role="status">正在读取…</div>';
+  }
+  if (view === "usage")
+    host.innerHTML =
+      '<div class="control-loading" role="status">正在读取…</div>';
+  return window.controlCenter[view](host);
+}
 
 let renderSequence = 0,
   renderedHash = "";
