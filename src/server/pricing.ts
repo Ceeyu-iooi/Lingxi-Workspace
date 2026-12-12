@@ -261,6 +261,7 @@ export class Pricing {
   refreshing = false;
   task: JsonObject = { status: "idle", errors: [] };
   private syncJob: Promise<JsonObject> | null = null;
+  private priceJob:Promise<JsonObject>|null=null;
   private dayCache=new Map<string,{digest:string,bytes:number,models:Map<string,JsonObject>}>();
   private dayBytes=0;
   private lookupVersion=-1;
@@ -378,6 +379,19 @@ export class Pricing {
   state(_options:JsonObject={}){const models=this.current.rows();return {version:this.version(),policy:CURRENT_PRICE_POLICY,models,totalIntervals:models.length,fxDays:this.index().fx.size,refreshing:this.refreshing,task:this.task,currentOnly:true};}
   saveCurrent(value:JsonObject){const result=this.current.save(value,this.version());this.refreshLookups();this.monitor.responseCache.clear();return {...result,version:this.version()};}
   removeCurrent(model:string,version:number){const result=this.current.remove(model,version,this.version());this.refreshLookups();this.monitor.responseCache.clear();return {...result,version:this.version()};}
+  refreshPrices(loader:Loader=loadPrice):Promise<JsonObject>{
+    if(this.priceJob)return this.priceJob;
+    const job=this.collectPrices(loader);this.priceJob=job;void job.finally(()=>{if(this.priceJob===job)this.priceJob=null;}).catch(()=>{});return job;
+  }
+  private async collectPrices(loader:Loader){
+    const collected=await collectOfficial({loader,tablesOnly:true});
+    const review=readPublishedReview(collected.published,this.liveRates());
+    const rows=review.rates.flatMap(row=>{const source=collected.published.find(table=>table.source.vendor===row.vendor&&table.rows.includes(row))?.source.url;if(!source)return [];return [{model:row.model,provider:row.vendor,currency:row.currency,quote:{input:row.quote.input,output:row.quote.output,cached:row.quote.cached,write:row.vendor==='OpenAI'?null:row.quote.write},source}];});
+    const changed=this.current.applyOfficial(rows);
+    if(changed.added||changed.updated){this.refreshLookups();this.monitor.responseCache.clear();}
+    const missing=Object.values(OFFICIAL_SOURCES).filter(s=>s.kind==='official_table'&&!collected.published.some(p=>p.source.url===s.url)).map(s=>({source:s.url,error:'官方价格表无法读取，保留现有价格'}));
+    return {pricesChecked:rows.length,pricesAdded:changed.added,pricesUpdated:changed.updated,errors:missing,gaps:[...collected.gaps,...review.partial],observed:collected.observedAt};
+  }
   sync(
     start: string,
     end: string,
@@ -664,7 +678,7 @@ export class ValuationTasks {
     const p=this.control.profile,history=p.read<JsonObject>('pricing-auto-update',{});
     return {enabled:this.control.state().config.fxAutoUpdate!==false,timezone:'Asia/Shanghai',
       ...history,task:this.status('codex'),pricePolicy:VALUATION_POLICY,
-      notice:'按上海日期每天自动获取汇率；模型单价只在当前价表中维护。'};
+      notice:'按上海日期每天自动获取汇率和可核验的官方模型价格；手动修改的价格保留。'};
   }
   setAuto(enabled:unknown){
     if(typeof enabled!=='boolean')throw Error('自动更新设置必须为布尔值');
@@ -673,6 +687,11 @@ export class ValuationTasks {
     return this.autoStatus();
   }
   tickAuto(){
+    const profile=this.control.profile,priceDay=shanghaiDay(new Date()),priceState=profile.read<JsonObject>('model-pricing-auto-update',{});
+    if(this.control.state().config.fxAutoUpdate!==false&&priceState.lastSuccessDay!==priceDay&&Date.now()-Number(priceState.attemptedMs||0)>=900000){
+      profile.write('model-pricing-auto-update',{...priceState,attemptedMs:Date.now(),lastAttemptDay:priceDay});
+      void this.pricing.refreshPrices().then(result=>profile.write('model-pricing-auto-update',{lastAttemptDay:priceDay,lastSuccessDay:result.errors.length?priceState.lastSuccessDay:priceDay,attemptedMs:Date.now(),updatedAt:iso(),errors:result.errors})).catch(()=>{});
+    }
     if(this.pricing.refreshing||this.control.state().config.fxAutoUpdate===false)return;
     const p=this.control.profile,day=shanghaiDay(new Date()),state=p.read<JsonObject>('pricing-auto-update',{});if(state.lastSuccessDay===day||Date.now()-Number(state.attemptedMs||0)<900000)return;
     p.write('pricing-auto-update',{...state,attemptedMs:Date.now(),lastAttemptDay:day});

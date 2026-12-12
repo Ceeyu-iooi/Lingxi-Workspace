@@ -1429,7 +1429,7 @@ export type OfficialFetcher = (url: string, etag?: string) => Promise<{ body: st
  * review instead of silently quoting a stale table.
  */
 export async function collectOfficial(
-  options: { loader?: OfficialFetcher; evidence?: (url: string, body: string) => void; check?: () => void } = {},
+  options: { loader?: OfficialFetcher; evidence?: (url: string, body: string) => void; check?: () => void; tablesOnly?: boolean } = {},
 ) {
   const errors: JsonObject[] = [],
     gaps: JsonObject[] = [],
@@ -1442,7 +1442,7 @@ export async function collectOfficial(
       // The declared URL is the cited page, but a script-rendered page has no
       // table in its HTML; the vendor's Markdown twin does. Try both, in order.
       .flatMap((source) => (source.alternateUrl ? [source.url, source.alternateUrl] : [source.url]))
-      .concat([OFFICIAL_SOURCES.deepseekUpdates.url, OFFICIAL_SOURCES.anthropicPricing.url, OFFICIAL_SOURCES.googlePricing.url, OFFICIAL_SOURCES.qwenPricing.url, OFFICIAL_SOURCES.minimaxPricing.url]);
+      .concat(options.tablesOnly ? [] : [OFFICIAL_SOURCES.deepseekUpdates.url, OFFICIAL_SOURCES.anthropicPricing.url, OFFICIAL_SOURCES.googlePricing.url, OFFICIAL_SOURCES.qwenPricing.url, OFFICIAL_SOURCES.minimaxPricing.url]);
   const read = new Set<string>();
   for (const url of urls) {
     const declared = Object.values(OFFICIAL_SOURCES).find((source) => source.url === url || source.alternateUrl === url)!;

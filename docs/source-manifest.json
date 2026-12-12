@@ -1,5 +1,5 @@
 {
-  "version": "0.1.71",
+  "version": "0.1.72",
   "files": [
     {
       "file": "PRODUCT.md",
@@ -23,7 +23,7 @@
     },
     {
       "file": "TOKEN_ACCOUNTING.md",
-      "sha256": "914381467f9e81053def81b2e0e9f25a7952bbccbfbe4158bb3ee48229975178"
+      "sha256": "9a9251b0d0806786c5bdca425126216a235dd8c63d04e96fae244b4b2fafd6b9"
     },
     {
       "file": "UI_DESIGN.md",
@@ -43,7 +43,7 @@
     },
     {
       "file": "VERSION",
-      "sha256": "5672c133cd7ac65929e3ab42718933f17039e499352f0b533f9977747fd851fe"
+      "sha256": "50ea57c2c3279a1738f2c8849f7fcacc0602de8d6dfaaa30de049021e9f58064"
     },
     {
       "file": "DESIGN.md",
@@ -127,7 +127,7 @@
     },
     {
       "file": "src/server/current-prices.ts",
-      "sha256": "0c5587f9e575b6fea942da505e9314d972cbd69b8a8a03c76f74331abb96d0be"
+      "sha256": "58cfcbce4a48683ae6a765a92b1fd31381bc49de71e6802eee04bdc13131fe1b"
     },
     {
       "file": "src/server/deepseek-authorization.ts",
@@ -167,7 +167,7 @@
     },
     {
       "file": "src/server/main.ts",
-      "sha256": "f215cc9ef3658e34e6dd3ce8c4bc90e34935d9805ad2478d22c79c7c24cfb312"
+      "sha256": "98f4e343c9f67994d0db1dec939fc891e87a5248a6183146161a5dcfc1c63a53"
     },
     {
       "file": "src/server/maintain.ts",
@@ -191,7 +191,7 @@
     },
     {
       "file": "src/server/official-pricing.ts",
-      "sha256": "566cf5f0b55acdf2d5cd3dc2cde5566dba089c379904dc79e3d08dc8fb1da417"
+      "sha256": "f724d5c5f8e42ffcc45544b54005163dc6cef8af987e6bd70be07bea5b24b98b"
     },
     {
       "file": "src/server/package.json",
@@ -211,7 +211,7 @@
     },
     {
       "file": "src/server/pricing.ts",
-      "sha256": "4481007ec16704642a60bc5a1e813f000a5cfdca1c0b66ef85248e6cad0f8c3a"
+      "sha256": "f42dcd17978d827d9c5286196c35189361607a63a1f59bb2deddfed840a2b164"
     },
     {
       "file": "src/server/profile.ts",
@@ -411,7 +411,7 @@
     },
     {
       "file": "frontend/app/current-prices.tsx",
-      "sha256": "a1e6906932aebf2a49b4d4861868e43a5c3d078fa1677dae9162085127d4b5c5"
+      "sha256": "c794a1743b06f5f2d88fce3125f50584d3aca053ffab7d939c8dea4fcebb05c5"
     },
     {
       "file": "frontend/app/design-themes.ts",

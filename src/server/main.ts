@@ -1141,6 +1141,7 @@ export async function startServer(
   app.post('/api/pricing/current',request=>pricing.saveCurrent(body(request)));
   app.post('/api/pricing/current/remove',request=>pricing.removeCurrent(String(body(request).model||''),Number(body(request).version)));
   app.get('/api/pricing/auto-update',()=>valuation.autoStatus());
+  app.post('/api/pricing/current/refresh',()=>pricing.refreshPrices());
   app.post('/api/pricing/auto-update',request=>valuation.setAuto(body(request).enabled));
   app.get("/api/pricing/fx", (request) => pricing.fxSeries(qs(request)));
   // Peak/off-peak is a billing fact, not a chart: the UI shows the vendor's own
@@ -1179,6 +1180,7 @@ export async function startServer(
     const date = body(request).date || new Date().toISOString().slice(0, 10);
     return jobs.start("price-sync", async () => {
       const result=await pricing.sync(date,date,{force:true,catalogDate:date});
+      const prices=await pricing.refreshPrices();Object.assign(result,prices,{errors:[...result.errors,...prices.errors]});
       if(valuation.status('codex').coverage)await pricing.prepareRows('codex');
       return result;
     });
