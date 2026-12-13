@@ -257,7 +257,7 @@ export async function parseCodexFile(file: string) {
       path: file,
       offset: file.toLowerCase().endsWith('.zst') ? Number(stat.size) : readerState.offset,
       state: {
-        scannerVersion: 6,
+        scannerVersion: 7,
         mtime: String(stat.mtimeNs),
         size: Number(stat.size),
         session: state.session,

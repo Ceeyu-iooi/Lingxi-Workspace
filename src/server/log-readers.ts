@@ -185,7 +185,10 @@ export async function* records(
     for(const part of parts){if(!remaining)break;const n=Math.min(remaining,part.length);head.push(part.subarray(0,n));remaining-=n;}
     text=Buffer.concat(head).toString('utf8');
     }
-    const envelope=/^\s*\{\s*"timestamp"\s*:\s*"[0-9T:.+\-Z]+"\s*,\s*"type"\s*:\s*"([^"\\]+)"\s*,\s*"payload"\s*:/.exec(text);
+    // Newer Codex logs put scalar envelope metadata (for example ordinal)
+    // between timestamp and type. Never classify a nested type as the envelope.
+    const scalar='(?:"(?:[^"\\\\]|\\\\.)*"|-?\\d+(?:\\.\\d+)?|true|false|null)';
+    const envelope=new RegExp('^\\s*\\{\\s*(?:"(?:[^"\\\\]|\\\\.)+"\\s*:\\s*'+scalar+'\\s*,\\s*)*?"type"\\s*:\\s*"([^"\\\\]+)"\\s*,\\s*"payload"\\s*:').exec(text);
     if(!envelope)return false;
     if(!['session_meta','turn_context','event_msg','token_usage_record'].includes(envelope[1]))return true;
     if(envelope[1]!=='event_msg')return false;

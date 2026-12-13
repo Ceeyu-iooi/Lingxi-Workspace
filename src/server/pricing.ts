@@ -389,7 +389,7 @@ export class Pricing {
     const rows=review.rates.flatMap(row=>{const source=collected.published.find(table=>table.source.vendor===row.vendor&&table.rows.includes(row))?.source.url;if(!source)return [];return [{model:row.model,provider:row.vendor,currency:row.currency,quote:{input:row.quote.input,output:row.quote.output,cached:row.quote.cached,write:row.vendor==='OpenAI'?null:row.quote.write},source}];});
     const changed=this.current.applyOfficial(rows);
     if(changed.added||changed.updated){this.refreshLookups();this.monitor.responseCache.clear();}
-    const missing=Object.values(OFFICIAL_SOURCES).filter(s=>s.kind==='official_table'&&!collected.published.some(p=>p.source.url===s.url)).map(s=>({source:s.url,error:'官方价格表无法读取，保留现有价格'}));
+    const missing=Object.values(OFFICIAL_SOURCES).filter(s=>s.kind==='official_table'&&!collected.published.some(p=>p.source.url===s.url&&p.rows.some(row=>review.rates.includes(row)))).map(s=>({source:s.url,error:'官方价格表没有可核验的完整价格，保留现有价格'}));
     return {pricesChecked:rows.length,pricesAdded:changed.added,pricesUpdated:changed.updated,errors:missing,gaps:[...collected.gaps,...review.partial],observed:collected.observedAt};
   }
   sync(
@@ -677,7 +677,7 @@ export class ValuationTasks {
   autoStatus(){
     const p=this.control.profile,history=p.read<JsonObject>('pricing-auto-update',{});
     return {enabled:this.control.state().config.fxAutoUpdate!==false,timezone:'Asia/Shanghai',
-      ...history,task:this.status('codex'),pricePolicy:VALUATION_POLICY,
+      ...history,modelPrices:p.read<JsonObject>('model-pricing-auto-update',{}),task:this.status('codex'),pricePolicy:VALUATION_POLICY,
       notice:'按上海日期每天自动获取汇率和可核验的官方模型价格；手动修改的价格保留。'};
   }
   setAuto(enabled:unknown){
@@ -690,7 +690,7 @@ export class ValuationTasks {
     const profile=this.control.profile,priceDay=shanghaiDay(new Date()),priceState=profile.read<JsonObject>('model-pricing-auto-update',{});
     if(this.control.state().config.fxAutoUpdate!==false&&priceState.lastSuccessDay!==priceDay&&Date.now()-Number(priceState.attemptedMs||0)>=900000){
       profile.write('model-pricing-auto-update',{...priceState,attemptedMs:Date.now(),lastAttemptDay:priceDay});
-      void this.pricing.refreshPrices().then(result=>profile.write('model-pricing-auto-update',{lastAttemptDay:priceDay,lastSuccessDay:result.errors.length?priceState.lastSuccessDay:priceDay,attemptedMs:Date.now(),updatedAt:iso(),errors:result.errors})).catch(()=>{});
+      void this.pricing.refreshPrices().then(result=>profile.write('model-pricing-auto-update',{lastAttemptDay:priceDay,lastSuccessDay:result.errors.length?priceState.lastSuccessDay:priceDay,attemptedMs:Date.now(),updatedAt:iso(),errors:result.errors})).catch(()=>profile.write('model-pricing-auto-update',{...priceState,lastAttemptDay:priceDay,attemptedMs:Date.now(),updatedAt:iso(),errors:[{error:'官方模型价格更新失败，保留已有价格'}]}));
     }
     if(this.pricing.refreshing||this.control.state().config.fxAutoUpdate===false)return;
     const p=this.control.profile,day=shanghaiDay(new Date()),state=p.read<JsonObject>('pricing-auto-update',{});if(state.lastSuccessDay===day||Date.now()-Number(state.attemptedMs||0)<900000)return;

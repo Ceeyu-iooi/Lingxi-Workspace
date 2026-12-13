@@ -99,7 +99,7 @@ export class Codex {
         prior &&
         prior.offset === Number(stat.size) &&
         state.mtime === String(stat.mtimeNs) &&
-        state.scannerVersion === 6
+        state.scannerVersion === 7
       )
         continue;
       if (changed.size >= (cursors.size?256:32)) {

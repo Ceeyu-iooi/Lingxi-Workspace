@@ -1,5 +1,5 @@
 {
-  "version": "0.1.72",
+  "version": "0.1.73",
   "files": [
     {
       "file": "PRODUCT.md",
@@ -23,7 +23,7 @@
     },
     {
       "file": "TOKEN_ACCOUNTING.md",
-      "sha256": "9a9251b0d0806786c5bdca425126216a235dd8c63d04e96fae244b4b2fafd6b9"
+      "sha256": "9dfdd856162a435a5640d849d8be8eded0a801ff373fe741c991d9caf0983581"
     },
     {
       "file": "UI_DESIGN.md",
@@ -43,7 +43,7 @@
     },
     {
       "file": "VERSION",
-      "sha256": "50ea57c2c3279a1738f2c8849f7fcacc0602de8d6dfaaa30de049021e9f58064"
+      "sha256": "9f672f40df5c7ceffdcb70addf45defd4f3e1daf582e134f16716b9e9728dbb2"
     },
     {
       "file": "DESIGN.md",
@@ -111,11 +111,11 @@
     },
     {
       "file": "src/server/codex-reader.ts",
-      "sha256": "43e80172977502d0ea2706aec9fac5bfd9450ebe6b1d15e43add77f6175e3bc7"
+      "sha256": "43646857cbd12d1f455ae8d2b13517b067cb96d88604faf1b5a7556268116073"
     },
     {
       "file": "src/server/codex.ts",
-      "sha256": "77626b722e4beb5c98b0d868f929379c7cbbb46843226a4e7ebf7a115a536550"
+      "sha256": "4ec912737aded6de7d3ca8be11fb72d191da4ab2633bb35ddd693eb655d373fe"
     },
     {
       "file": "src/server/compressed-text.ts",
@@ -163,7 +163,7 @@
     },
     {
       "file": "src/server/log-readers.ts",
-      "sha256": "bafc2ea7d924245ae45298c28e245becba0768a3c60598f982890cfaf72d00f3"
+      "sha256": "3a6922db9e0e1cb661123e0e9bc7c282c1032425abcdb3b31891576cf519c3e9"
     },
     {
       "file": "src/server/main.ts",
@@ -211,7 +211,7 @@
     },
     {
       "file": "src/server/pricing.ts",
-      "sha256": "f42dcd17978d827d9c5286196c35189361607a63a1f59bb2deddfed840a2b164"
+      "sha256": "37a2079ea818c0d1e32f4ed4e2a09e2c0f41b13c704e8bb40634ddaeb9c207fd"
     },
     {
       "file": "src/server/profile.ts",
