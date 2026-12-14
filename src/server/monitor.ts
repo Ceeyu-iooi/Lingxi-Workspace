@@ -153,10 +153,25 @@ export class Monitor {
   cachedValuation?: (rows:JsonObject[],currency:string)=>JsonObject[];
   readonly responseCache = new ResponseCache();
   private datasets = new Map<string, Dataset>();
+  private datasetRevision = "";
+  private rememberDataset(key:string, dataset:Dataset) {
+    // Rows vary significantly in size. Keep at most a small collection of
+    // current-revision summaries, never sixteen full copies of large profiles.
+    if (dataset.rows.length > 12000) return;
+    this.datasets.set(key, dataset);
+    let rows = 0;
+    for (const item of this.datasets.values()) rows += item.rows.length;
+    while (this.datasets.size > 16 || rows > 12000) {
+      const first = this.datasets.keys().next().value!;
+      rows -= this.datasets.get(first)!.rows.length;
+      this.datasets.delete(first);
+    }
+  }
   private cube?:UsageCube;
   refreshSnapshots(){this.datasets.clear();this.responseCache.clear();}
   invalidateDerived(){this.cube?.invalidate();this.datasets.clear();this.responseCache.clear();}
   private get usageCube(){return this.cube||(this.cube=new UsageCube(this.profile));}
+  details(params:JsonObject){return this.usageCube.details(params);}
   readonly activity:UsageActivity;
   constructor(profile: ProfileStore) {
     this.profile = profile;
@@ -271,8 +286,8 @@ export class Monitor {
     );
   }
   /**
-   * The event-level dataset backing `/api/usage`, exposed so session aggregation resolves
-   * sessions through the exact same filter rules instead of a second query path.
+   * Event-level dataset for callers requiring random access. HTTP hourly and session
+   * aggregation use the same filters with cursor projections via details().
    * `usageCube.rows` is day-aggregated and has no session identity, so read raw events.
    *
    * `period=all` and `period=recent-year` need the earliest recorded day; `dateRange`
@@ -325,6 +340,11 @@ export class Monitor {
           !r.id.startsWith("codex:v4:")
         ),
     );
+    const revision = canonical([this.profile.owner, version, this.priceVersion?.() || 0]);
+    if (this.datasetRevision !== revision) {
+      this.datasets.clear();
+      this.datasetRevision = revision;
+    }
     const datasetKey = canonical([
       this.profile.owner,
       version,
@@ -347,9 +367,7 @@ export class Monitor {
         params.range_earliest,
       );
       if (!rowsOverride && !rolling) {
-        this.datasets.set(datasetKey, dataset);
-        while (this.datasets.size > 16)
-          this.datasets.delete(this.datasets.keys().next().value!);
+        this.rememberDataset(datasetKey, dataset);
       }
     }
     stage('dataset');
@@ -375,7 +393,7 @@ export class Monitor {
         valued.forEach((row,index)=>{row._usd={cost:usd[index]?.cost,unknown:usd[index]?.cost==null?1:0,requests:1};});
       }
       let valuedDataset=!rowsOverride&&!rolling?this.datasets.get(valuedKey):undefined;
-      if(!valuedDataset){valuedDataset=new Dataset(valued,currency,params.range_earliest);if(!rowsOverride&&!rolling){this.datasets.set(valuedKey,valuedDataset);while(this.datasets.size>16)this.datasets.delete(this.datasets.keys().next().value!);}}
+      if(!valuedDataset){valuedDataset=new Dataset(valued,currency,params.range_earliest);if(!rowsOverride&&!rolling){this.rememberDataset(valuedKey,valuedDataset);}}
       data.valuation = {
         ...valuedDataset.snapshot(
           params,

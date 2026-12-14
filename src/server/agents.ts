@@ -18,13 +18,14 @@ import {
 import { hash, parseExact, uid, type JsonObject } from "./profile.ts";
 import { records, listFiles } from "./log-readers.ts";
 import { isExtraAgent, type ExtraAgentSource } from "../shared/local-agent-sources.ts";
+import { initSkillCalls, saveSkillCalls, type observations } from "./skill-calls.ts";
 import { readLocalAgent } from "./local-agent-readers.ts";
 
 type ReadState = [string, JsonObject];
 export class Agents {
   private tasks = new Map<string, Promise<JsonObject>>();
   constructor(readonly monitor: Monitor,private allowed=(source:string)=>true) {
-    if(monitor)this.reconcileZcode();
+    if(monitor){this.reconcileZcode();initSkillCalls(monitor.profile);}
   }
   private reconcileZcode() {
     const p=this.monitor.profile;
@@ -39,7 +40,7 @@ export class Agents {
       p.write('zcode-accounting-policy',{version:19,excludedLogs:logs.length});
     });
   }
-  private store(source: string, items: JsonObject[], reads: ReadState[]) {
+  private store(source: string, items: JsonObject[], reads: ReadState[], calls: ReturnType<typeof observations>[] = []) {
     if(!this.allowed(source))throw Error('日志监测已停止');
     const p = this.monitor.profile,
       db = p.db,
@@ -126,6 +127,7 @@ export class Agents {
           if (!old) imported += added;
         }
       }
+      saveSkillCalls(p, calls);
       for (const [path, state] of reads)
         db.prepare("INSERT OR REPLACE INTO agent_reads VALUES(?,?,?,?)").run(
           owner,
@@ -201,16 +203,19 @@ export class Agents {
     const reads: ReadState[] = [];
     const items: JsonObject[] = [];
     const errors: JsonObject[] = [];
+    const calls: ReturnType<typeof observations>[] = [];
+    const readerVersion = source === "claude" ? "local-v5-skills-1" : "local-v5";
     let pending = 0, scanned = 0;
     for (const file of files) {
       if (!this.allowed(source)) throw Error("日志监测已停止");
       const version = signature(file), prior = known.get(file);
-      if (prior?.readerVersion === 'local-v5' && prior?.signature === version && (!prior.error || Date.now() - Number(prior.checkedAt) < 300000)) continue;
+      if (prior?.readerVersion === readerVersion && prior?.signature === version && (!prior.error || Date.now() - Number(prior.checkedAt) < 300000)) continue;
       if (reads.length >= 32) { pending++; continue; }
-      const state: JsonObject = { signature: version, checkedAt: Date.now(), readerVersion:"local-v5" };
+      const state: JsonObject = { signature: version, checkedAt: Date.now(), readerVersion };
       try {
         const result = await readLocalAgent(source, file);
         if (signature(file) !== version) throw Error("文件仍在写入，下次重试");
+        if (result.skillCalls) calls.push(result.skillCalls);
         items.push(...result.records);
         state.origin = result.records.length ? origin : prior?.origin;
         scanned++;
@@ -223,7 +228,7 @@ export class Agents {
     }
     if (!files.length) throw Error("目录中未发现支持的用量文件");
     if (profile.owner !== owner) throw Error("Profile 已切换");
-    return { files:files.length, scanned, attempted:reads.length, ...this.store(source, items, reads),
+    return { files:files.length, scanned, attempted:reads.length, ...this.store(source, items, reads, calls),
       errors, pending, truncated:pending > 0, syncedAt:iso() };
   }
   async parseDSH(file: string, metadata?: JsonObject) {

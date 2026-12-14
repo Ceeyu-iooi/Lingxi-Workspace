@@ -78,16 +78,26 @@ function rows(root: HTMLElement, scrolling = false, _keepVisible = false) {
   return () => { animation.cancel(); preferences.disconnect(); media.removeEventListener('change', stop); };
 }
 
-/** Keep a single highlight behind the live, reorderable controls. CSS offsets
- * remain in the rail's coordinates at every page zoom and scroll position. */
+/** Keep a single highlight behind live controls. Measurements are in the
+ * offset parent's coordinates, so browser zoom and horizontal scroll cancel. */
 function navigationRail(track: HTMLElement, vertical = false) {
   const selector = vertical ? '.nav-item.on' : '[role="tab"][aria-selected="true"]';
+  const moduleTabs = track.classList.contains('module-rail');
+  const tabs = () => Array.from(track.querySelectorAll<HTMLButtonElement>(
+    ':scope > button[role="tab"]:not([disabled],[hidden],[aria-disabled=true])'
+  ));
   let previous: HTMLElement | null = null;
   const align = () => {
     const selected = track.querySelector<HTMLElement>(selector);
     if (vertical && selected !== previous) {
       previous?.removeAttribute('aria-current');
       selected?.setAttribute('aria-current', 'page');
+    }
+    if (moduleTabs) {
+      for (const tab of track.querySelectorAll<HTMLButtonElement>(':scope > button[role="tab"]')) {
+        const index = tab === selected && !tab.matches('[disabled],[hidden],[aria-disabled=true]') ? '0' : '-1';
+        if (tab.getAttribute('tabindex') !== index) tab.setAttribute('tabindex',index);
+      }
     }
     const changed = selected !== previous;
     previous = selected;
@@ -103,28 +113,76 @@ function navigationRail(track: HTMLElement, vertical = false) {
     const inset = vertical ? 0 : 4;
     const delta = start < scroll + inset ? start - scroll - inset
       : Math.max(0, start + size + inset - scroll - viewport);
-    track.style.setProperty('--rail-x', x + 'px');
-    track.style.setProperty('--rail-y', y + 'px');
-    track.style.setProperty('--rail-w', width + 'px');
-    track.style.setProperty('--rail-h', height + 'px');
     const mounted = track.hasAttribute('data-rail');
-    track.dataset.rail = vertical ? 'side' : 'tabs';
+    for (const [key, value] of Object.entries({x, y, w: width, h: height})) {
+      if (track.style.getPropertyValue('--rail-' + key) !== value + 'px')
+        track.style.setProperty('--rail-' + key, value + 'px');
+    }
+    if (!mounted) track.dataset.rail = vertical ? 'side' : 'tabs';
     if (delta) track.scrollBy({
       left: vertical ? 0 : delta, top: vertical ? delta : 0,
       behavior: changed && mounted && !quiet() ? 'smooth' : 'instant',
     });
   };
+  const navigate = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const options = tabs();
+    const index = options.indexOf(event.target as HTMLButtonElement);
+    if (index < 0) return;
+    const offset = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+    const next = event.key === 'Home' ? options[0] : event.key === 'End' ? options.at(-1)
+      : offset ? options[(index + offset + options.length) % options.length] : undefined;
+    if (!next) return;
+    event.preventDefault();
+    next.focus({preventScroll:true});
+    const route = location.hash;
+    next.click();
+    // A module may synchronously replace its controls to load the chosen view.
+    // Keep keyboard navigation inside the same rail, never on another route.
+    if (!next.isConnected && document.activeElement === document.body && location.hash === route) {
+      const name = track.getAttribute('aria-label');
+      const replacement = track.isConnected ? track : name &&
+        Array.from(document.querySelectorAll<HTMLElement>('#main .module-rail')).find(rail => rail.getAttribute('aria-label') === name);
+      if (replacement) replacement.querySelector<HTMLElement>(selector)?.focus({preventScroll:true});
+    }
+  };
+  if (moduleTabs) track.addEventListener('keydown', navigate);
   const resize = new ResizeObserver(align);
   resize.observe(track);
   for (const item of track.children) resize.observe(item);
-  const state = new MutationObserver(align);
+  const state = new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type !== 'childList' || record.target !== track) continue;
+      for (const item of record.removedNodes) if (item instanceof Element) resize.unobserve(item);
+      for (const item of record.addedNodes) if (item instanceof Element) resize.observe(item);
+    }
+    align();
+  });
   state.observe(track, {
     childList: true, subtree: true, attributes: true,
-    attributeFilter: [vertical ? 'class' : 'aria-selected'],
+    attributeFilter: [vertical ? 'class' : 'aria-selected', 'hidden', 'disabled', 'aria-disabled'],
   });
   align();
-  return () => { resize.disconnect(); state.disconnect(); };
+  return () => {
+    resize.disconnect();
+    state.disconnect();
+    track.removeEventListener('keydown', navigate);
+  };
 }
 
-(window as any).WorkbenchMotion = {rows,quiet,navigationRail,closeNow(dialog: HTMLDialogElement){(dialog as any)._skipMotion=true;nativeClose.call(dialog);delete (dialog as any)._skipMotion;}};
+// The workspace header already observes live page replacements. Reuse its
+// lifecycle instead of retaining one document-wide observer per subpage.
+const liveRails = new Map<HTMLElement, () => void>();
+function syncModuleRails(main: HTMLElement) {
+  for (const [rail, stop] of liveRails) {
+    if (main.contains(rail) && rail.classList.contains('module-rail')) continue;
+    stop();
+    liveRails.delete(rail);
+  }
+  for (const track of main.querySelectorAll<HTMLElement>('.module-rail')) {
+    if (!liveRails.has(track)) liveRails.set(track, navigationRail(track));
+  }
+}
+
+(window as any).WorkbenchMotion = {rows,quiet,navigationRail,syncModuleRails,closeNow(dialog: HTMLDialogElement){(dialog as any)._skipMotion=true;nativeClose.call(dialog);delete (dialog as any)._skipMotion;}};
 export { rows, quiet };

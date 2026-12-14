@@ -2,8 +2,11 @@ import { ExactSum } from './exact-sum.ts';
 import {compactEventProjection} from './usage-storage.ts';
 import { type ProfileStore, type JsonObject, encode, parseExact } from './profile.ts';
 import {usageView, TOKEN_BASIS} from '../shared/usage-metrics.ts';
-import { FIELDS, addDays } from './usage-summary.ts';
+import { FIELDS, addDays, dateRange, shanghaiDay } from './usage-summary.ts';
 import { isLocalAgent, localAgentIds } from '../shared/local-agent-sources.ts';
+// Stored UTC timestamps use six fractional digits or no fraction at whole
+// seconds. ISO's millisecond + Z spelling sorts *after* records on the boundary.
+const rollingStart = () => new Date(Date.now()-86400000).toISOString().replace('.000Z','+00:00').replace('Z','000+00:00');
 /** Incremental daily summaries; raw events and their evidence remain authoritative. */
 export class UsageCube {
  constructor(private profile:ProfileStore){
@@ -45,12 +48,11 @@ export class UsageCube {
   const where=['owner=?','at>=?','at<?',"source NOT IN ('codex-cumulative','unverified')","NOT(source='codex' AND id LIKE 'codex:%' AND id NOT LIKE 'codex:v4:%')"],args:any[]=[this.profile.owner,addDays(range.start,-1)+'T16:00:00',range.end+'T16:00:00'];
   if(isLocalAgent(params.scope)){where.push('source=?');args.push(params.scope);}else if(params.scope==='overview'){where.push('source IN ('+localAgentIds.map(()=>'?').join(',')+')');args.push(...localAgentIds);}
   else if(params.scope==='api'){where.push('source NOT IN ('+localAgentIds.map(()=>'?').join(',')+')');args.push(...localAgentIds);}for(const key of ['source','provider','project','connection_id'])if(params[key]){where.push(key+'=?');args.push(params[key]);}const models=params.models|| (params.model?[params.model]:[]);if(models.length){where.push('model IN ('+models.map(()=>'?').join(',')+')');args.push(...models);}
-  if(params.period==='24h'){where.push('at>=?');args.push(new Date(Date.now()-86400000).toISOString());}
+  if(params.period==='24h'){where.push('at>=?');args.push(rollingStart());}
   return {where,args};
  }
- sessionCounts(params:JsonObject,range:{start:string;end:string}){
-  if(this.profile.db.usageStorage){
-   const db=this.profile.db,where=['owner=(SELECT k FROM usage_strings WHERE value=?)','at>=?','at<?'],args:any[]=[this.profile.owner,addDays(range.start,-1)+'T16:00:00',range.end+'T16:00:00'];
+ private compactSelection(params:JsonObject,range:{start:string;end:string}){
+   const where=['owner=(SELECT k FROM usage_strings WHERE value=?)','at>=?','at<?'],args:any[]=[this.profile.owner,addDays(range.start,-1)+'T16:00:00',range.end+'T16:00:00'];
    const source=(values:readonly string[],exclude=false)=>{where.push('source '+(exclude?'NOT IN':'IN')+' (SELECT k FROM usage_strings WHERE value IN ('+values.map(()=>'?').join(',')+'))');args.push(...values);};
    source(['codex-cumulative','unverified'],true);
    // Known packed v4 prefixes need no JS identity decoder. Generic/legacy IDs
@@ -60,17 +62,73 @@ export class UsageCube {
    if(isLocalAgent(params.scope))source([params.scope]);else if(params.scope==='overview')source(localAgentIds);else if(params.scope==='api')source(localAgentIds,true);
    for(const key of ['source','provider','project','connection_id'])if(params[key]){where.push(key+'=(SELECT k FROM usage_strings WHERE value=?)');args.push(params[key]);}
    const models=params.models||(params.model?[params.model]:[]);if(models.length){where.push('model IN (SELECT k FROM usage_strings WHERE value IN ('+models.map(()=>'?').join(',')+'))');args.push(...models);}
-   if(params.period==='24h'){where.push('at>=?');args.push(new Date(Date.now()-86400000).toISOString());}
+   if(params.period==='24h'){where.push('at>=?');args.push(rollingStart());}
+   return {where,args};
+ }
+
+ /** A cursor for the two detail aggregators. Keep the shared selection, not
+  * several copies of the matching event history. Project ancestry needs only
+  * the narrow identity projection; charges use hot, clean valuations only. */
+ details(params:JsonObject) {
+  const db=this.profile.db;
+  const selection=(range:{start:string;end:string})=>db.usageStorage
+    ? this.compactSelection(params,range) : this.selection(params,range);
+  const table=db.usageStorage?'compact_events':'events';
+  let earliest: string | undefined;
+  if (params.period==='all') {
+   const {where,args}=selection({start:'2000-01-01',end:shanghaiDay(new Date())});
+   const first=db.prepare('SELECT min(at) AS at FROM '+table+' WHERE '+where.join(' AND ')).get(...args)?.at;
+   if (first) earliest=shanghaiDay(first);
+  }
+  const [start,end]=dateRange(30,params,earliest);
+  const {where,args}=selection({start,end});
+  const text=(key:string)=>db.usageStorage
+    ? '(SELECT value FROM usage_strings WHERE k=compact_events.'+key+') AS '+key : key;
+
+  function* rows(kind:'hourly'|'sessions'|'projects',currency?:string):Generator<JsonObject> {
+   const fields=['at'];
+   if (kind!=='hourly') fields.push(...['source','session','project'].map(text));
+   if (kind==='sessions') fields.push(...['agent','provider','model','status'].map(text),'input','output','cached','reasoning');
+   if (kind!=='projects') {
+    fields.push('total');
+    if (currency==='USD'||currency==='CNY') {
+     if (db.usageStorage) {
+      fields.push(`(SELECT lingxi_decimal(v.${currency.toLowerCase()}_cost) FROM compact_valuations v
+       WHERE v.owner=compact_events.owner AND v.id=compact_events.id
+       AND NOT EXISTS (SELECT 1 FROM compact_valuation_dirty d WHERE d.owner=v.owner AND d.id=v.id)) AS cost`);
+     } else {
+      fields.push(`(SELECT v.result FROM radar_values v WHERE v.owner=events.owner AND v.id=events.id
+       AND v.currency='${currency}' AND NOT EXISTS (SELECT 1 FROM valuation_dirty d WHERE d.owner=v.owner AND d.id=v.id)) AS valuation`);
+     }
+    } else fields.push('cost',text('currency'));
+   }
+   const sql='SELECT '+fields.join(',')+' FROM '+table+' WHERE '+where.join(' AND ')+' ORDER BY at DESC';
+   for (const row of db.prepare(sql).iterate(...args)) {
+    if (kind!=='hourly') row.local_date=shanghaiDay(row.at);
+    if (kind!=='projects'&&(currency==='USD'||currency==='CNY')) {
+     row.currency=currency;
+     if (!db.usageStorage) row.cost=row.valuation?parseExact(row.valuation)?.cost??null:null;
+    }
+    yield row;
+   }
+  }
+  return {range:{start,end},rows};
+ }
+ sessionCounts(params:JsonObject,range:{start:string;end:string}){
+  if(this.profile.db.usageStorage){
+   const db=this.profile.db,{where,args}=this.compactSelection(params,range);
    const empty=db.prepare("SELECT k FROM usage_strings WHERE value=''").get()?.k;let sessions=0,unknownSessions=0;
-   for(const row of db.prepare('SELECT source,session,COUNT(*) AS n FROM compact_events WHERE '+where.join(' AND ')+' GROUP BY source,session').all(...args) as JsonObject[]){if(row.session!=null&&row.session!==empty)sessions++;else unknownSessions+=Number(row.n);}
+   for(const row of db.prepare('SELECT source,session,COUNT(*) AS n FROM compact_events WHERE '+where.join(' AND ')+' GROUP BY source,session').iterate(...args)){if(row.session!=null&&row.session!==empty)sessions++;else unknownSessions+=Number(row.n);}
    return {sessions,unknownSessions};
   }
   const {where,args}=this.selection(params,range);let sessions=0,unknownSessions=0;
-  for(const row of this.profile.db.prepare('SELECT source,session,COUNT(*) AS n FROM events WHERE '+where.join(' AND ')+' GROUP BY source,session').all(...args) as JsonObject[]){if(row.session)sessions++;else unknownSessions+=Number(row.n);}
+  for(const row of this.profile.db.prepare('SELECT source,session,COUNT(*) AS n FROM events WHERE '+where.join(' AND ')+' GROUP BY source,session').iterate(...args)){if(row.session)sessions++;else unknownSessions+=Number(row.n);}
   return {sessions,unknownSessions};
  }
  recent(params:JsonObject,range:{start:string;end:string}):JsonObject[]{
   const {where,args}=this.selection(params,range);
-  return this.profile.db.prepare('SELECT * FROM events WHERE '+where.join(' AND ')+' ORDER BY at DESC'+(params.include_all?'':' LIMIT 100')).safeIntegers().all(...args).map((row:JsonObject)=>Object.fromEntries(Object.entries(row).filter(([key])=>key!=='owner').map(([key,value])=>[key,typeof value==='bigint'&&value<=BigInt(Number.MAX_SAFE_INTEGER)?Number(value):value]))).map(usageView);
+  const query=this.profile.db.prepare('SELECT * FROM events WHERE '+where.join(' AND ')+' ORDER BY at DESC'+(params.include_all?'':' LIMIT 100'));
+  // The SQLite adapter already preserves unsafe integers as bigint.
+  return Array.from(query.iterate(...args),({owner,...row})=>usageView(row));
  }
 }

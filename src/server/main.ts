@@ -1,12 +1,11 @@
 import {hourlyUsage} from "./hourly-activity.ts";
-import {Dataset} from './usage-summary.ts';
-import {sourceUsage} from '../shared/usage-metrics.ts';
-import {addDays,shanghaiDay,dateRange} from './usage-summary.ts';
+import {addDays,shanghaiDay} from './usage-summary.ts';
 import {isLocalAgent, isExtraAgent, extraAgentIds, localAgentIds} from "../shared/local-agent-sources.ts";
 import Fastify from "fastify";
 import {RuntimeResources} from "./runtime-resources.ts";
 import {AgentScheduler} from "./agent-scheduler.ts";
-import {timingSafeEqual} from "node:crypto";
+import {createBrotliDecompress,createGunzip} from 'node:zlib';
+import {createHash,timingSafeEqual} from "node:crypto";
 import { WebUpdates } from "./web-updates.ts";
 import { CodexLogin } from "./codex-login.ts";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
@@ -27,6 +26,7 @@ import { Business, taskTime } from "./business.ts";
 import { Control, Jobs } from "./control.ts";
 import { ProfileBackups } from "./backups.ts";
 import { Prompts, Conflict, renderTemplate, plain } from "./prompts.ts";
+import { skillCallSummary } from "./skill-calls.ts";
 import { Skills } from "./skills.ts";
 import { Market } from "./market.ts";
 import { parseBill, parseNotification } from "./parsers.ts";
@@ -34,7 +34,7 @@ import { analyzeTask } from "./text-agent.ts";
 import { Monitor, iso } from "./monitor.ts";
 import { GitTimeline } from "./git-timeline.ts";
 import { skillCategory } from "../shared/skill-presentation.ts";
-import { sessionUsage } from "./session-usage.ts";
+import { aggregateSessions } from "./session-usage.ts";
 import { sessionMetadata } from "./session-titles.ts";
 import { Codex } from "./codex.ts";
 import { Agents } from "./agents.ts";
@@ -696,6 +696,11 @@ export async function startServer(
       if (!local(request))
         throw new Error("技能管理中台仅允许本机实例写入");
     };
+  app.get("/api/skill-manager/calls", (request,reply) => {
+    if (!local(request)) return reply.code(403).send({error:"技能调用统计仅允许本机实例访问"});
+    reply.header("Cache-Control","private, no-store");
+    return skillCallSummary(profile, qs(request), control.state().config.claudeEnabled === true, scheduler.state().claude);
+  });
   app.get("/api/skill-manager/overview", (request) => {
     if (!local(request)) throw new Error("技能管理中台仅允许本机实例访问");
     return skillManager().overview();
@@ -1320,8 +1325,9 @@ export async function startServer(
   app.get('/api/usage/hourly',(request)=>{
     const params=qs(request),scope=params.scope||'overview';if(!isLocalAgent(scope)&&scope!=='overview')throw Error('分时活跃仅支持本机工具');
     const key='hourly:'+JSON.stringify([monitor.version(),pricing.version(),params,shanghaiDay(new Date()),params.period==='24h'?Math.floor(Date.now()/60000):null]);const cached=monitor.responseCache.get(key);if(cached)return cached;
-    const data=monitor.dataset(scope,params),earliest=data.rows.reduce((day,row)=>row.local_date<day?row.local_date:day,shanghaiDay(new Date())),[start,end]=dateRange(30,params,earliest),range={start,end},currency=['USD','CNY'].includes(params.value_currency)?params.value_currency:'CNY';
-    const rows=pricing.cachedRows(data.rows.filter(row=>row.local_date>=start&&row.local_date<=end&&(params.period!=='24h'||Date.parse(row.at)>=Date.now()-86400000)).map(sourceUsage),currency),durations=monitor.activity.hourly({...params,scope},range,monitor.version());
+    const {rows:events,range}=monitor.details({...params,scope});
+    const currency=['USD','CNY'].includes(params.value_currency)?params.value_currency:'CNY';
+    const rows=events('hourly',currency),durations=monitor.activity.hourly({...params,scope},range,monitor.version());
     const result={range,currency,timezone:'Asia/Shanghai',cells:hourlyUsage(rows).map((row,index)=>({...row,...durations[index]})),dataVersion:monitor.version(),priceVersion:pricing.version()};monitor.responseCache.put(key,result);return result;
   });
   app.get("/api/usage/sessions", (request, reply) => {
@@ -1337,7 +1343,6 @@ export async function startServer(
       throw new Error("官方账户没有会话明细，请选择本机日志");
     const config = control.state().config;
     const pub = control.public();
-    const root = config[scope + "Path"] || pub[scope === "codex" ? "defaultCodexPath" : scope === "dsh" ? "defaultDshPath" : "defaultZcodePath"];
     const workbenchTree = params.project_tree === "workbench";
     const projectTree = params.project_tree === "1" || workbenchTree;
     const bridgeAccess = desktopBridge(request);
@@ -1346,13 +1351,22 @@ export async function startServer(
     const titleAccess = bridgeAccess || (workbenchTree && local(request));
     const titleSources=scope==='overview'?localAgentIds:[scope],titlesBySource=new Map<string,ReturnType<typeof sessionMetadata>>();
     if(projectTree&&titleAccess)for(const source of titleSources){if(config[source+'Enabled']!==true)continue;const sourceRoot=config[source+'Path']||pub[source==='codex'?'defaultCodexPath':source==='dsh'?'defaultDshPath':'defaultZcodePath'];titlesBySource.set(source,sessionMetadata(profile,source,sourceRoot));}
-    const titles=titlesBySource.size?[...titlesBySource].map(([source,entries])=>[source,[...entries]]):undefined;
-    const cacheKey='sessions:'+JSON.stringify([monitor.version(),pricing.version(),params,shanghaiDay(new Date()),params.period==='24h'?Math.floor(Date.now()/60000):null,titleAccess,titles?[...titles]:null]);
+    // Metadata may contain thousands of titles. Keep only a digest in the
+    // cache key instead of retaining the entire title index with each result.
+    const digest=createHash('sha256');
+    let hasParents=false;
+    for(const [source,entries] of titlesBySource)for(const [session,value] of entries){
+      digest.update(JSON.stringify([source,session,value]));
+      if(value.parent)hasParents=true;
+    }
+    const cacheKey='sessions:'+JSON.stringify([monitor.version(),pricing.version(),params,shanghaiDay(new Date()),params.period==='24h'?Math.floor(Date.now()/60000):null,titleAccess,digest.digest('hex')]);
     const cached=monitor.responseCache.get(cacheKey);if(cached)return cached;
-    const dataset=monitor.dataset(scope,params);
-    const currency=params.value_currency;
-    const selectedDataset=['CNY','USD'].includes(currency)?new Dataset(pricing.cachedRows(dataset.rows.map(sourceUsage),currency),currency):dataset;
-    const result = sessionUsage(selectedDataset, {
+    const {rows,range}=monitor.details({...params,scope});
+    const currency=['CNY','USD'].includes(params.value_currency)?params.value_currency:undefined;
+    const result = aggregateSessions(rows('sessions',currency), {
+      range:[range.start,range.end],
+      currency:params.cost_currency||currency||'CNY',
+      projectRows:projectTree?(hasParents?rows('projects'):[]):undefined,
       scope,
       params,
       limit: params.limit,
@@ -1410,7 +1424,22 @@ export async function startServer(
       .type(mime[extname(file)] || "application/octet-stream")
       .send(createReadStream(file));
   };
-  app.get('/licenses/chromium',(_request,reply)=>{const file=join(assets,'chromium-licenses.html.gz');if(!existsSync(file))return reply.code(404).send({error:'此版本未打包 Chromium 运行时'});return reply.header('Content-Encoding','gzip').type('text/html; charset=utf-8').send(readFileSync(file));});
+  app.get('/licenses/chromium',(request,reply)=>{
+    // Stream the full notice. Older payloads use gzip. A client without br
+    // support receives the decoded document, not a compressed binary download.
+    const base=join(assets,'chromium-licenses.html');
+    const brotli=existsSync(base+'.br');
+    const file=base+(brotli?'.br':'.gz'),encoding=brotli?'br':'gzip';
+    if(!existsSync(file))return reply.code(404).send({error:'此版本未打包 Chromium 运行时'});
+    reply.header('Vary','Accept-Encoding').type('text/html; charset=utf-8');
+    const accepted=String(request.headers['accept-encoding']||'').split(',').some(entry=>entry.trim().toLowerCase()===encoding);
+    const stream=createReadStream(file);
+    if(accepted)return reply.header('Content-Encoding',encoding).send(stream);
+    const decode=brotli?createBrotliDecompress():createGunzip();
+    stream.once('error',error=>decode.destroy(error));
+    decode.once('close',()=>stream.destroy());
+    return reply.send(stream.pipe(decode));
+  });
   app.get("/", staticFile);
   app.get("/*", staticFile);
   // 本地来源计价：每次启动先补一遍，之后只在用量版本变化或每 10 分钟兜底时再扫，

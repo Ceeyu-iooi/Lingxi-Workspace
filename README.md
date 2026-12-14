@@ -16,12 +16,19 @@
 
 ## 界面一览
 
-点击模块标题展开配图。所有截图都使用演示数据。
+总览的「工作台」汇集近期待办、用量与收支，「数据洞察」查看活动热力和项目进度。点击下方模块标题展开配图；截图均为演示数据。
+
+<details>
+<summary><b>00｜总览的数据洞察</b></summary>
+
+[![包含活跃时段热力、项目进度、近期任务变化与任务状态的总览](docs/images/workbench/overview-insight.webp)](docs/images/workbench/overview-insight.webp)
+
+</details>
 
 <details>
 <summary><b>01｜项目与待办</b></summary>
 
-甘特图看排期，列表看完成状态和截止日；两种视图使用同一份待办。
+用副导航在甘特图和待办列表之间切换：前者看排期，后者核对状态和截止日。两种视图使用同一份待办。
 
 [![项目与待办的甘特图，含项目目录和跨日安排](docs/images/workbench/planning.webp)](docs/images/workbench/planning.webp)
 
@@ -32,18 +39,20 @@
 <details>
 <summary><b>02｜AI 用量</b></summary>
 
-按 Agent、模型或工作区查看 Token 汇总、活动趋势和请求记录。
+按 Agent、模型或工作区查看 Token 汇总、趋势和请求记录；展开工作区和会话可核对各模型用量。
 
 [![按 Agent 汇总的请求与 Token 指标](docs/images/workbench/usage.webp)](docs/images/workbench/usage.webp)
 
-[![每日 Token 曲线与模型用量占比](docs/images/workbench/usage-trend.webp)](docs/images/workbench/usage-trend.webp)
+[![每日 Token 趋势](docs/images/workbench/usage-trend.webp)](docs/images/workbench/usage-trend.webp)
+
+[![展开的工作区、会话与模型用量](docs/images/workbench/usage-sessions.webp)](docs/images/workbench/usage-sessions.webp)
 
 </details>
 
 <details>
 <summary><b>03｜记账</b></summary>
 
-看当月收支和净结余，按分类核对资金去向与交易明细。
+在收支分析里看趋势与资金去向，在交易明细里按分类、时间和金额核对。
 
 [![当月收支、净结余及收支曲线](docs/images/workbench/finance.webp)](docs/images/workbench/finance.webp)
 
@@ -54,11 +63,15 @@
 <details>
 <summary><b>04｜提示词与技能</b></summary>
 
-按分类管理提示词；技能库索引本机已登记的 Agent 目录，不执行说明或脚本。
+按分类管理提示词，在预览中阅读格式化正文。技能库索引本机已登记的目录，不执行说明或脚本。启用 Claude Code 日志采集后，「调用统计」只统计日志中明确记录的 Skill 调用，不读取技能文件次数，也不把对话提及当作调用。暂不支持其他 Agent 的调用统计。
 
 [![带分类和标签的 Markdown 提示词库](docs/images/workbench/prompts.webp)](docs/images/workbench/prompts.webp)
 
+[![提示词的 Markdown 预览](docs/images/workbench/prompt-preview.webp)](docs/images/workbench/prompt-preview.webp)
+
 [![展示不同 Agent 来源和中文说明的技能卡片](docs/images/workbench/skills.webp)](docs/images/workbench/skills.webp)
+
+[![本机 Claude Code 技能调用日历与排行](docs/images/workbench/skill-calls.webp)](docs/images/workbench/skill-calls.webp)
 
 </details>
 

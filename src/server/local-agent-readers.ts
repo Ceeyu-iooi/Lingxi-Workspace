@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { ExtraAgentSource } from "../shared/local-agent-sources.ts";
 import { addCount, canonical, integer, iso, normalizeTokens } from "./monitor.ts";
 import { hash, parseExact, type JsonObject } from "./profile.ts";
+import { observeSkillCalls, observations } from "./skill-calls.ts";
 import { records } from "./log-readers.ts";
 
 const text = (value: unknown) => typeof value === "string" ? value.trim().slice(0, 512) : "";
@@ -12,6 +13,7 @@ const sum = (...values: unknown[]) => values.every(value => value != null)
   ? addCount(...values.map(exact)) : null;
 
 export async function readLocalAgent(source: ExtraAgentSource, file: string) {
+  const skillCalls = source === "claude" ? observations() : undefined;
   const found = new Map<string, JsonObject>();
   const conflict = new Set<string>();
   const conflictingUsage = new Map<string, JsonObject[]>();
@@ -69,6 +71,7 @@ export async function readLocalAgent(source: ExtraAgentSource, file: string) {
   const consume = (row: JsonObject) => {
     if (!row || typeof row !== "object") return;
     if (source === "claude") {
+      if (skillCalls) observeSkillCalls(row,skillCalls);
       const m = row.message;
       if (row.type !== "assistant" || !m?.usage || m.model === "<synthetic>") return;
       const u = m.usage;
@@ -131,6 +134,7 @@ export async function readLocalAgent(source: ExtraAgentSource, file: string) {
     for await (const row of records(file, { maxBytes: 256 * 1024 * 1024 })) consume(row);
   }
   return {
+    skillCalls,
     records: [...found.values()].map(row => conflict.has(row.id) ? {...row,reason:"conflicting_evidence",evidence:{...row.evidence,conflictingUsage:conflictingUsage.get(row.id)}} : row),
     gaps: conflict.size + missing,
   };

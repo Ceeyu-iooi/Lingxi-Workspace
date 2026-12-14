@@ -3,7 +3,8 @@ import {helpButton} from "../app/help";
 import { designPalette } from "../../src/shared/design-palette";
 import { animateCount, animateExactCount } from "../app/count-motion";
 import { mountUsageSkyline, disposeUsageSkyline } from "../app/usage-skyline";
-import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/session-usage";
+import { compareTable, sortableHeaders, sessionShell, mountSessionTree, resetSessionTree } from "../app/usage-sessions";
+import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
 // Compatibility controller: retain the validated interactions during the React migration.
 (() => {
   const states = new WeakMap(),
@@ -139,7 +140,14 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
   function init(root) {
     if (states.has(root)) return states.get(root);
     root.classList.add('usage-dashboard');
-    const card=(label,slot,extra='')=>`<article class="usage-stat-card"><span class="usage-stat-label">${label}</span><strong ${slot}>—</strong><small class="usage-unit">${extra}</small></article>`;
+    const symbols={
+      '预估费用':'M4 7V5a2 2 0 012-2h10v4M4 7h15a1 1 0 011 1v11a1 1 0 01-1 1H6a2 2 0 01-2-2zM20 11h-5a2 2 0 000 4h5',
+      '总 Token':'M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
+      '非缓存输入':'M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3',
+      '输出 Token':'M12 15V3m-5 5 5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3',
+      '缓存 Token':'M4 6a8 3 0 1016 0 8 3 0 10-16 0M4 6v6a8 3 0 0016 0V6M4 12v6a8 3 0 0016 0v-6'
+    };
+    const card=(label,slot,extra='')=>`<article class="usage-stat-card"><span class="usage-stat-label">${symbols[label] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[label]}"/></svg>` : ''}${label}</span><strong ${slot}>—</strong><small class="usage-unit">${extra}</small></article>`;
     root.innerHTML=`<div class="usage-dashboard-cards"><div class="usage-metric-grid usage-metric-primary">${card('预估费用','data-summary-cost')} ${['总 Token','非缓存输入','输出 Token','缓存 Token'].map((label,i)=>card(label,'data-summary="'+i+'"')).join('')}</div><div class="usage-metric-grid usage-metric-secondary">${card('记录活跃时长','data-stat="active"')}${card('AI 工时','data-stat="work"')}${card('会话数','data-stat="sessions"')}${card('请求数','data-summary="4"')}${card('活跃天数','data-stat="days"')}</div></div><div class="usage-overview-extras" hidden><div class="usage-account-layout"><section class="control-section usage-quota-daily"><div class="section-title"><h3>周额度每日消耗</h3><div data-quota-period></div></div><div data-quota-bars></div></section></div><div class="usage-agent-distributions"></div></div><section class="control-section usage-activity"><div class="section-title"><h3 title="截至今天的近一年每日活动">每日活动</h3><div class="usage-heat-modes" role="group" aria-label="活动统计方式"></div></div><div class="usage-activity-flat"><div class="usage-heat-months"></div><div class="usage-heatmap"></div></div><div class="usage-skyline" hidden></div><button type="button" class="btn ghost usage-skyline-reset" hidden>重置视角</button><div class="usage-axis"><span data-heat-start></span><span class="usage-heat-legend">少 <i class="usage-heat-gradient" aria-hidden="true"></i> 多</span><span data-heat-end></span></div></section><div class="usage-charts"><section class="control-section"><div class="section-title usage-chart-heading"><button class="btn ghost usage-chart-mode" data-chart-mode="line" aria-label="切换为柱状图" title="切换为柱状图" aria-pressed="false">${chartIcon('line')}</button><h3>每日 Token 趋势</h3></div>${window.usageCharts.trend([])}<div class="usage-axis"><span data-trend-start></span><span data-trend-peak></span><span data-trend-end></span></div></section><section class="control-section"><h3>模型用量占比</h3><div class="usage-pie-layout usage-interactive-pie" data-models="[]"><div class="usage-donut interactive"><svg viewBox="0 0 200 200" role="group" aria-label="模型 Token 占比"></svg><strong>—</strong></div><div class="usage-legend"></div><div class="usage-pie-empty">暂无模型用量</div></div></section></div>${tableShell(0)}${sessionShell()}${tableShell(1)}<div class="usage-updated"></div>`;
     const toolbar = root.parentElement.querySelector(".usage-toolbar");
     if (toolbar) root.prepend(toolbar);
@@ -553,46 +561,37 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
           : fmt(Math.max(0, ...known.map((r) => r.total)))
         : "—");
   }
-  function compareTable(a,b,direction,numeric=false){
-    if(a==null||b==null)return a==null?(b==null?0:1):-1;
-    if(numeric&&/^\d+$/.test(String(a))&&/^\d+$/.test(String(b))){
-      const first=BigInt(a),second=BigInt(b);
-      return (first>second?1:first<second?-1:0)*direction;
-    }
-    return (numeric?Number(a)-Number(b):String(a).localeCompare(String(b),"zh-CN",{numeric:true}))*direction;
-  }
-
-  function sortableHeaders(section,labels,column,direction){
-    const row=q("thead tr",section);
-    const signature=labels.join("\0");
-    if(row.dataset.labels!==signature){
-      row.innerHTML=labels.map((name,i)=>`<th scope="col"><button type="button" data-sort-col="${i}">${e(name)} <span aria-hidden="true"></span></button></th>`).join("");
-      row.dataset.labels=signature;
-    }
-    all("th",row).forEach((th,i)=>{
-      th.setAttribute("aria-sort",i===column?(direction===1?"ascending":"descending"):"none");
-      const icon=q('span',th);icon.className='usage-sort-icon';icon.dataset.direction=i===column?(direction===1?'up':'down'):'none';icon.innerHTML='<svg viewBox="0 0 12 16" aria-hidden="true"><path class="sort-up" d="m3 6 3-3 3 3"/><path class="sort-down" d="m3 10 3 3 3-3"/></svg>';q('button',th).setAttribute('aria-label',labels[i]+'，'+(i===column?(direction===1?'升序':'降序'):'点击排序'));
-    });
-  }
-
   function sessionDistribution(root,data){
     const state=states.get(root);if(!state)return;state.sessionData=data;
     const cash=state.sessionMetric==='cost',host=q('[data-session-pie]',root),currency=state.snapshot?.valuation?.costCurrency||'CNY';
     const project=state.sessionGrouping==='project',projectName=path=>String(path||'').replace(/[\\/]+$/,'').split(/[\\/]/).at(-1)||'未识别项目';
-    const sessions=project?data.projects||[]:data.shares||[],rows=sessions.map(row=>({identity:project?row.project:JSON.stringify([row.sources,row.session]),provider:project?'':row.sources?.join(' / ')||'未识别来源',model:project?projectName(row.project):row.title?.trim()||(!row.session?'未识别会话':'未命名会话'),total:cash?row.costs?.find(c=>c.currency===currency)?.amount??null:row.total}));
-    rows.sort((a,b)=>Number(b.total||0)-Number(a.total||0));const shown=rows.filter(r=>r.total!=null).slice(0,20),rest=rows.filter(r=>r.total!=null).slice(20);if(rest.length)shown.push({provider:'',model:'其他 '+rest.length+' 个'+(project?'项目':'会话'),total:window.usageCharts.sum(rest.map(r=>r.total))});
-    window.usageCharts.dispose(host);host.innerHTML=window.usageCharts.donut(shown)||'<p class="empty">'+(cash?(rows.some(row=>row.total!=null)?'已知'+(project?'项目':'会话')+'费用为零':'暂无已定价的'+(project?'项目':'会话')+'用量'):'暂无已知会话用量')+'</p>';const pie=q('.usage-pie-layout',host);if(pie){pie.dataset.metric=cash?'cost':'token';pie.dataset.currency=currency;}const heading=q('[data-session-distribution] h3',root);heading.textContent=(project?'项目':'会话')+(cash?'费用占比':'用量占比');if(sessions.some(row=>cash?row.costs?.some(c=>c.unpricedRequests>0)||!row.costs?.length:row.total==null))heading.append(helpButton(cash?'只比较已定价的部分，未定价用量不计入占比。':'只比较已返回的 Token，未返回的部分不计入占比。'));window.usageCharts.mount(host);
+    const sessions=(project ? data.projects : data.shares) || [];
+    const {top, rest, count} = window.usageCharts.topMetrics(sessions, row =>
+      cash ? row.costs?.find(c => c.currency===currency)?.amount : row.total);
+    const shown = top.map(({row,total}) => ({
+      identity:project ? row.project : JSON.stringify([row.sources,row.session]),
+      provider:project ? '' : row.sources?.join(' / ') || '未识别来源',
+      model:project ? projectName(row.project) : row.title?.trim() || (!row.session ? '未识别会话' : '未命名会话'),
+      total
+    }));
+    if(count) shown.push({provider:'',model:'其他 '+count+' 个'+(project?'项目':'会话'),total:rest});
+    window.usageCharts.dispose(host);host.innerHTML=window.usageCharts.donut(shown)||'<p class="empty">'+(cash?(top.length?'已知'+(project?'项目':'会话')+'费用为零':'暂无已定价的'+(project?'项目':'会话')+'用量'):'暂无已知会话用量')+'</p>';const pie=q('.usage-pie-layout',host);if(pie){pie.dataset.metric=cash?'cost':'token';pie.dataset.currency=currency;}const heading=q('[data-session-distribution] h3',root);heading.textContent=(project?'项目':'会话')+(cash?'费用占比':'用量占比');if(sessions.some(row=>cash?row.costs?.some(c=>c.unpricedRequests>0)||!row.costs?.length:row.total==null))heading.append(helpButton(cash?'只比较已定价的部分，未定价用量不计入占比。':'只比较已返回的 Token，未返回的部分不计入占比。'));window.usageCharts.mount(host);
   }
-  function sessionShell(){
-    return '<section class="control-section usage-table-panel" data-usage-sessions hidden><h3>会话</h3><p data-session-status aria-live="polite"></p><div class="control-table-wrap"><table class="control-table"><thead><tr></tr></thead><tbody></tbody></table></div></section>';
-  }
-
   function updateSessions(root,query,version,available){
     const section=q("[data-usage-sessions]",root);
-    const status=q("[data-session-status]",section),tbody=q("tbody",section);
+    const status=q("[data-session-status]",section);
     section.hidden=!available;
-    if(!available){section._sessionRequest?.controller.abort();section._sessionRequest=null;return;}
-    if(section._sessionPending?.query!==query||section._sessionPending?.version!==version){const state=states.get(root);if(state)state.sessionData=null;const pie=q('[data-session-pie]',root);if(pie){window.usageCharts.dispose(pie);pie.innerHTML='<p class="empty">正在读取会话…</p>';}}
+    if(!available || section._sessionPending?.query!==query || section._sessionPending?.version!==version){
+      section._sessionRequest?.controller.abort();
+      section._sessionKey = section._sessionRequest = section._sessionPending = null;
+      delete status.dataset.error;
+      const state=states.get(root);
+      if(state)state.sessionData=null;
+      resetSessionTree(section);
+      const pie=q('[data-session-pie]',root);
+      if(pie){window.usageCharts.dispose(pie);pie.innerHTML=available?'<p class="empty">正在读取会话…</p>':'';}
+      if(!available){section._sessionKey=null;return;}
+    }
     section._sessionPending={query,version,available};
     if(!section._sessionObserver){
       const observer=new IntersectionObserver(entries=>{
@@ -601,76 +600,29 @@ import { formatCount, formatRate, tokenCountTitle } from "../../src/shared/sessi
         else {section._sessionRequest?.controller.abort();section._sessionRequest=null;}
       },{rootMargin:'200px'});
       observer.observe(section);const distribution=q('[data-session-distribution]',root);if(distribution)observer.observe(distribution);section._sessionObserver=observer;
-      window.usageCharts.track(section,()=>{observer.disconnect();section._sessionRequest?.controller.abort();section._sessionPending=null;section._sessionCache?.clear();});
+      window.usageCharts.track(section,()=>{observer.disconnect();section._sessionRequest?.controller.abort();section._sessionPending=null;section._sessionKey=null;resetSessionTree(section);});
     }
     // Session detail is an independent, potentially large query. Never put it
     // ahead of a filter action while its table is far below the viewport.
     if(!section._sessionVisible)return;
     const key=query+"|"+version+"|"+Math.floor(Date.now()/60000);
-    if(section._sessionRequest?.key===key)return;
+    if(section._sessionKey===key||section._sessionRequest?.key===key)return;
     section._sessionRequest?.controller.abort();
     const controller=new AbortController();
     section._sessionRequest={key,controller};
-    tbody.replaceChildren();
+    delete status.dataset.error;
     status.textContent="正在读取会话…";
     const params=new URLSearchParams(query);
     params.set("project_tree","workbench");
-    const cached=section._sessionCache?.get(key);
-    (cached?Promise.resolve(cached):window.workbenchRequest("GET","/api/usage/sessions?"+params,undefined,{signal:controller.signal})).then(data=>{
+    window.workbenchRequest("GET","/api/usage/sessions?"+params,undefined,{signal:controller.signal}).then(data=>{
       if(controller.signal.aborted||!root.isConnected)return;
-      section._sessionCache??=new Map();section._sessionCache.set(key,data);
-      while(section._sessionCache.size>8)section._sessionCache.delete(section._sessionCache.keys().next().value);
+      // One result shared by chart and table. No large detached filter snapshots.
       sessionDistribution(root,data);
-      const projects=data.projects||[];
-      const expanded=new Set();
-      const rate=row=>row.cacheCoverage<1&&row.cacheHitRate!=null?"已知 "+formatRate(row.cacheHitRate):formatRate(row.cacheHitRate);
-      const date=value=>value?dateFormat.format(new Date(value)):"—";
-      let sort=[1,-1];
-      const cells=row=>`<td title="${e(tokenCountTitle(row))}">${formatCount(row.total)}</td><td>${formatCount(row.requests)}</td><td>${rate(row)}</td><td>${date(row.lastAt)}</td>`;
-      const toggle=(id,title)=>`<button type="button" class="usage-session-toggle" data-session-toggle="${e(id)}" aria-expanded="${expanded.has(id)}" title="${e(title)}"><span aria-hidden="true">›</span><span>${e(title)}</span></button>`;
-      const models=rows=>{
-        const peak=Math.max(1,...rows.map(model=>Number(model.total)||0));
-        return rows.length?`<ul>${rows.map(model=>{
-          const brand=modelBrand(model.provider,model.model);
-          const width=Math.max(0,Math.min(100,(Number(model.total)||0)/peak*100));
-          return `<li><span>${e(model.model||"未识别模型")}</span><span class="usage-session-track" aria-hidden="true"><i style="inline-size:${width}%;background:${e(brand.color)}"></i></span><b title="${formatCount(model.total)}">${formatCount(model.total)}</b></li>`;
-        }).join("")}</ul>`:"暂无模型明细";
-      };
-      const render=()=>{
-        const [column,direction]=sort;
-        sortableHeaders(section,["项目／会话","Token","请求数","缓存命中","时间"],column,direction);
-        const rank=(a,b)=>compareTable(a,b,direction,column>=1&&column<=3);
-        const metric=row=>[row.title||row.project,row.total,row.requests,row.cacheHitRate,row.lastAt][column];
-        tbody.innerHTML=projects.map((group,index)=>({group,index})).sort((a,b)=>rank(metric(a.group),metric(b.group))).map(({group,index})=>{
-          const project="project-"+index;
-          const name=group.project?.split(/[\\/]/).filter(Boolean).at(-1)||"未记录工作区";
-          const named=group.sessions.filter(isNamedUserSession);
-          const sessions=expanded.has(project)?named.map((row,number)=>({row,number})).sort((a,b)=>rank(metric(a.row),metric(b.row))).map(({row,number})=>{
-            const id=project+"-session-"+number;
-            return `<tr class="usage-session-row"><th scope="row">${toggle(id,row.title.trim())}</th>${cells(row)}</tr>${expanded.has(id)?`<tr class="usage-session-detail"><td colspan="5">${models(row.modelTotals)}</td></tr>`:""}`;
-          }).join(""):"";
-          return `<tr class="usage-session-project"><th scope="row">${named.length?toggle(project,name):e(name)}</th>${cells(group)}</tr>${sessions}`;
-        }).join("");
-      };
-      q("thead",section).onclick=event=>{
-        const button=event.target.closest("[data-sort-col]");if(!button)return;
-        const column=Number(button.dataset.sortCol);
-        sort=[column,sort[0]===column?-sort[1]:column===0?1:-1];render();
-        q(`[data-sort-col="${column}"]`,section)?.focus({preventScroll:true});
-      };
-      tbody.onclick=event=>{
-        const button=event.target.closest("[data-session-toggle]");if(!button)return;
-        const id=button.dataset.sessionToggle;
-        if(expanded.has(id))expanded.delete(id);else expanded.add(id);
-        render();
-        q(`[data-session-toggle="${id}"]`,tbody)?.focus({preventScroll:true});
-      };
-      const unnamed=projects.reduce((count,group)=>count+group.sessions.filter(row=>!isNamedUserSession(row)).length,0);
-      status.textContent=projects.length?"":"所选范围暂无会话记录";
-      const heading=q("h3",section);heading.querySelector('.wb-help')?.remove();if(unnamed)heading.append(helpButton(`${unnamed} 条未命名或内部会话也计入统计。`));
-      render();
+      mountSessionTree(section,data.projects || []);
+      section._sessionKey=key;
+      section._sessionRequest=null;
     }).catch(error=>{
-      if(!controller.signal.aborted&&root.isConnected){section._sessionRequest=null;status.textContent="会话读取失败："+error.message;}
+      if(!controller.signal.aborted&&root.isConnected){section._sessionRequest=null;status.dataset.error="";status.textContent="会话读取失败："+error.message;const pie=q("[data-session-pie]",root);if(pie&&!states.get(root)?.sessionData)pie.textContent="会话读取失败，请刷新重试。";}
     });
   }
 

@@ -790,6 +790,28 @@ import {modelBrand} from "../../src/shared/model-brand";
     });
     return rows;
   }
+  /** Keep only the largest values and one exact tail sum. Ties retain source
+   * order. Avoid building labels, IDs and sorted copies for hidden sessions. */
+  function topMetrics(rows, getTotal, limit = 20) {
+    const top = [];
+    let rest = 0, count = 0;
+    for (const row of rows) {
+      const total = getTotal(row);
+      if (total == null) continue;
+      let low = 0, high = top.length;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (metricCompare(total,top[mid].total)>0) high = mid;
+        else low = mid + 1;
+      }
+      if (low < limit) top.splice(low,0,{row,total});
+      if (low === limit || top.length > limit) {
+        rest = metricAdd(rest,low === limit ? total : top.pop().total);
+        count++;
+      }
+    }
+    return {top, rest, count};
+  }
   function legendHTML(rows, host = { dataset: {} }) {
     const total = metricSum(rows.map(r=>r.total)),
       max = Math.max(1, ...rows.map((r) => r.total));
@@ -1056,6 +1078,7 @@ import {modelBrand} from "../../src/shared/model-brand";
     donut,
     models: donutModels,
     sum: metricSum,
+    topMetrics,
     heatSeries,
     mount,
     dispose,

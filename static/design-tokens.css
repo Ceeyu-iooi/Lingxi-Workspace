@@ -31,9 +31,10 @@
   --field-surface: color-mix(in srgb, var(--surface-soft) 42%, var(--surface));
   --field-focus: color-mix(in srgb, var(--accent) 44%, var(--ink-2));
   --field-halo: 0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent);
-  --elevation-card: 0 1px 2px rgb(21 31 48 / .035), 0 7px 22px -12px rgb(21 31 48 / .17);
-  --elevation-card-hover: 0 2px 4px rgb(21 31 48 / .04), 0 12px 26px -13px rgb(21 31 48 / .22),
-    0 3px 16px -7px color-mix(in srgb, var(--accent) 26%, transparent);
+  --elevation-rail: 0 2px 4px -2px rgb(20 36 68 / .09), 0 5px 18px -6px rgb(20 36 68 / .12);
+  --elevation-card: 0 2px 4px -2px rgb(28 44 78 / .07), 0 8px 22px -13px rgb(24 52 100 / .21);
+  --elevation-card-hover: 0 3px 5px -2px rgb(21 31 48 / .045), 0 14px 30px -13px rgb(21 49 100 / .23),
+    0 5px 20px -6px color-mix(in srgb, var(--accent) 23%, transparent);
   --elevation-popover: 0 8px 28px -8px rgb(24 40 65 / .2);
   --dialog-elevation: 0 20px 60px -16px rgb(24 40 65 / .28);
   --duration-press: 100ms; --duration-state: 160ms; --duration-reveal: 220ms;
@@ -64,6 +65,7 @@
   --accent: var(--ds-accent); --accent-soft: var(--ds-accent-soft); --accent-text: var(--ds-accent-text);
   --success: var(--ds-success); --warning: var(--ds-warning); --danger: var(--ds-danger);
   --success-soft: var(--ds-success-soft); --warning-soft: var(--ds-warning-soft); --danger-soft: var(--ds-danger-soft);
+  --elevation-rail: 0 2px 5px rgb(0 0 0 / .14), 0 6px 18px -9px rgb(0 0 0 / .4);
   --elevation-card: 0 2px 5px rgb(0 0 0 / .10), 0 9px 24px -12px rgb(0 0 0 / .36);
   --elevation-card-hover: 0 12px 28px -12px rgb(0 0 0 / .52),
     0 4px 18px -8px color-mix(in srgb, var(--accent) 33%, transparent);

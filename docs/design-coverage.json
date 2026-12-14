@@ -117,7 +117,7 @@
     "windowTitle": "left logo plus purpose label",
     "accentRoles": "white on contrast-adjusted strong fill; readable soft pair",
     "legacyColorAccent": "soft surface",
-    "nonUsageUiHierarchy": "shell-overview-projects-prompts-skills-settings;usage-excluded;visual-only"
+    "workspaceHierarchy": "continuous-white-light-canvas;neutral-dark;shared-rail;selective-elevation"
   },
   "sharedContracts": [
     "cold-start-sidebar",
@@ -183,7 +183,12 @@
     "undated": true,
     "aiReview": true,
     "timezone": "Asia/Shanghai",
-    "draftNavigation": true
+    "draftNavigation": true,
+    "views": [
+      "gantt",
+      "agenda",
+      "list"
+    ]
   },
   "floating": {
     "entry": "compact-dual-rings-no-hover-tooltip;independent-percent-color",
@@ -255,7 +260,11 @@
       "transactions"
     ],
     "layout": "one-chart-per-row",
-    "stableFilterNodes": true
+    "stableFilterNodes": true,
+    "views": [
+      "analysis",
+      "ledger"
+    ]
   },
   "pageZoom": "100%=legacy115%;one-time-profile-and-browser-baseline-migration",
   "sharedFilters": {
@@ -318,7 +327,8 @@
     "localization": "Chinese-display-catalog-and-profile-overrides-original-tooltip",
     "query": "latest-response-atomic-page-and-independent-kind-root",
     "source": "registered-read-only",
-    "readme": "feature-table-long-content-wrap;overflow-in-own-container"
+    "readme": "feature-table-long-content-wrap;overflow-in-own-container",
+    "observedSkillCalls": "local Claude Code structured Skill tool_use only; date-filtered chart, known-zero vs unavailable"
   },
   "textTaskAgent": {
     "engines": [
@@ -352,7 +362,17 @@
       "skills"
     ],
     "focus": "next-task",
-    "responsive": "single-column-at-760px-or-less"
+    "responsive": "container-based; stacked at 630px or less",
+    "views": [
+      "workbench",
+      "insight"
+    ],
+    "insight": [
+      "usage-hour-heatmap",
+      "project-progress",
+      "task-cadence",
+      "task-distribution"
+    ]
   },
   "priceCatalog": {
     "sorting": "all-filtered-results-before-pagination",
@@ -400,13 +420,14 @@
     "readOnly": true
   },
   "moduleNavigation": {
-    "skills": "library/readme/settings + shared Agent filter bar",
+    "skills": "library/readme/settings/calls + shared Agent filter bar",
     "prompts": "library/market/stats + primary toolbar and advanced filters",
     "scope": "module-internal; global sidebar keeps 240/64 states",
     "narrow": "under 860px labels collapse to icons, active item keeps its label",
     "detail": "shared full-screen sheet; skill detail and prompt template preview reuse the same surface",
     "usage": "persistent Agent tab strip with keyboard navigation and reduced-motion slider",
-    "globalSelection": "measured route slider; 240/64 sidebar unchanged"
+    "globalSelection": "measured route slider; 240/64 sidebar unchanged",
+    "moduleRail": "overview, tasks, finance, usage, prompts, skills; roving focus; horizontal scroll; arrow, Home and End navigation; reduced motion"
   },
   "designSystem": {
     "paletteSource": "src/shared/design-palette.ts",
@@ -430,6 +451,8 @@
     "hourly": "removed;unsupported-request-rejected"
   },
   "usageRefinement": {
+    "sessionTable": "shared light/dark preview; five columns; branch updates; 50-row batches; exact integer sort; collapse all",
+    "metrics": "tinted glyphs, primary cards and secondary strip; narrow legends stack labels and values",
     "toolbar": "equal-width-flat-rounded-segments;no-selected-swell;container-responsive;three-columns-phone",
     "models": "collapsible-families-concrete-models-keyboard;wide-wrapping-popup",
     "counts": "280ms-numeric-interpolation;full-integer;wan-yi-secondary;red-two-decimal-USD;unsafe-integer-exact",

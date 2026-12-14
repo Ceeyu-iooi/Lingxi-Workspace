@@ -153,11 +153,11 @@
     function navItem(view, label, ico, count, extra = "") {
       const active =
         mode === view || (view === "market" && mode === "market");
-      return `<button class="skm-nav${active ? " is-active" : ""}${extra}" data-act="mode" data-mode="${view}" aria-label="${esc(label)}"${active ? ' aria-current="page"' : ""}>${icon(ico, 15, "skm-nav-ico")}<span class="skm-nav-label">${esc(label)}</span>${count == null ? "" : `<span class="skm-nav-count">${count}</span>`}</button>`;
+      return `<button type="button" role="tab" aria-selected="${active}" data-act="mode" data-mode="${view}" aria-label="${esc(label)}"${active ? ' aria-current="page"' : ""}>${icon(ico, 15, "skm-nav-ico")}<span class="skm-nav-label">${esc(label)}</span>${count == null ? "" : `<span class="skm-nav-count">${count}</span>`}</button>`;
     }
     function topbarHTML() {
       return `<span class="skm-brand"><span class="skm-brand-mark">${icon("fileText", 15)}</span><span class="skm-brand-name">提示词管理</span></span>
-        <nav class="skm-nav-primary" aria-label="提示词管理导航">${MODES.map(([id, label, ico]) => navItem(id, label, ico, null)).join("")}</nav>
+        <nav class="module-rail" role="tablist" aria-label="提示词管理导航">${MODES.map(([id, label, ico]) => navItem(id, label, ico, null)).join("")}</nav>
         <div class="skm-topbar-actions">
           <button class="skm-icon-btn" data-act="refresh" title="刷新" aria-label="刷新">${icon("refresh", 15)}</button>
           <button class="skm-btn skm-btn-ghost skm-btn-sm" data-act="import">${icon("upload", 14)}导入</button>
@@ -217,14 +217,13 @@
       if (activeTag) (q(`[data-value="${CSS.escape(activeTag)}"]`, seat) || summary).focus({preventScroll:true});
     }
     let advancedOpen = false;
-    let renderedTop = "";
     function paintTop() {
-      const html = topbarHTML();
-      if (renderedTop !== html) {
-        const activeMode = top.contains(document.activeElement) ? document.activeElement.dataset.mode : "";
-        top.innerHTML = html;
-        renderedTop = html;
-        if (activeMode) q(`[data-mode="${CSS.escape(activeMode)}"]`, top)?.focus({preventScroll:true});
+      if (!top.firstElementChild) top.innerHTML = topbarHTML();
+      for (const tab of qa("[data-mode]",top)) {
+        const active=tab.dataset.mode===mode;
+        tab.setAttribute("aria-selected",String(active));
+        if (active) tab.setAttribute("aria-current","page");
+        else tab.removeAttribute("aria-current");
       }
       paintFilter();
       paintAdvancedFilters();
@@ -1160,7 +1159,11 @@
       const panel = q(".skm-prompt-reader", page);
       panel.hidden = true;
       panel.replaceChildren();
-      if (restoreFocus) (card || q("[data-act=page]:enabled", page))?.focus({ preventScroll: true });
+      if (restoreFocus) {
+        const target=card || q("[data-act=page]:enabled",page);
+        target?.focus({preventScroll:true});
+        target?.scrollIntoView({block:"nearest"});
+      }
     }
     async function openReader(item, card, moveFocus = true) {
       if (editor?.node?.closest(".skm-prompt-reader") && editor.dirty && !confirm("保留草稿并切换提示词？")) return;
@@ -1173,7 +1176,27 @@
       if (market) params.set("source", item.source);
       if (!card && !market) card = q(`[data-prompt-id="${CSS.escape(item.id)}"]`, page);
       card?.setAttribute("aria-current", "true");
-      panel.innerHTML = `<header class="skm-reader-header"><h2 id="prompt-reader-title" tabindex="-1"></h2><button type="button" class="skm-icon-btn" data-reader-close aria-label="关闭提示词">${icon("x", 16)}</button></header><div data-reader-view><p data-reader-meta class="skm-card-source" hidden></p><p data-reader-status role="status">正在读取提示词…</p><div data-reader-preview class="wb-editor-preview" hidden></div><button type="button" class="skm-btn skm-btn-secondary skm-btn-sm" data-reader-action hidden>${market ? "创建个人副本" : "编辑"}</button></div>`;
+      panel.innerHTML = `<header class="skm-reader-header">
+        <h2 id="prompt-reader-title" tabindex="-1"></h2>
+        <button type="button" class="skm-icon-btn" data-reader-close aria-label="关闭提示词">${icon("x", 16)}</button>
+      </header>
+      <div data-reader-view>
+        <p data-reader-meta hidden></p>
+        <div class="skm-reader-tags" hidden></div>
+        <p data-reader-status role="status">正在读取提示词…</p>
+        <div class="skm-reader-tools" hidden>
+          <div class="skm-segmented" role="group" aria-label="阅读方式">
+            <button type="button" class="skm-seg is-active" data-reader-mode="preview" aria-pressed="true">预览</button>
+            <button type="button" class="skm-seg" data-reader-mode="raw" aria-pressed="false">原文</button>
+          </div>
+          <span data-reader-length></span>
+        </div>
+        <div data-reader-preview class="wb-editor-preview" tabindex="0" role="region" aria-label="提示词内容" hidden></div>
+        <div class="skm-reader-actions" hidden>
+          ${market?"":`<button type="button" class="skm-btn skm-btn-ghost skm-btn-sm" data-reader-copy>${icon("copy",14)}应用变量并复制</button>`}
+          <button type="button" class="skm-btn skm-btn-primary skm-btn-sm" data-reader-action>${market ? "创建个人副本" : "编辑"}</button>
+        </div>
+      </div>`;
       panel.hidden = false;
       const title = q("h2", panel);
       const status = q("[data-reader-status]", panel);
@@ -1181,9 +1204,19 @@
       q("[data-reader-close]", panel).onclick = () => {
         if (!editor?.node?.closest(".skm-prompt-reader") || !editor.dirty || confirm("保留草稿并关闭提示词？")) closeReader(true);
       };
+      const revealReader=()=>{
+        if(!moveFocus || document.activeElement!==title || !matchMedia("(max-width:850px)").matches)return;
+        // Only scroll the library pane. Scrolling every ancestor can slide
+        // the title behind the narrow-screen navigation and shift the shell.
+        const area=panel.closest(".skm-main-scroll");
+        if(!area?.offsetHeight)return;
+        const bounds=area.getBoundingClientRect();
+        const scale=bounds.height/area.offsetHeight || 1;
+        area.scrollTop+=(panel.getBoundingClientRect().top-bounds.top)/scale-12;
+      };
       if (moveFocus) {
         title.focus({ preventScroll: true });
-        if (matchMedia("(max-width:850px)").matches) panel.scrollIntoView({ block: "nearest" });
+        revealReader();
       }
       try {
         const value = await U().request(
@@ -1198,11 +1231,39 @@
         meta.textContent = [FORMAT_LABEL(value.format), ...(market ? [value.origin?.repo || item.source, value.origin?.license || "许可未知"] : [])].join(" · ");
         meta.hidden = false;
         const source = q("[data-reader-preview]", panel);
-        U().preview(source, value.content, value.format);
+        const show = mode => {
+          source.classList.remove("wb-markdown");
+          U().preview(source, value.content, mode==="raw"?"text":value.format);
+          source.scrollTop=0;
+          for(const toggle of qa("[data-reader-mode]",panel)){
+            const active=mode===toggle.dataset.readerMode;
+            toggle.setAttribute("aria-pressed",String(active));
+            toggle.classList.toggle("is-active",active);
+          }
+        };
+        const tags=q(".skm-reader-tags",panel);
+        for(const tag of (Array.isArray(value.tags)?value.tags:[]).slice(0,8)){
+          const el=document.createElement("span");el.textContent=tag;tags.append(el);
+        }
+        tags.hidden=!tags.childElementCount;
+        q("[data-reader-length]",panel).textContent=String(value.content??"").length.toLocaleString("zh-CN")+" 字符";
+        q(".skm-reader-tools",panel).hidden=false;
+        for (const toggle of qa("[data-reader-mode]",panel)) toggle.onclick=()=>show(toggle.dataset.readerMode);
+        if (!market) {
+          const action=q("[data-reader-copy]",panel);
+          if(!/\{\{[^}]+\}\}/.test(value.content)) action.lastChild.textContent="复制内容";
+          action.onclick=async()=>{
+            if(action.disabled)return;
+            action.disabled=true;
+            try{await copy(item.id);}finally{action.disabled=false;}
+          };
+        }
+        show("preview");
         source.hidden = false;
         status.hidden = true;
         const action = q("[data-reader-action]", panel);
-        action.hidden = false;
+        q(".skm-reader-actions",panel).hidden = false;
+        if(moveFocus) requestAnimationFrame(revealReader);
         action.onclick = () => market ? editPrompt(null, value) : editPrompt(item.id, value, panel);
       } catch (error) {
         if (reader !== active || !current(root, owner) || error.name === "AbortError") return;

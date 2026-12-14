@@ -2,6 +2,7 @@
 // Compatibility controller: retain the validated interactions during the React migration.
 /* Prompt-Tools / Skills-Manager presentation adapted to the workbench UI contract.
  * Their MIT source licences are retained in static/vendor; all storage uses owned HTTP APIs. */
+import { heatLevel, inspectMatrix, segmentedBar } from "../app/workbench-charts";
 import { skillCategories } from "../../src/shared/skill-presentation";
 
 (() => {
@@ -231,7 +232,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
     // 视图与 Agent 筛选各自保持单一入口。
     function navItem(view, label, ico, count, cls = "") {
       const active = state.view === view;
-      return `<button class="skm-nav${active ? " is-active" : ""}${cls ? " " + cls : ""}" data-act="nav" data-view="${view}" aria-label="${esc(label)}"${active ? ' aria-current="page"' : ""}>
+      return `<button type="button" role="tab" aria-selected="${active}" data-act="nav" data-view="${view}" aria-label="${esc(label)}"${active ? ' aria-current="page"' : ""}>
         ${icon(ico, 15, "skm-nav-ico")}<span class="skm-nav-label">${esc(label)}</span>${count != null ? `<span class="skm-nav-count">${nf(count)}</span>` : ""}</button>`;
     }
 
@@ -240,13 +241,15 @@ import { skillCategories } from "../../src/shared/skill-presentation";
           <span class="skm-brand-mark" aria-hidden="true">${icon("layers", 15)}</span>
           <span class="skm-brand-name">技能管理</span>
         </div>
-        <nav class="skm-nav-primary" aria-label="技能管理导航">
+        <nav class="module-rail" role="tablist" aria-label="技能管理导航">
           ${navItem("library", "技能库", "layers", null)}
           ${navItem("readme", "README", "fileText")}
+          ${navItem("calls", "调用统计", "dashboard")}
+          ${navItem("settings", "设置", "settings")}
         </nav>
         <div class="skm-topbar-actions">
           <button class="skm-icon-btn" data-act="refresh" aria-label="刷新数据" title="刷新数据">${icon("refresh", 16)}</button>
-          ${navItem("settings", "设置", "settings", null, "skm-nav-settings")}
+
         </div>`;
     }
 
@@ -403,7 +406,94 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       </div>`;
     }
 
+    // A query runs only while this view is requested. Never send paths or
+    // execute a scan from a chart interaction.
+    const calls = { days:30, day:"", result:null, loading:false, error:"", ticket:0 };
+    function callView() {
+      const value = calls.result;
+      const heading = pageHead("技能调用", {
+        sub:"Claude Code · 只统计已采集日志中的 Skill 工具请求，不代表执行成功。",
+        actions:`<div class="skm-segmented" role="group" aria-label="统计范围">${[7,30,90].map(d=>
+          `<button type="button" class="skm-seg${calls.days===d?' is-active':''}" data-act="calls-days" data-days="${d}" aria-pressed="${calls.days===d}">近 ${d} 天</button>`).join("")}</div>`,
+      });
+      const notice = calls.error ? `<div class="skm-alert" role="alert">${esc(calls.error)}<button class="skm-link" data-act="calls-retry">重试</button></div>` : "";
+      if (!value) return heading + notice + (calls.loading ? '<p role="status">正在读取调用记录…</p>' : '');
+      const peak = Math.max(...value.daily.map(d=>d.calls??0),1);
+      const daily = new Map(value.daily.map(d=>[d.day,d.calls]));
+      const first = Date.parse(value.start+"T00:00:00Z");
+      const offset = (new Date(first).getUTCDay()+6)%7, width=Math.ceil((offset+value.days)/7);
+      const calendar = Array.from({length:7},(_,row)=>
+        `<span class="lx-heat-label">周${"一二三四五六日"[row]}</span>`+
+        Array.from({length:width},(_,column)=>{
+          const i = column*7+row-offset;
+          if(i<0 || i>=value.days)return '<span></span>';
+          const date = new Date(first+i*86400000).toISOString().slice(0,10);
+          const n = daily.get(date);
+          const title = date+" · "+(n==null?"无可核验记录":nf(n)+" 次调用");
+          return `<button type="button" data-cell="${date}" data-column="${column}" data-act="calls-day" data-level="${heatLevel(n,peak)}" aria-label="${title}" aria-pressed="${value.focus===date}" tabindex="${(value.focus||value.end)===date?0:-1}"></button>`;
+        }).join("")).join("");
+      const known = n=>n==null?"—":nf(n);
+      const status = !value.enabled ? value.partial ? "采集已关闭，部分历史记录无法核验" : "采集已关闭，仅展示历史记录" : value.collecting ? "正在采集，仅展示已读取部分" : value.partial ? "部分记录无法核验" : "本机记录";
+      const summary = value.focus || value.start+" 至 "+value.end;
+      return heading+notice+`<section class="skm-calls" aria-busy="${calls.loading}">
+        <header class="skm-call-scope"><span>${summary}</span><span class="skm-call-source" data-caution="${!value.enabled||value.partial||value.collecting}">${status}</span>
+        ${!value.enabled?'<a href="#/settings/usage">设置用量采集</a>':""}</header>
+        <div class="skm-call-stats">
+          <div><span>调用次数</span><strong>${known(value.total)}</strong></div>
+          <div><span>不同技能</span><strong>${known(value.distinctSkills)}</strong></div>
+          <div><span>调用最多</span><strong>${esc(value.ranked[0]?.skill||"—")}</strong></div>
+        </div>
+        <div class="skm-call-grid"><section>
+          <header><h3>调用日历</h3><button type="button" class="skm-link" data-act="calls-clear" ${value.focus?'':'hidden'}>查看整个时段</button></header>
+          <div class="lx-heat-grid" data-call-grid style="--columns:${width}" role="group" aria-label="调用日历，用方向键浏览，按回车查看当天排行">${calendar}</div>
+          <div class="lx-heat-caption"><span data-day-label aria-live="polite">选一天查看技能排行</span><span class="lx-scale">少 <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> 多</span></div>
+          <p class="skm-inline-note">虚线表示没有可核验的记录；上海时间。</p>
+        </section>
+        <section><header><h3>技能排行</h3><span>${value.focus||"近 "+value.days+" 天"} · 前 12</span></header>
+          <ol>${value.ranked.map(row=>`<li><span>${esc(row.skill)}</span><b>${nf(row.calls)} 次</b>${segmentedBar(row.calls/value.total)}</li>`).join("")}</ol>
+          ${!value.ranked.length?`<p class="skm-inline-note">${value.total===0?"这段记录里没有 Skill 调用。":!value.enabled?"在用量采集中连接 Claude Code 后，可查看本机已记录的调用。":"所选日期暂无可核验的调用记录。"}</p>`:""}
+        </section></div>
+        <p class="skm-inline-note">仅在本机汇总 Claude Code 的 Skill 调用请求，不上传。读取文件、部署和对话提及不计入；其他 Agent 暂无可靠记录。</p>
+      </section>`;
+    }
+
+    async function loadCalls(days=calls.days, day=calls.day) {
+      const ticket = ++calls.ticket;
+      const previousDay = calls.day;
+      if (days !== calls.days || day !== calls.day) calls.result=null;
+      Object.assign(calls,{days,day,loading:true,error:""});
+      const host=q("[data-skm-page]",root);
+      const focused=document.activeElement;
+      const cell=focused?.dataset.cell || (focused?.dataset.act==="calls-clear" ? previousDay : "");
+      const restore=cell ? `[data-cell="${CSS.escape(cell)}"]` : focused?.dataset.days ? `[data-days="${days}"]` : "";
+      // Keep the interactive date matrix mounted during a day lookup.
+      if (!q("[data-call-grid]",host)) paintPage();
+      else {
+        q(".skm-calls",host).setAttribute("aria-busy","true");
+        qa("[data-days]",host).forEach(b=>{
+          b.classList.toggle("is-active",b.dataset.days===String(days));
+          b.setAttribute("aria-pressed",String(b.dataset.days===String(days)));
+        });
+      }
+      try {
+        const data=await api("GET","/calls?"+new URLSearchParams({days:String(days),day}));
+        if (ticket!==calls.ticket || signal?.aborted || !current(root,owner)) return;
+        calls.result=data;
+      } catch (err) {
+        if(ticket!==calls.ticket || signal?.aborted) return;
+        calls.error=err.message||"暂时无法读取技能调用";
+      } finally {
+        if(ticket===calls.ticket && !signal?.aborted && state.view==="calls" && current(root,owner)) {
+          calls.loading=false;
+          const canRestore=restore && (document.activeElement===focused || document.activeElement===document.body);
+          paintPage();
+          if(canRestore) q(restore,host)?.focus({preventScroll:true});
+        }
+      }
+    }
+
     function pageHTML() {
+      if (state.view === "calls") return callView();
       if (state.view === "settings") return settingsHTML();
       return libraryHTML();
     }
@@ -532,18 +622,15 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       delete root._wbUnsaved;
     }
 
-    let renderedTop = "";
     function paintTop() {
       const top = q("[data-skm-topbar]", root);
-      const html = topbarHTML();
-      if (top && renderedTop !== html) {
-        const active = top.contains(document.activeElement) ? document.activeElement : null;
-        const view = active?.dataset.view;
-        const action = active?.dataset.act;
-        top.innerHTML = html;
-        renderedTop = html;
-        if (view) q(`[data-view="${CSS.escape(view)}"]`, top)?.focus({preventScroll:true});
-        else if (action) q(`[data-act="${CSS.escape(action)}"]`, top)?.focus({preventScroll:true});
+      if (!top) return;
+      if (!top.firstElementChild) top.innerHTML=topbarHTML();
+      for (const tab of qa('[role=tab]',top)) {
+        const active=tab.dataset.view===state.view;
+        tab.setAttribute('aria-selected',String(active));
+        if (active) tab.setAttribute('aria-current','page');
+        else tab.removeAttribute('aria-current');
       }
     }
 
@@ -551,7 +638,9 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       const host = q("[data-skm-page]", root);
       if (!host) return;
       host.innerHTML = pageHTML();
-      const active = q("[data-skm-topbar] .skm-nav.is-active", root);
+      const matrix=q("[data-call-grid]",host);
+      if (matrix) inspectMatrix(matrix,button=>q("[data-day-label]",host).textContent=button.getAttribute("aria-label"),7);
+      const active = q("[data-skm-topbar] [aria-selected=true]", root);
       if (active && !active.contains(document.activeElement)) {
         // 仅在导航后把焦点交给页面标题，避免打断正在输入的搜索框。
         if (state.focusPage) {
@@ -680,19 +769,21 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       state.focusPage = true;
       paintTop();
       paintPage();
+      if (view === "calls") { await loadCalls(); return; }
       if (!state.overview) { await loadOverview(); paint(); }
       if (view === "settings" && !state.settings) { await loadSettings(); paintPage(); }
-      if (view !== "settings" && !state.library.loaded) await loadLibrary();
+      if (state.view === view && view !== "settings" && !state.library.loaded) await loadLibrary();
       paintTop();
     }
 
     function notify(msg, kind) { U().notify(msg, { kind: kind || "success" }); }
 
     async function refreshAll() {
+      if(state.view==="calls") return loadCalls();
       await Promise.all([loadOverview(true), loadSettings()]);
       state.library.loaded = false;
       paint();
-      if (state.view !== "settings") await loadLibrary();
+      if (state.view !== "settings" && state.view !== "calls") await loadLibrary();
       notify("数据已刷新");
     }
 
@@ -705,7 +796,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
         state.library.loaded = false;
         state.library.offset = 0;
         paint();
-        if (state.view !== "settings") await loadLibrary();
+        if (state.view !== "settings" && state.view !== "calls") await loadLibrary();
         notify("只读索引已更新", "success");
       } catch (err) {
         if (!signal?.aborted) notify(err.message || "扫描失败", "error");
@@ -837,6 +928,10 @@ import { skillCategories } from "../../src/shared/skill-presentation";
         const target = ev.target.closest("[data-act]");
         if (!target || !app.contains(target)) return;
         const act = target.dataset.act;
+        if (act === "calls-days") return loadCalls(Number(target.dataset.days),"");
+        if (act === "calls-day") return loadCalls(calls.days,target.dataset.cell===calls.day?"":target.dataset.cell);
+        if (act === "calls-clear") return loadCalls(calls.days,"");
+        if (act === "calls-retry") return loadCalls();
         if (act === "nav") { closeSheet(true); await go(target.dataset.view); return; }
         if (act === "library-agent") {
           const id = target.dataset.agent;

@@ -22,16 +22,16 @@
       "canvas": {
         "role": "neutral",
         "displayName": "浅色 · canvas",
-        "canonical": "#f7f8fa",
+        "canonical": "#ffffff",
         "tonalRamp": [
-          "oklch(15% 0.0014 264.54)",
-          "oklch(26% 0.0029 264.54)",
-          "oklch(37% 0.0029 264.54)",
-          "oklch(49% 0.0029 264.54)",
-          "oklch(61% 0.0029 264.54)",
-          "oklch(73% 0.0029 264.54)",
-          "oklch(85% 0.0029 264.54)",
-          "oklch(95% 0.0014 264.54)"
+          "oklch(15% 0.0000 89.88)",
+          "oklch(26% 0.0000 89.88)",
+          "oklch(37% 0.0000 89.88)",
+          "oklch(49% 0.0000 89.88)",
+          "oklch(61% 0.0000 89.88)",
+          "oklch(73% 0.0000 89.88)",
+          "oklch(85% 0.0000 89.88)",
+          "oklch(95% 0.0000 89.88)"
         ]
       },
       "surface": {
@@ -261,7 +261,7 @@
       },
       "dark-shell": {
         "role": "neutral",
-        "displayName": "雾蓝深色 · shell",
+        "displayName": "石墨深色 · shell",
         "canonical": "#13151b",
         "tonalRamp": [
           "oklch(15% 0.0062 270.71)",
@@ -276,7 +276,7 @@
       },
       "dark-canvas": {
         "role": "neutral",
-        "displayName": "雾蓝深色 · canvas",
+        "displayName": "石墨深色 · canvas",
         "canonical": "#171920",
         "tonalRamp": [
           "oklch(15% 0.0071 272.63)",
@@ -291,7 +291,7 @@
       },
       "dark-surface": {
         "role": "neutral",
-        "displayName": "雾蓝深色 · surface",
+        "displayName": "石墨深色 · surface",
         "canonical": "#20232c",
         "tonalRamp": [
           "oklch(15% 0.0088 270.65)",
@@ -306,7 +306,7 @@
       },
       "dark-surface-soft": {
         "role": "neutral",
-        "displayName": "雾蓝深色 · surface-soft",
+        "displayName": "石墨深色 · surface-soft",
         "canonical": "#292d39",
         "tonalRamp": [
           "oklch(15% 0.0113 270.55)",
@@ -321,7 +321,7 @@
       },
       "dark-ink": {
         "role": "neutral",
-        "displayName": "雾蓝深色 · ink",
+        "displayName": "石墨深色 · ink",
         "canonical": "#edf2fa",
         "tonalRamp": [
           "oklch(15% 0.0042 259.82)",
@@ -336,7 +336,7 @@
       },
       "dark-ink-2": {
         "role": "neutral",
-        "displayName": "雾蓝深色 · ink-2",
+        "displayName": "石墨深色 · ink-2",
         "canonical": "#bbc8da",
         "tonalRamp": [
           "oklch(15% 0.0102 256.50)",
@@ -351,7 +351,7 @@
       },
       "dark-ink-3": {
         "role": "neutral",
-        "displayName": "雾蓝深色 · ink-3",
+        "displayName": "石墨深色 · ink-3",
         "canonical": "#9cabc1",
         "tonalRamp": [
           "oklch(15% 0.0126 257.86)",
@@ -366,7 +366,7 @@
       },
       "dark-line": {
         "role": "neutral",
-        "displayName": "雾蓝深色 · line",
+        "displayName": "石墨深色 · line",
         "canonical": "#363b48",
         "tonalRamp": [
           "oklch(15% 0.0118 268.61)",
@@ -381,7 +381,7 @@
       },
       "dark-accent": {
         "role": "primary",
-        "displayName": "雾蓝深色 · accent",
+        "displayName": "石墨深色 · accent",
         "canonical": "#6b9cff",
         "tonalRamp": [
           "oklch(15% 0.0542 263.09)",
@@ -396,7 +396,7 @@
       },
       "dark-accent-soft": {
         "role": "primary",
-        "displayName": "雾蓝深色 · accent-soft",
+        "displayName": "石墨深色 · accent-soft",
         "canonical": "#233b61",
         "tonalRamp": [
           "oklch(15% 0.0256 259.24)",
@@ -411,7 +411,7 @@
       },
       "dark-accent-text": {
         "role": "primary",
-        "displayName": "雾蓝深色 · accent-text",
+        "displayName": "石墨深色 · accent-text",
         "canonical": "#adc8ff",
         "tonalRamp": [
           "oklch(15% 0.0291 264.29)",
@@ -426,7 +426,7 @@
       },
       "dark-success": {
         "role": "semantic",
-        "displayName": "雾蓝深色 · success",
+        "displayName": "石墨深色 · success",
         "canonical": "#7bd8af",
         "tonalRamp": [
           "oklch(15% 0.0376 163.79)",
@@ -441,7 +441,7 @@
       },
       "dark-warning": {
         "role": "semantic",
-        "displayName": "雾蓝深色 · warning",
+        "displayName": "石墨深色 · warning",
         "canonical": "#f1c676",
         "tonalRamp": [
           "oklch(15% 0.0385 81.88)",
@@ -456,7 +456,7 @@
       },
       "dark-danger": {
         "role": "semantic",
-        "displayName": "雾蓝深色 · danger",
+        "displayName": "石墨深色 · danger",
         "canonical": "#ff9eac",
         "tonalRamp": [
           "oklch(15% 0.0407 10.67)",
@@ -471,7 +471,7 @@
       },
       "dark-success-soft": {
         "role": "semantic",
-        "displayName": "雾蓝深色 · success-soft",
+        "displayName": "石墨深色 · success-soft",
         "canonical": "#173d32",
         "tonalRamp": [
           "oklch(15% 0.0168 171.65)",
@@ -486,7 +486,7 @@
       },
       "dark-warning-soft": {
         "role": "semantic",
-        "displayName": "雾蓝深色 · warning-soft",
+        "displayName": "石墨深色 · warning-soft",
         "canonical": "#3b301d",
         "tonalRamp": [
           "oklch(15% 0.0122 80.62)",
@@ -501,7 +501,7 @@
       },
       "dark-danger-soft": {
         "role": "semantic",
-        "displayName": "雾蓝深色 · danger-soft",
+        "displayName": "石墨深色 · danger-soft",
         "canonical": "#432a36",
         "tonalRamp": [
           "oklch(15% 0.0145 349.42)",
@@ -544,13 +544,33 @@
       },
       {
         "name": "card-light",
-        "value": "0 1px 2px rgb(21 31 48 / .035), 0 7px 22px -12px rgb(21 31 48 / .17)",
+        "value": "0 2px 4px -2px rgb(28 44 78 / .07), 0 8px 22px -13px rgb(24 52 100 / .21)",
         "purpose": "重点业务卡片，浅色。"
       },
       {
         "name": "card-dark",
         "value": "0 2px 5px rgb(0 0 0 / .10), 0 9px 24px -12px rgb(0 0 0 / .36)",
         "purpose": "重点业务卡片，深色。"
+      },
+      {
+        "name": "rail-light",
+        "value": "0 2px 4px -2px rgb(20 36 68 / .09), 0 5px 18px -6px rgb(20 36 68 / .12)",
+        "purpose": "胶囊滑轨，浅色。"
+      },
+      {
+        "name": "rail-dark",
+        "value": "0 2px 5px rgb(0 0 0 / .14), 0 6px 18px -9px rgb(0 0 0 / .4)",
+        "purpose": "胶囊滑轨，深色。"
+      },
+      {
+        "name": "card-hover-light",
+        "value": "0 3px 5px -2px rgb(21 31 48 / .045), 0 14px 30px -13px rgb(21 49 100 / .23), 0 5px 20px -6px color-mix(in srgb, var(--accent) 23%, transparent)",
+        "purpose": "卡片悬停与焦点，浅色。"
+      },
+      {
+        "name": "card-hover-dark",
+        "value": "0 12px 28px -12px rgb(0 0 0 / .52), 0 4px 18px -8px color-mix(in srgb, var(--accent) 33%, transparent)",
+        "purpose": "卡片悬停与焦点，深色。"
       }
     ],
     "motion": [
@@ -582,7 +602,7 @@
       {
         "name": "navigation-rail",
         "value": "240ms",
-        "purpose": "主导航与用量来源滑轨。减少动态效果时立即切换。"
+        "purpose": "主导航、模块副导航与用量来源滑轨。减少动态效果时立即切换。"
       }
     ],
     "breakpoints": [
@@ -671,10 +691,10 @@
   ],
   "narrative": {
     "northStar": "安静的个人工作台",
-    "overview": "灵犀让使用者从当前事项进入工作。白色工作表面、白色框架与蓝色动作形成清楚的阅读顺序，石墨深色沿用同一套角色。紧凑、可读、稳定的操作界面优先于展陈装饰。\n\n原创双弧连接 Logo 是视觉签名，书法仅用于品牌。相同行为复用控件和状态语义；未知、失败、未授权与明确为零分别呈现。界面调整保留资料、精确金额、权限及未保存草稿边界。",
+    "overview": "灵犀让使用者从当前事项进入工作。连续白色工作表面、黑白导航与蓝色动作形成清楚的阅读顺序，石墨深色沿用同一套角色。紧凑、可读、稳定的操作界面优先于展陈装饰。\n\n原创双弧连接 Logo 是视觉签名，书法仅用于品牌。相同行为复用控件和状态语义；未知、失败、未授权与明确为零分别呈现。界面调整保留资料、精确金额、权限及未保存草稿边界。",
     "keyCharacteristics": [
       "事项先行，辅助分析随后。",
-      "白蓝浅灰与雾蓝深色共用语义角色。",
+      "白蓝浅灰与石墨深色共用语义角色。",
       "标准控件、稳定容器与清楚的键盘焦点。",
       "滚动内容持续可见，动态效果服从操作。"
     ],

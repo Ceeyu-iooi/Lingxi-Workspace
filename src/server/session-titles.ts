@@ -3,8 +3,6 @@ import {basename, dirname, extname, join, relative, isAbsolute, sep} from "node:
 import {DatabaseSync} from "node:sqlite";
 import {hash, parseExact, type JsonObject, type ProfileStore} from "./profile.ts";
 
-const codexHeaders = new Map<string, {offset: number; session?: string; parent?: string; project?: string}>();
-
 /** Only explicit source titles. Session prompts and stable IDs are never used as labels. */
 export function sessionDisplayName(value: unknown): string | undefined {
  if(typeof value!=="string")return;const text=value.trim();
@@ -42,45 +40,45 @@ export function sessionMetadata(profile: ProfileStore, source: string, root?: st
         const sibling = join(dirname(canonical), basename(canonical) === "sessions" ? "archived_sessions" : "sessions");
         if (existsSync(sibling)) roots.push(realpathSync(sibling));
       }
-      const cursors = profile.db.prepare("SELECT path,offset,state FROM cursors WHERE owner=?").iterate(profile.owner) as Iterable<JsonObject>;
-      const buffer = Buffer.allocUnsafe(256 * 1024);
+      const cursors = profile.db.prepare("SELECT path,state FROM cursors WHERE owner=?").iterate(profile.owner) as Iterable<JsonObject>;
+      let buffer:Buffer|undefined;
       for (const cursor of cursors) {
         const file = cursor.path;
         if (typeof file !== "string" || !/\.jsonl(?:\.zst)?$/i.test(file) || !roots.some(base => {
           const rel = relative(base,file);
           return rel && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
         })) continue;
-        if (file.toLowerCase().endsWith('.zst')) {
-          try {
-            const meta = parseExact(cursor.state);
+        // v7 stores ancestry and project alongside the committed usage. Do not
+        // open every historical log again on each dashboard refresh, or cache
+        // file offsets globally across profiles. Older cursors use a header read.
+        try {
+          const meta = parseExact(cursor.state);
+          if (meta.scannerVersion === 7 || file.toLowerCase().endsWith('.zst')) {
             if (typeof meta.session === 'string' && meta.session)
               titles.set(meta.session, {...titles.get(meta.session), project:meta.project || undefined, parent:meta.headerParent || undefined});
-          } catch { /* A damaged optional cursor must not hide usage. */ }
-          continue;
-        }
-        let header = codexHeaders.get(file);
-        if (!header || header.offset !== cursor.offset) {
-          header = {offset:cursor.offset};
+            continue;
+          }
+        } catch { /* A damaged optional cursor must not hide usage. */ }
+        if (file.toLowerCase().endsWith('.zst')) continue;
+        buffer ??= Buffer.allocUnsafe(256 * 1024);
+        const header:{session?: string; parent?: string; project?: string} = {};
+        try {
+          const fd = openSync(file,"r");
           try {
-            const fd = openSync(file,"r");
-            try {
-              const count = readSync(fd,buffer,0,buffer.length,0);
-              const newline = buffer.subarray(0,count).indexOf(10);
-              const line = newline < 0 ? buffer.subarray(0,count) : buffer.subarray(0,newline);
-              const row = JSON.parse(line.toString("utf8"));
-              const data = row.payload;
-              if (row.type === "session_meta" && typeof data?.id === "string") {
-                header.session = data.id;
-                header.project = typeof data.cwd === "string" ? data.cwd : undefined;
-                const child = data.source?.subagent;
-                const parent = child?.thread_spawn?.parent_thread_id || (child ? data.parent_thread_id : undefined);
-                if (typeof parent === "string" && parent !== data.id) header.parent = parent;
-              }
-            } finally {closeSync(fd);}
-          } catch { /* A moved or malformed source cannot supply ancestry. */ }
-          if (codexHeaders.size >= 10000) codexHeaders.delete(codexHeaders.keys().next().value!);
-          codexHeaders.set(file,header);
-        }
+            const count = readSync(fd,buffer,0,buffer.length,0);
+            const newline = buffer.subarray(0,count).indexOf(10);
+            const line = newline < 0 ? buffer.subarray(0,count) : buffer.subarray(0,newline);
+            const row = JSON.parse(line.toString("utf8"));
+            const data = row.payload;
+            if (row.type === "session_meta" && typeof data?.id === "string") {
+              header.session = data.id;
+              header.project = typeof data.cwd === "string" ? data.cwd : undefined;
+              const child = data.source?.subagent;
+              const parent = child?.thread_spawn?.parent_thread_id || (child ? data.parent_thread_id : undefined);
+              if (typeof parent === "string" && parent !== data.id) header.parent = parent;
+            }
+          } finally {closeSync(fd);}
+        } catch { /* A moved or malformed source cannot supply ancestry. */ }
         if (header.session) titles.set(header.session,{...titles.get(header.session),project:header.project,parent:header.parent});
       }
     } else if (source === "zcode") {
