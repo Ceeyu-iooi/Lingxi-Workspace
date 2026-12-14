@@ -78,7 +78,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       scan: null,
       settings: null,
       library: {
-        items: [], total: 0, q: "", agent: "", category: "", view: "grid",
+        items: [], total: 0, q: "", agent: "", category: "", attention: "", view: "grid",
         offset: 0, limit: 12, loading: false, loaded: false, error: "",
       },
       detail: null,
@@ -154,6 +154,8 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       if (skill.presentationSource === "untranslated") {
         out.push('<span class="skm-mini-pill">缺少中文资料</span>');
       }
+      if (hasSourceChange(skill)) out.push(`<span class="skm-mini-pill is-warn">${upstreamText(skill.upstream.status)}</span>`);
+      if (skill.upstream?.status === "unavailable") out.push('<span class="skm-mini-pill">上游不可用</span>');
       if (skill.warning) out.push('<span class="skm-mini-pill is-warn" title="' + esc(skill.warning) + '">需检查</span>');
       return out.join("");
     }
@@ -248,8 +250,18 @@ import { skillCategories } from "../../src/shared/skill-presentation";
         </div>`;
     }
 
+    const hasSourceChange = skill => ["behind", "diverged"].includes(skill.upstream?.status);
+    const needsReview = skill => !!skill.warning || ["missing", "modified"].includes(skill.libraryStatus) ||
+      skill.upstream?.status === "unavailable";
+    const attentionFilters = [
+      ["", "全部状态", () => true],
+      ["review", "需核对", needsReview],
+      ["changes", "来源有变动", hasSourceChange],
+      ["translate", "缺少中文资料", skill => skill.presentationSource === "untranslated"],
+    ];
     function libraryFiltered() {
-      return state.library.items;
+      const filter = attentionFilters.find(([key]) => key === state.library.attention);
+      return filter && filter[0] ? state.library.items.filter(filter[2]) : state.library.items;
     }
 
     function libraryResultsHTML() {
@@ -257,12 +269,15 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       if (l.loading && !l.loaded) {
         return `<div class="skm-skeleton">${Array.from({ length: 6 }).map(() => '<div class="skm-skeleton-card"></div>').join("")}</div>`;
       }
-      if (l.error) return alertBox(l.error) + (l.loaded && l.items.length ? '<p class="skm-meta-note">可重新查询以加载当前筛选。</p>' : "");
+      const notice = l.error ? alertBox(l.error) : "";
+      if (l.error && !l.items.length) return notice;
       const items = libraryFiltered();
+      if (l.offset >= items.length) l.offset = 0;
       const start = l.offset;
       const page = items.slice(start, start + l.limit);
       if (!items.length) {
-        const filtered = l.q || l.agent || l.category;
+        if (l.error) return notice;
+        const filtered = l.q || l.agent || l.category || l.attention;
         const totalZero = !filtered && l.total === 0;
         return emptyState({
           title: totalZero ? "技能库还没有技能" : "没有匹配的技能",
@@ -297,7 +312,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
           <button class="skm-btn skm-btn-secondary skm-btn-sm" data-act="lib-page" data-dir="1" ${pageNo >= pages ? "disabled" : ""}>下一页${icon("chevronRight", 14)}</button>
         </div>
       </div>`;
-      return body + pager;
+      return notice + (l.error ? '<p class="skm-meta-note">以下为上次成功查询的快照，不代表当前筛选结果。</p>' : "") + body + pager;
     }
 
     function agentNavigation() {
@@ -313,7 +328,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
     function libraryHTML() {
       const l = state.library;
       return `<div class="skm-page">
-        ${pageHead(state.view === "readme" ? "技能 README" : "技能库", { badge: nf(l.total), actions: `<button class="skm-btn skm-btn-secondary skm-btn-sm" data-act="check-updates">检查更新</button><button class="skm-btn skm-btn-primary skm-btn-sm" data-act="scan">${icon("scan", 15)}扫描本机</button>` })}
+        ${pageHead(state.view === "readme" ? "技能 README" : "技能库", { badge: nf(libraryFiltered().length), actions: `<button class="skm-btn skm-btn-secondary skm-btn-sm" data-act="check-updates">检查更新</button><button class="skm-btn skm-btn-primary skm-btn-sm" data-act="scan">${icon("scan", 15)}扫描本机</button>` })}
         ${agentNavigation()}
         <div class="skm-toolbar-wrap">
         <div class="skm-toolbar">
@@ -321,6 +336,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
             <label class="skm-search">${icon("search", 16)}<input class="skm-input" type="search" data-lib-search placeholder="搜索技能名称或简介" value="${esc(l.q)}" aria-label="搜索技能" autocomplete="off" spellcheck="false"></label>
           </div>
           <div class="skm-toolbar-actions">
+            <div class="skm-availability"><select aria-label="按技能状态筛选" data-skill-attention>${attentionFilters.map(([id,label])=>`<option value="${id}" ${l.attention===id?"selected":""}>${label}</option>`).join("")}</select></div>
             <div class="skm-segmented is-icon" role="group" aria-label="视图"${state.view === "readme" ? " hidden" : ""}>
               <button class="skm-seg skm-seg-icon${l.view === "grid" ? " is-active" : ""}" data-act="lib-view" data-view="grid" aria-pressed="${l.view === "grid"}" title="网格视图">${icon("grid", 15)}</button>
               <button class="skm-seg skm-seg-icon${l.view === "list" ? " is-active" : ""}" data-act="lib-view" data-view="list" aria-pressed="${l.view === "list"}" title="列表视图">${icon("list", 15)}</button>
@@ -600,6 +616,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
     }
     let libraryRequest = 0, loadedQuery = "";
     async function loadLibrary() {
+      clearTimeout(state.searchTimer);
       const ticket = ++libraryRequest;
       const l = state.library;
       const params = new URLSearchParams({limit:"100"});
@@ -621,12 +638,13 @@ import { skillCategories } from "../../src/shared/skill-presentation";
           const result = await api("GET", "/library?" + params);
           if (signal?.aborted || ticket !== libraryRequest) return;
           const batch = result.items || [];
-          if (!batch.length) break;
+          if (!batch.length) throw Error("技能列表已变化，请刷新后重试");
           for (const item of batch) {
             if (!seen.has(item.id)) { items.push(item); seen.add(item.id); }
           }
           offset += batch.length;
         }
+        if (first.total != null && items.length !== first.total) throw Error("技能列表已变化，请刷新后重试");
         l.items = items;
         l.total = first.total ?? items.length;
         l.loaded = true;
@@ -635,7 +653,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       } catch (err) {
         if (signal?.aborted || ticket !== libraryRequest) return;
         l.error = err.message || "读取技能库失败";
-        if (!l.loaded) { l.items = []; l.total = 0; }
+        // Only replace the last successful result when every page has arrived.
       } finally {
         if (!signal?.aborted && ticket === libraryRequest) {
           l.loading = false;
@@ -651,7 +669,8 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       const total = q("[data-lib-total]", root);
       if (total) total.textContent = nf(state.library.total);
       const badge = q(".skm-page-title .skm-badge", root);
-      if (badge && state.view !== "settings") badge.textContent = nf(state.library.total);
+      if (badge && state.view !== "settings") badge.textContent = state.library.loading ? "…" : nf(libraryFiltered().length);
+      host.setAttribute("aria-busy", String(state.library.loading));
     }
 
     async function go(view) {
@@ -841,7 +860,7 @@ import { skillCategories } from "../../src/shared/skill-presentation";
           return;
         }
         if (act === "clear-filters") {
-          Object.assign(state.library, { q: "", agent: "", category: "", offset: 0 });
+          Object.assign(state.library, { q: "", agent: "", category: "", attention: "", offset: 0 });
           await loadLibrary();
           paintPage();
           return;
@@ -933,9 +952,16 @@ import { skillCategories } from "../../src/shared/skill-presentation";
         if (act === "retry") { await refreshAll(); return; }
       });
 
+      app.addEventListener("change", ev => {
+        if (!ev.target.matches("[data-skill-attention]")) return;
+        state.library.attention = ev.target.value;
+        state.library.offset = 0;
+        paintLibraryResults();
+      });
       app.addEventListener("input", (ev) => {
         const input = ev.target.closest("[data-lib-search]");
         if (!input) return;
+        ++libraryRequest; // Invalidate in-flight responses during the search debounce as well.
         state.library.q = input.value;
         state.library.offset = 0;
         clearTimeout(state.searchTimer);

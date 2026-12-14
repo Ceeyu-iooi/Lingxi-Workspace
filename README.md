@@ -1,111 +1,103 @@
 <div align="center">
-
-<img src="static/assets/lingxi-logo.svg" width="88" height="88" alt="灵犀工作坊"><br>**灵犀工作坊**
-
-<h3>在一个工作台里安排工作、管理提示词，并查看 AI 用量</h3>
-
-<a href="https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases"><b>下载</b></a>&emsp;<a href="#get-started">开始使用</a>&emsp;<a href="#agents">Agents</a>&emsp;<a href="#how-it-works">工作原理</a>
-
-[![Release](https://img.shields.io/github/v/release/Ceeyu-iooi/Lingxi-Workspace?include_prereleases&style=flat&label=release)](https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-2563eb?style=flat)](#get-started)
-[![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-595959?style=flat)](LICENSE)
-
+  <img src="static/assets/lingxi-logo.svg" width="88" height="88" alt="灵犀工作坊标识">
+  <h1>灵犀工作坊</h1>
+  <p>安排待办、整理提示词和技能，查看本机 AI 用量。</p>
+  <p><a href="https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases"><b>下载 Windows 版</b></a>　<a href="#开始使用">开始使用</a>　<a href="#界面一览">界面一览</a>　<a href="#架构与资料">架构与资料</a></p>
+  <a href="https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases"><img src="https://img.shields.io/github/v/release/Ceeyu-iooi/Lingxi-Workspace?include_prereleases&style=flat-square&label=release" alt="当前发布版本"></a>
+  <img src="https://img.shields.io/badge/desktop-Windows_x64-172337?style=flat-square" alt="桌面版支持 Windows x64">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-CC_BY--NC_4.0-536278?style=flat-square" alt="CC BY-NC 4.0"></a>
 </div>
 
 <p align="center">
-<a href="https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases">
-<picture>
-  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/workbench/overview-compact-dark.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/overview-dark.webp">
-  <source media="(max-width: 600px)" srcset="docs/images/workbench/overview-compact.webp">
-  <img src="docs/images/workbench/overview.webp" width="900" alt="灵犀工作坊功能图，展示项目与待办、提示词、技能和用量监测">
-</picture>
-</a>
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/workbench/overview-compact.webp">
+    <img src="docs/images/workbench/overview.webp" width="960" alt="灵犀工作坊总览，显示近期待办和各模块摘要">
+  </picture>
 </p>
 
-界面示例使用合成内容，实际统计以本机已采集记录为准。
+## 界面一览
 
-<a id="features"></a>
+以下界面使用示例数据。用量与金额以本机实际采集或导入的记录为准。
 
-## 用灵犀工作坊做什么
+<details>
+<summary><b>总览与待办</b></summary>
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<img src="docs/images/workbench/planning.webp" alt="项目目录与当期待办" width="100%"><br>
-<b>安排一周的工作</b><br>
-从总览查看近期待办，按项目和状态整理事项，在列表与甘特图之间切换。
-</td>
-<td width="50%" valign="top">
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/settings-dark.webp"><img src="docs/images/workbench/settings.webp" alt="设置中心的分类导航与外观面板" width="100%"></picture><br>
-<b>管理本机工作台</b><br>
-设置主题、字号、快捷键与用量来源，普通偏好修改自动保存。AI 服务凭据单独提交，在数据设置中备份或迁移 Profile。
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/skills-dark.webp"><img src="docs/images/workbench/skills.webp" alt="技能列表中的 Agent 导航与功能表" width="100%"></picture><br>
-<b>查看每个技能的用途</b><br>
-按 Agent 查看可用技能和功能，打开原文或检查来源仓库更新。
-</td>
-<td width="50%" valign="top">
-<img src="docs/images/workbench/usage.webp" alt="用量监测的来源筛选、趋势和明细" width="100%"><br>
-<b>核对用量和花费</b><br>
-查看可核验的 Token、缓存和费用，按来源、模型与时间筛选。记账支持账单导入预览、分类与趋势。
-</td>
-</tr>
-</table>
+![待办列表与项目安排](docs/images/workbench/planning.webp)
 
-<a id="get-started"></a>
+从总览打开近期待办，在列表与甘特图之间切换。未排期的事项保留为空，不自动补日期。
+
+</details>
+
+<details>
+<summary><b>用量与记账</b></summary>
+
+![本机 AI 用量、趋势和请求明细](docs/images/workbench/usage.webp)
+
+查看 Codex、ZCode、DeepSeek Harness 等已登记来源，按时间、Agent 和项目核对用量。账单导入前先预览，确认后可查收支走势和明细。
+
+![账单趋势及明细](docs/images/workbench/finance.webp)
+
+</details>
+
+<details>
+<summary><b>提示词与技能</b></summary>
+
+<picture>
+  <img src="docs/images/workbench/skills.webp" alt="技能索引及 Agent 分类">
+</picture>
+
+管理 Markdown 提示词；按 Agent 和类别查看已登记目录的技能。扫描不会执行技能说明或脚本。
+
+</details>
+
+<details>
+<summary><b>外观与设置</b></summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/settings-dark.webp">
+  <img src="docs/images/workbench/settings.webp" alt="灵犀外观和本机设置">
+</picture>
+
+切换浅色或深色外观、调整字号，并按需设置采集来源、本地资料与备份。
+
+![共享弹窗的表单和底部操作](docs/images/workbench/dialog.webp)
+
+</details>
 
 ## 开始使用
 
-**Windows x64** · 从 [Releases](https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases) 下载并运行 `Lingxi-Workbench-版本-x64-Setup.exe`。桌面版自带 Electron 运行时。
+<details>
+<summary><b>Windows x64 安装</b></summary>
 
-**本机网页版** · 下载公开源码，使用 Node.js 24 LTS。
+从 [Releases](https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases) 下载 `Lingxi-Workbench-*-x64-Setup.exe`。首次打开时选用已有 Profile，或新建一个。可在「设置 → 关于」检查更新。
+
+</details>
+
+<details>
+<summary><b>从公开源码运行网页版</b></summary>
+
+安装 Node.js 24 或更新版本。在终端运行：
 
 ```sh
+git clone https://github.com/Ceeyu-iooi/Lingxi-Workspace.git
+cd Lingxi-Workspace
 npm ci
 npm run build:web
 npm start
 ```
 
-打开 [127.0.0.1:8765](http://127.0.0.1:8765/)。Windows 也可运行 `start.bat`。
-
-首次启动选择或创建 Profile 并填写用户名。用量监测与 AI 服务可按需连接。
-
-<details>
-<summary><b>更新、局域网和资料位置</b></summary>
-
-- 桌面版可从「设置 → 关于」检查更新。下载和安装由用户确认，可用发布页的 SHA-256 校验安装包。
-- 网页默认监听本机。需要局域网访问时，在「数据与备份」配置监听范围和连接凭证，保存后重启网页后台。
-- 网页和桌面 Profile 分开保存，默认目录名为 `profile`。备份、恢复和迁移从「数据与备份」进入。
+打开 [127.0.0.1:8765](http://127.0.0.1:8765/)。Windows 构建完成后也可以双击 `start.bat`。网页默认仅本机访问；如需开放到局域网，在「数据与备份」配置地址与连接凭证，保存后重启后端。
 
 </details>
 
-<a id="agents"></a>
+## 架构与资料
 
-## Agents 与 AI 服务
+[![React 网页与 Electron 桌面外壳共享 Node.js 后端，SQLite 保存在各自的本机 Profile。](docs/images/architecture.svg)](ARCHITECTURE.md)
 
-| 用途 | 操作 |
-| --- | --- |
-| 本机用量 | 在用量设置中登记 Codex、ZCode、DeepSeek Harness 等来源，查看可读取的日志历史 |
-| 供应商账户 | 按需配置 API Key，查询供应商实际提供的余额、费用或用量 |
-| 技能索引 | 查看共享 Agent、Codex、Claude Code、Cursor、Gemini CLI 等已登记目录，按 Agent 浏览功能 |
-| 提示词 | 在右侧预览并编辑 Markdown，复制可直接使用的内容 |
+网页与桌面使用独立的本机 Profile。备份、恢复或迁移从「数据与备份」进入。完整备份可加密；凭据保存在服务端 Profile。AI 评估、优化和识别只在你触发时向已配置服务发送所需内容。
 
-<a id="how-it-works"></a>
+[架构与资料流](ARCHITECTURE.md) · [用量统计口径](TOKEN_ACCOUNTING.md) · [设计规范](DESIGN.md)
 
-## 工作原理
+## 反馈与许可
 
-<p align="center"><img src="docs/images/architecture.svg" width="900" alt="灵犀工作坊架构图，包含网页、桌面、Node 后端、SQLite 与外部来源"></p>
-
-主应用使用 React 和 TypeScript，Git 时间轴独立使用 Semanote-Agent 的 Vue 组件。Node.js 后端通过 SQLite 管理 Profile、提示词、用量和记账数据。桌面版使用 Electron。 [架构与资料流](ARCHITECTURE.md) · [用量口径](TOKEN_ACCOUNTING.md)
-
-## 隐私
-
-技能扫描只读取已登记目录。AI 评估、优化和识别只在用户触发时向已配置服务发送所需输入。凭据留在服务端 Profile，完整备份使用用户设定的口令加密。
-
-## 贡献与许可
-
-[提交反馈](https://github.com/Ceeyu-iooi/Lingxi-Workspace/issues) · [设计规范](DESIGN.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [许可证](LICENSE)
+[提交反馈](https://github.com/Ceeyu-iooi/Lingxi-Workspace/issues) · [第三方组件与致谢](THIRD_PARTY_NOTICES.md) · [许可](LICENSE)

@@ -905,11 +905,15 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     const body = q("#usage-body", root),
       accounts = q("#usage-accounts", root);
     window.usageView.init(body);
-    window.workbenchUI?.sortable(
-      q(".usage-tab-list", root),
+    // The shell moves these live tabs into the module bar. Keep their original
+    // listeners, sorting, ARIA relationships and focus while switching scopes.
+    const tabList = q(".usage-tab-list", root);
+    const stopSorting = window.workbenchUI?.sortable(
+      tabList,
       "[data-usage-tab]",
       "wb-usage-order",
     );
+    if (stopSorting) window.usageCharts.track(root, stopSorting);
     const select = (k) => q("#usage-" + k, root);
     const modelFilter = window.usageFilters.models(
       root,
@@ -1163,7 +1167,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         "aria-labelledby",
         "usage-tab-" + scope,
       );
-      qa("[data-usage-tab]", root).forEach((b) => {
+      qa("[data-usage-tab]", tabList).forEach((b) => {
         const selected = b.dataset.usageTab === scope;
         b.setAttribute("aria-selected", String(selected));
         b.tabIndex = selected ? 0 : -1;
@@ -1211,7 +1215,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       filters.get(scope).keys = keyFilter.get();
       filters.get(scope).models = modelFilter.get();
     };
-    qa("[data-usage-tab]", root).forEach(
+    qa("[data-usage-tab]", tabList).forEach(
       (tab) =>
         (tab.onclick = () => {
           if (scope === tab.dataset.usageTab) return;
@@ -1240,8 +1244,9 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
           request();
         }),
     );
-    q(".usage-tab-list", root).onkeydown = (event) => {
-      const tabs = qa("[data-usage-tab]", root),
+    tabList.onkeydown = (event) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      const tabs = qa("[data-usage-tab]", tabList),
         index = tabs.indexOf(event.target);
       if (
         index < 0 ||
