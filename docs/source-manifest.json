@@ -11,7 +11,7 @@
     },
     {
       "file": "README.md",
-      "sha256": "6e1d1d643d6cee727b65eaa6ffe985f50c81e25772376be406171160a6fa4068"
+      "sha256": "53beb9aafa176df58c95ee6aa3b3db8bc36ed12cbbfb8af0b1be72ab2e0ee7ac"
     },
     {
       "file": "LICENSE",
@@ -1167,11 +1167,11 @@
     },
     {
       "file": "docs/images/workbench/dialog.webp",
-      "sha256": "1e6868b726abe74f3a292db52c156efda336bb3cf014006a933278c280cad5f2"
+      "sha256": "29c11e202f39ce58321c5f94367089632420f7521fdb1f699195c880c248a123"
     },
     {
       "file": "docs/images/workbench/finance.webp",
-      "sha256": "c986c76489bdbc1b68793e0736e6949a421a7245bbb9b6b8a3f58c590ea13085"
+      "sha256": "674affa2ab67006ad5095b3e32efd5ec4638776e3c26169a3d62b7122e7ec2da"
     },
     {
       "file": "docs/images/workbench/overview-compact-dark.webp",
@@ -1187,11 +1187,11 @@
     },
     {
       "file": "docs/images/workbench/overview.webp",
-      "sha256": "cd61f7605b186a74a0e51bb0b9b8a2a30465423b9f591a0bb45310c7695dafdd"
+      "sha256": "f4e8ac959ad2428718b9ccd06293d595eeb388cb438dc36cf159d58b2adc71e7"
     },
     {
       "file": "docs/images/workbench/planning.webp",
-      "sha256": "f75ef011a39f78b5bd3f3c5b2c8324bc439403f294a46db85e91a1e647d684f5"
+      "sha256": "c39430cf361557930ce0cd260ee4966d9266b9a449516c2b82ce23fd7719549b"
     },
     {
       "file": "docs/images/workbench/settings-dark.webp",
@@ -1207,11 +1207,11 @@
     },
     {
       "file": "docs/images/workbench/skills.webp",
-      "sha256": "d3fd4ee5753939e4e36e5e3725ef0fe5c923f87456eb8cff6db7945866d4615f"
+      "sha256": "eb3df9d4617bab0d411a530c8961495d276f71f602f433bc2df18828135b2511"
     },
     {
       "file": "docs/images/workbench/usage.webp",
-      "sha256": "757dbda7e2c252aa879ead67f24e9b305dc59abd42b5f6d11fe8f908e78ad336"
+      "sha256": "c30eb2180ed0fc8c9e96b0fa6b50dab74f68ec0d6d93b6f7053d42f281bac9d1"
     },
     {
       "file": "docs/product-manifest.json",
@@ -1248,6 +1248,22 @@
     {
       "file": "scripts/capture_antigravity_usage.mjs",
       "sha256": "42b4e8838a40ed66bc538fbd72f703637cf02ca1e7427bb6959c7cb360d80f07"
+    },
+    {
+      "file": "docs/images/workbench/finance-details.webp",
+      "sha256": "764fc7e910b9f90dae87135a95e6fb900a2f57214f389662aae34a4f8b3ab178"
+    },
+    {
+      "file": "docs/images/workbench/prompts.webp",
+      "sha256": "d00e009613c47bc373119529ccf8806266e1d3a55d5d12cd3b621e94171cb513"
+    },
+    {
+      "file": "docs/images/workbench/task-list.webp",
+      "sha256": "5e96ae99189d683dbcabded9722f7d4e413a8115deee5d0a5f91d9da5dc96a08"
+    },
+    {
+      "file": "docs/images/workbench/usage-trend.webp",
+      "sha256": "1401b1d67840f26b52926f73a6c12944f548d2d1368f0922cb7947b89858f94e"
     }
   ]
 }
