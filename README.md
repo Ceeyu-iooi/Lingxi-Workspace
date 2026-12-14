@@ -10,57 +10,64 @@
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="docs/images/workbench/overview-compact.webp">
-    <img src="docs/images/workbench/overview.webp" width="960" alt="灵犀工作坊总览，显示近期待办和各模块摘要">
+    <img src="docs/images/workbench/overview.webp" width="1040" alt="灵犀工作坊总览，展示近期待办、AI 用量、月度收支和资料库">
   </picture>
 </p>
 
 ## 界面一览
 
-以下界面使用示例数据。用量与金额以本机实际采集或导入的记录为准。
+点击模块标题展开配图。所有截图都使用演示数据。
 
 <details>
-<summary><b>总览与待办</b></summary>
+<summary><b>01｜项目与待办</b></summary>
 
-![待办列表与项目安排](docs/images/workbench/planning.webp)
+甘特图看排期，列表看完成状态和截止日；两种视图使用同一份待办。
 
-从总览打开近期待办，在列表与甘特图之间切换。未排期的事项保留为空，不自动补日期。
+[![项目与待办的甘特图，含项目目录和跨日安排](docs/images/workbench/planning.webp)](docs/images/workbench/planning.webp)
+
+[![待办列表，展示项目、截止日期和完成状态](docs/images/workbench/task-list.webp)](docs/images/workbench/task-list.webp)
 
 </details>
 
 <details>
-<summary><b>用量与记账</b></summary>
+<summary><b>02｜AI 用量</b></summary>
 
-![本机 AI 用量、趋势和请求明细](docs/images/workbench/usage.webp)
+按 Agent、模型或工作区查看 Token 汇总、活动趋势和请求记录。
 
-查看 Codex、ZCode、DeepSeek Harness 等已登记来源，按时间、Agent 和项目核对用量。账单导入前先预览，确认后可查收支走势和明细。
+[![按 Agent 汇总的请求与 Token 指标](docs/images/workbench/usage.webp)](docs/images/workbench/usage.webp)
 
-![账单趋势及明细](docs/images/workbench/finance.webp)
-
-</details>
-
-<details>
-<summary><b>提示词与技能</b></summary>
-
-<picture>
-  <img src="docs/images/workbench/skills.webp" alt="技能索引及 Agent 分类">
-</picture>
-
-管理 Markdown 提示词；按 Agent 和类别查看已登记目录的技能。扫描不会执行技能说明或脚本。
+[![每日 Token 曲线与模型用量占比](docs/images/workbench/usage-trend.webp)](docs/images/workbench/usage-trend.webp)
 
 </details>
 
 <details>
-<summary><b>外观与设置</b></summary>
+<summary><b>03｜记账</b></summary>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench/settings-dark.webp">
-  <img src="docs/images/workbench/settings.webp" alt="灵犀外观和本机设置">
-</picture>
+看当月收支和净结余，按分类核对资金去向与交易明细。
 
-切换浅色或深色外观、调整字号，并按需设置采集来源、本地资料与备份。
+[![当月收支、净结余及收支曲线](docs/images/workbench/finance.webp)](docs/images/workbench/finance.webp)
 
-![共享弹窗的表单和底部操作](docs/images/workbench/dialog.webp)
+[![支出分类、重点交易及账单明细](docs/images/workbench/finance-details.webp)](docs/images/workbench/finance-details.webp)
+
+</details>
+
+<details>
+<summary><b>04｜提示词与技能</b></summary>
+
+按分类管理提示词；技能库索引本机已登记的 Agent 目录，不执行说明或脚本。
+
+[![带分类和标签的 Markdown 提示词库](docs/images/workbench/prompts.webp)](docs/images/workbench/prompts.webp)
+
+[![展示不同 Agent 来源和中文说明的技能卡片](docs/images/workbench/skills.webp)](docs/images/workbench/skills.webp)
+
+</details>
+
+<details>
+<summary><b>05｜操作窗口</b></summary>
+
+新建项目可填写名称和简介，底部保留「取消」与保存操作。
+
+[![填好名称与简介的项目创建窗口](docs/images/workbench/dialog.webp)](docs/images/workbench/dialog.webp)
 
 </details>
 
