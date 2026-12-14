@@ -129,6 +129,7 @@ import {helpButton} from "../app/help";
   }
   function header() {
     const main=document.getElementById("main"), shell=main?.parentElement; if(!main||!shell) return;
+    window.WorkbenchMotion.syncModuleRails(main);
     let source=main.querySelector(".usage-tabs") || main.querySelector(".module-tabs") || main.querySelector(".module-surface .page-head");
     if(source && !source.textContent.trim())source=null;
     const panel=main.querySelector(".agent-value-panel"), valueHost=main.querySelector("[data-codex-value]");if(panel&&valueHost&&main.querySelector("#usage-body")?.dataset.usageScope==="codex"&&panel.parentElement!==valueHost)valueHost.replaceChildren(panel);
@@ -150,7 +151,7 @@ import {helpButton} from "../app/help";
       }
     }
     if (bar.querySelector(".usage-tabs") && main.querySelector("#usage-panel")) return;
-    const embedded=!!main.querySelector(".skm-topbar,.ob-top,.task-page-heading,.finance-filters");
+    const embedded=!!main.querySelector(".module-rail,.skm-topbar,.ob-top,.task-page-heading,.finance-filters");
     bar.hidden=embedded;
     if(embedded){bar.replaceChildren();bar._signature=undefined;return;}
     if(source){
@@ -169,6 +170,12 @@ import {helpButton} from "../app/help";
     else if(!bar.textContent.trim() || bar.dataset.view!==location.hash.split('/')[1]){const label=document.querySelector('#nav a.on .nav-label')?.textContent||"工作台";bar.textContent=label;bar.dataset.view=location.hash.split('/')[1]||"overview";}
   }
   window.LingxiDesign = { profileCards, selectProfile, resetCards, mountAbout, profileMenuMarkup, connectButton, identity, about, login, tooltipMarkup, header, escape };
-  const ready=()=>{const main=document.getElementById("main");if(!main)return;let scheduled=false;new MutationObserver(()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;header();});}).observe(main,{childList:true,subtree:true,attributes:true,attributeFilter:["class","aria-selected","aria-pressed"]});header();};
+  const ready=()=>{const main=document.getElementById("main");if(!main)return;let scheduled=false;new MutationObserver(records=>{
+    if(scheduled) return;
+    // Count-up frames replace text, not navigation. Avoid re-reading large charts on each tick.
+    if(!records.some(change=>change.type==="attributes"||[...change.addedNodes,...change.removedNodes].some(node=>node.nodeType===1)))return;
+    scheduled=true;
+    requestAnimationFrame(()=>{scheduled=false;header();});
+  }).observe(main,{childList:true,subtree:true,attributes:true,attributeFilter:["class","aria-selected","aria-pressed"]});header();};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready,{once:true});else queueMicrotask(ready);
 })();

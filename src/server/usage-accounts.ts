@@ -36,6 +36,7 @@ export class UsageAccounts {
   constructor(
     readonly monitor: Monitor,
     readonly control: Control,
+    private readonly transport: Readonly<{ providerJSON: typeof providerJSON; platformJSON: typeof platformJSON }> = { providerJSON, platformJSON },
   ) {
     this.lmu = new LMU(control);
     monitor.profile.db.exec(
@@ -141,7 +142,7 @@ export class UsageAccounts {
       ];
     for (const credential of candidates)
       try {
-        const data = await platformJSON(
+        const data = await this.transport.platformJSON(
           "https://platform.deepseek.com/api/v0/users/get_api_keys",
           "Bearer " + credential,
         );
@@ -485,7 +486,7 @@ export class UsageAccounts {
   }
   private async deepseek(key: string) {
     const get = (path: string) =>
-        providerJSON("https://api.deepseek.com" + path, {
+        this.transport.providerJSON("https://api.deepseek.com" + path, {
           Authorization: "Bearer " + key,
         }),
       data = await get("/user/balance");
@@ -548,7 +549,7 @@ export class UsageAccounts {
       ["quota/limit", "platformQuota"],
     ])
       try {
-        result[field] = await platformJSON(
+        result[field] = await this.transport.platformJSON(
           origin + "/api/monitor/usage/" + path,
           key,
         );
@@ -596,7 +597,7 @@ export class UsageAccounts {
             modelProductName: "",
             paymentType: "",
           }),
-          raw = await platformJSON(
+          raw = await this.transport.platformJSON(
             "https://bigmodel.cn/api/finance/expenseBill/expenseBillListByDay?" +
               params,
             key,
@@ -641,7 +642,7 @@ export class UsageAccounts {
         unavailable: {},
       };
     try {
-      const report = await platformJSON(
+      const report = await this.transport.platformJSON(
           "https://bigmodel.cn/api/biz/account/query-customer-account-report",
           key,
         ),
@@ -738,7 +739,7 @@ export class UsageAccounts {
           url =
             "https://platform.deepseek.com/api/v0/usage/by_api_key/amount?" +
             params,
-          data = await platformJSON(
+          data = await this.transport.platformJSON(
             url,
             "Bearer " + key.replace(/^(?:Bearer\s+)+/i, ""),
           );
@@ -763,7 +764,7 @@ export class UsageAccounts {
         );
         try {
           const fees = deepseekCosts(
-            await platformJSON(
+            await this.transport.platformJSON(
               url.replace("/amount?", "/cost?"),
               "Bearer " + key,
             ),
@@ -798,7 +799,7 @@ export class UsageAccounts {
       if (rows.some((r) => r.cost === null))
         result.unavailable.cost = "部分费用暂未返回";
       try {
-        const data = await platformJSON(
+        const data = await this.transport.platformJSON(
           "https://platform.deepseek.com/api/v0/users/get_user_summary",
           "Bearer " + key,
         );
@@ -835,7 +836,7 @@ export class UsageAccounts {
     const parsed = validateURL(row.apiUrl),
       cursors = new Set<string>();
     let url = parsed.href,
-      raw = await platformJSON(url, "Bearer " + key, false);
+      raw = await this.transport.platformJSON(url, "Bearer " + key, false);
     rows = normalizeHistory(raw, row);
     while (raw.next_page || raw.nextPage) {
       const cursor = raw.next_page || raw.nextPage;
@@ -849,7 +850,7 @@ export class UsageAccounts {
       cursors.add(cursor);
       const next = new URL(url);
       next.searchParams.set("page", cursor);
-      raw = await platformJSON(next.href, "Bearer " + key, false);
+      raw = await this.transport.platformJSON(next.href, "Bearer " + key, false);
       rows.push(...normalizeHistory(raw, row));
       if (rows.length > 10000) throw new Error("历史记录过多，请缩短查询范围");
     }

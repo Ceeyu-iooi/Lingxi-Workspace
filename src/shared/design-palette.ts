@@ -1,6 +1,6 @@
 export const designPalette = {
   "light": {
-    "shell": "#ffffff", "canvas": "#f7f8fa", "surface": "#ffffff", "surface-soft": "#f3f4f6",
+    "shell": "#ffffff", "canvas": "#ffffff", "surface": "#ffffff", "surface-soft": "#f3f4f6",
     "ink": "#191c29", "ink-2": "#454b59", "ink-3": "#646b7a", "line": "#e1e4ea",
     "accent": "#2563eb", "accent-soft": "#eaf0ff", "accent-text": "#1d4ed8",
     "success": "#16734b", "warning": "#925d0d", "danger": "#c12b42",

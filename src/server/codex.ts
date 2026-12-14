@@ -5,6 +5,7 @@ import { parseExact, type JsonObject } from "./profile.ts";
 import { listFiles } from "./log-readers.ts";
 import { parseCodexFile } from "./codex-reader.ts";
 import { parseCodexBatch } from "./codex-reader-pool.ts";
+import { affectedEvidence } from "./codex-evidence.ts";
 import { CompactCodexWriter } from "./usage-storage.ts";
 
 const FAILED_READ_RETRY_MS = 5 * 60 * 1000;
@@ -14,8 +15,15 @@ export class Codex {
   private rootJobs = new Map<string,Promise<JsonObject>>();
   private failedReads = new Map<string, { version: string; retryAt: number }>();
   private coverageCache:{key:string;value:JsonObject}|null=null;
+  private compact = false;
   constructor(readonly monitor: Monitor,private allowed=()=>true) {
-    const db=monitor.profile.db;db.exec('CREATE TABLE IF NOT EXISTS codex_coverage_versions(owner TEXT PRIMARY KEY,version INTEGER NOT NULL)');
+    this.installCoverage();
+  }
+  private installCoverage() {
+    const db=this.monitor.profile.db;
+    this.compact=db.usageStorage;
+    this.coverageCache=null;
+    db.exec('CREATE TABLE IF NOT EXISTS codex_coverage_versions(owner TEXT PRIMARY KEY,version INTEGER NOT NULL)');
     for(const table of [db.usageStorage?'compact_codex_evidence':'codex_evidence','codex_reads'])for(const op of ['INSERT','UPDATE','DELETE']){const row=op==='DELETE'?'OLD':'NEW',owner=table.startsWith('compact_')?'(SELECT value FROM usage_strings WHERE k='+row+'.owner)':row+'.owner';db.exec(`CREATE TRIGGER IF NOT EXISTS coverage_${table}_${op.toLowerCase()} AFTER ${op} ON ${table} BEGIN INSERT INTO codex_coverage_versions VALUES(${owner},1) ON CONFLICT(owner) DO UPDATE SET version=version+1; END;`);}
   }
   parse(file:string){return parseCodexFile(file);}
@@ -43,6 +51,9 @@ export class Codex {
     return next;
   }
   private async scan(root: string) {
+    // A fresh Profile is switched to packed storage after the first Monitor
+    // is constructed. Its old table triggers do not survive this conversion.
+    if (this.compact !== this.monitor.profile.db.usageStorage) this.installCoverage();
     const begun=performance.now();
     if (!existsSync(root) || !statSync(root).isDirectory())
       throw new Error("Codex sessions 目录不存在");
@@ -71,15 +82,11 @@ export class Codex {
       profile = this.monitor.profile,
       owner = profile.owner,
       db = profile.db,
-      cursors = new Map(
-        (
-          db
-            .prepare("SELECT * FROM cursors WHERE owner=?")
-            .all(owner) as JsonObject[]
-        ).map((r) => [r.path, r]),
-      ),
+      cursors = new Map<string, JsonObject>(),
       parsed: JsonObject[] = [],
       errors: JsonObject[] = [];
+    const saved = db.prepare("SELECT path,offset,state FROM cursors WHERE owner=?");
+    for (const cursor of saved.iterate(owner)) cursors.set(cursor.path, cursor);
     let pending = 0;
     const discovered=performance.now();
     const changed = new Map<string, string>();
@@ -136,23 +143,13 @@ export class Codex {
       corrected = 0;
     profile.transaction(() => {
       const writer=db.usageStorage?new CompactCodexWriter(db,owner):null;
-      const retained: JsonObject[] = (
-            db
-              .prepare(
-                "SELECT id,verified,session,at,cumulative,last_usage,lineage,usage,model,reason FROM codex_evidence WHERE owner=?",
-              )
-              .all(owner) as JsonObject[]
-          ).map((r) => ({
-            ...r,
-            cumulative: parseExact(r.cumulative),
-            last_usage: parseExact(r.last_usage),
-            lineage: parseExact(r.lineage),
-          })),
-        pool = [...retained, ...parsed.flatMap((r) => r.observations)],
-        existingById = new Map<string, JsonObject>(retained.map(e=>[e.id,e])),
+      const incoming = parsed.flatMap(item => item.observations);
+      const affected = affectedEvidence(db, owner, incoming);
+      const existingById = new Map<string, JsonObject>(),
         snapshots = new Map<string, Map<string, JsonObject>>(),
-        inherited = new Map<string, string[]>(),
-        ancestors = new Map<string, JsonObject>();
+        inherited = new Map<string, string>(),
+        ancestors = new Map<string, JsonObject>(),
+        children: JsonObject[] = [];
       const rememberSnapshot = (e:JsonObject) => {
         if(!e.id.startsWith('codex:v4:s:'))return;
         const key=canonical([e.session,e.at]);
@@ -160,12 +157,35 @@ export class Codex {
         if(!bucket)snapshots.set(key,bucket=new Map());
         bucket.set(e.id,e);
       };
-      retained.forEach(rememberSnapshot);
-      for (const e of pool) {
-        const key = canonical([e.session, e.cumulative, e.last_usage]);
-        (inherited.get(key) || inherited.set(key, []).get(key)!).push(e.at);
-        if (e.lineage?.parent) ancestors.set(e.session, e.lineage);
+      const indexFamily = (e: JsonObject) => {
+        if (affected.parents.has(e.session) && e.at) {
+          const key = canonical([e.session, e.cumulative, e.last_usage]);
+          const previous = inherited.get(key);
+          if (!previous || e.at < previous) inherited.set(key, e.at);
+        }
+        if (e.lineage?.parent) {
+          ancestors.set(e.session, e.lineage);
+          if (e.verified) children.push(e);
+        }
+      };
+      for (const e of affected.rows) {
+        existingById.set(e.id, e);
+        rememberSnapshot(e);
+        indexFamily(e);
       }
+      incoming.forEach(indexFamily);
+      const isInherited = (e: JsonObject) => {
+        if (!e.lineage?.parent) return false;
+        const seen = new Set([e.session]);
+        let link = e.lineage;
+        while (link?.parent && !seen.has(link.parent)) {
+          seen.add(link.parent);
+          const when = inherited.get(canonical([link.parent, e.cumulative, e.last_usage]));
+          if (when && when <= link.before) return true;
+          link = ancestors.get(link.parent);
+        }
+        return false;
+      };
       const retire = (id: string, reason: string) => {
         if(writer)imported+=writer.flush();
         const old = db
@@ -184,28 +204,13 @@ export class Codex {
       };
       // A newly received parent can prove an unchanged child was inherited.
       // Recheck retained evidence without rereading every unchanged log file.
-      for (const e of pool) {
-        if (!e.verified || !e.id || !e.lineage?.parent) continue;
-        let relation = e.lineage,
-          seen = new Set([e.session]);
-        while (relation?.parent && !seen.has(relation.parent)) {
-          seen.add(relation.parent);
-          if (
-            (
-              inherited.get(
-                canonical([relation.parent, e.cumulative, e.last_usage]),
-              ) || []
-            ).some((at) => at && at <= relation.before)
-          ) {
-            retire(e.id, "inherited_copy");
-            db.prepare(
-              "UPDATE codex_evidence SET verified=0,usage='null',reason='inherited_copy' WHERE owner=? AND id=?",
-            ).run(owner, e.id);
-            e.verified=0;e.reason='inherited_copy';e.usage='null';
-            break;
-          }
-          relation = ancestors.get(relation.parent);
-        }
+      for (const e of children) {
+        if (!e.id || !isInherited(e)) continue;
+        retire(e.id, "inherited_copy");
+        db.prepare(
+          "UPDATE codex_evidence SET verified=0,usage='null',reason='inherited_copy' WHERE owner=? AND id=?",
+        ).run(owner, e.id);
+        e.verified=0;e.reason='inherited_copy';e.usage='null';
       }
       for (const item of parsed) {
         for(const timing of item.timings||[])this.monitor.activity.put(timing);
@@ -214,24 +219,7 @@ export class Codex {
           item.path,
         );
         for (const e of item.observations as JsonObject[]) {
-          let relation = e.lineage,
-            seen = new Set([e.session]),
-            shared = false;
-          while (relation?.parent && !seen.has(relation.parent)) {
-            seen.add(relation.parent);
-            if (
-              (
-                inherited.get(
-                  canonical([relation.parent, e.cumulative, e.last_usage]),
-                ) || []
-              ).some((at) => at && at <= relation.before)
-            ) {
-              shared = true;
-              break;
-            }
-            relation = ancestors.get(relation.parent);
-          }
-          if (shared) {
+          if (isInherited(e)) {
             e.usage = null;
             e.verified = 0;
             e.reason = "inherited_copy";
@@ -329,22 +317,8 @@ export class Codex {
               ")",
           ).run(
             owner,
-            ...columns.map((k) =>
-              [
-                "cumulative",
-                "last_usage",
-                "usage",
-                "baseline",
-                "raw",
-                "lineage",
-              ].includes(k)
-                ? canonical(e[k])
-                : e[k],
-            ),
+            ...columns.map(k => encoded[k]),
           );
-          const stored={...e,usage:canonical(e.usage)};
-          existingById.set(e.id,stored);
-          rememberSnapshot(stored);
           db.prepare("INSERT OR IGNORE INTO codex_links VALUES(?,?,?)").run(
             owner,
             item.path,
@@ -367,8 +341,15 @@ export class Codex {
               e.usage,
             );
           }
-          existingById.set(e.id,{...e,usage:canonical(e.usage)});
-          rememberSnapshot(existingById.get(e.id)!);
+          // Keep no references to the raw evidence beyond this batch. Responses
+          // need only identity/conflict fields; snapshots also need their intervals.
+          const stored: JsonObject = { id:e.id, verified:e.verified, reason:e.reason,
+            usage:encoded.usage, model:e.model };
+          if (e.id.startsWith("codex:v4:s:")) {
+            Object.assign(stored, { session:e.session, at:e.at, cumulative:e.cumulative, last_usage:e.last_usage });
+            rememberSnapshot(stored);
+          }
+          existingById.set(e.id, stored);
         }
         db.prepare("INSERT OR REPLACE INTO cursors VALUES(?,?,?,?)").run(
           owner,
@@ -378,6 +359,7 @@ export class Codex {
         );
       }
       if(writer)imported+=writer.flush();
+      affected.commit();
       db.prepare("INSERT OR REPLACE INTO codex_meta VALUES(?,?)").run(owner, 4);
     });
     return {

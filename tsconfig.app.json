@@ -23,6 +23,7 @@
   },
   "include": [
     "frontend/app/main.tsx",
+    "frontend/app/usage-sessions.ts",
     "frontend/app/git-timeline.ts",
     "frontend/app/standalone.tsx",
     "frontend/app/runtime.d.ts",

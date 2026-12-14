@@ -69,26 +69,72 @@
 .usage-model-popover .usage-model-options{height:auto;min-height:0}
 .usage-stable [data-usage-sessions][hidden],.usage-session-detail[hidden]{display:none!important}
 .usage-stable :is([data-usage-table],[data-usage-sessions]){height:auto;min-height:0}
-.usage-stable :is([data-usage-table],[data-usage-sessions]) .control-table-wrap{flex:0 1 auto;max-height:340px;border-radius:9px;border:1px solid var(--line)}
+.usage-stable :is([data-usage-table],[data-usage-sessions]) .control-table-wrap{flex:0 1 auto;max-height:clamp(300px,45vh,520px);border-radius:9px;border:1px solid var(--line)}
 .usage-stable :is([data-usage-table],[data-usage-sessions]) .control-table{border-collapse:separate;border-spacing:0}
 .usage-stable :is([data-usage-table],[data-usage-sessions]) thead th{position:sticky;top:0;z-index:2;padding:10px 12px;background:var(--surface);box-shadow:inset 0 -1px var(--line)}
 .usage-stable :is([data-usage-table],[data-usage-sessions]) thead button{display:flex;align-items:center;gap:7px;min-width:max-content;width:100%;min-height:30px;padding:0;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .usage-stable :is([data-usage-table],[data-usage-sessions]) thead [aria-sort]:not([aria-sort=none]) button{color:var(--accent-text);text-decoration:none}
 .usage-stable :is([data-usage-table],[data-usage-sessions]) thead button:hover{text-decoration:none}
-.usage-stable .usage-session-toggle{display:flex;align-items:center;gap:6px;width:100%;min-width:0;padding:4px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}
-.usage-session-toggle span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.usage-session-toggle[aria-expanded=true] span:first-child{rotate:90deg}
-.usage-session-project>th{font-weight:650}
-.usage-session-row>th{padding-inline-start:24px}
-.usage-session-detail ul li{display:grid;grid-template-columns:minmax(7ch,1fr) minmax(24px,3fr) max-content;align-items:center;gap:8px}
-.usage-session-track{display:block;height:5px;border-radius:4px;background:var(--line)}
-.usage-session-track i{display:block;height:100%;border-radius:inherit}
-.usage-stable [data-usage-table] .usage-table-tools{min-height:0;margin:4px 0 9px;justify-content:flex-end}
+/* Only the column headers are sticky. Keep names in the normal flow when
+   project rows expand and align numeric headers with their values. */
+[data-usage-sessions] .section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:var(--space-3)}
+[data-usage-sessions] .section-title h3{display:flex;align-items:center;gap:8px;margin:0}
+.usage-session-count{font-size:var(--text-caption);font-weight:500;color:var(--ink-3)}
+.session-fold,.usage-session-more button{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:var(--radius-control);padding:6px 10px;font:inherit;font-size:var(--text-caption);background:transparent;color:var(--accent-text);cursor:pointer;white-space:nowrap}
+.session-fold:disabled{cursor:default;color:var(--ink-3)}
+.session-fold:enabled:is(:hover,:focus-visible),.usage-session-more button:is(:hover,:focus-visible){background:var(--accent-soft)}
+[data-usage-sessions] .control-table-wrap[hidden]{display:none}
+[data-usage-sessions] .control-table-wrap{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;max-height:clamp(300px,45vh,520px)}
+/* The request log uses fixed 15/14/23% columns. Session rows need the
+   wider tree column and auto sizing for exact counts and partial rates. */
+.usage-table-panel[data-usage-sessions] .control-table{table-layout:auto;min-width:690px;font-variant-numeric:tabular-nums}
+[data-usage-sessions] .control-table tr>:is(td,th):nth-child(-n+3){width:auto}
+[data-usage-sessions] .control-table thead tr>th:first-child{width:35%;min-width:230px}
+[data-usage-sessions] .control-table tbody td{height:50px;max-height:none}
+[data-usage-sessions] .control-table :is(td,th){padding:10px 14px;vertical-align:middle}
+.usage-stable [data-usage-sessions] thead th:not(:first-child) button,[data-usage-sessions] thead th:not(:first-child) button{justify-content:flex-end}
+[data-usage-sessions] tbody th{max-width:0;text-align:left;font-weight:500}
+[data-usage-sessions] tbody tr:not(.usage-session-detail,.usage-session-more)>td{text-align:right;white-space:nowrap}
+[data-usage-sessions] tbody tr:not(.usage-session-detail,.usage-session-more)>td:last-child{color:var(--ink-2)}
+[data-usage-sessions] tbody tr:last-child>:is(td,th){border-block-end:0}
+[data-usage-sessions] tbody .usage-session-project>th{color:var(--ink);font-weight:620}
+[data-usage-sessions] tbody .usage-session-project:has([aria-expanded=true]){background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+[data-usage-sessions] tbody .usage-session-row>th{padding-inline-start:40px;color:var(--ink-2)}
+[data-usage-sessions] tbody .usage-session-row:has([aria-expanded=true])>th{color:var(--accent-text)}
+[data-usage-sessions] .control-table tbody .usage-session-toggle,.session-static{
+  display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:30px;
+  padding:2px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer
+}
+[data-usage-sessions] .control-table tbody .usage-session-toggle:hover{color:var(--accent-text)}
+.session-static{cursor:default;padding-inline-start:22px}
+.session-kind,.session-chevron{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.session-chevron{width:14px;height:14px;color:var(--ink-3)}
+.usage-session-toggle[aria-expanded=true] .session-chevron{transform:rotate(90deg);color:var(--accent-text)}
+.usage-session-project .session-kind{color:var(--accent-text)}
+.session-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.usage-session-toggle small{border-radius:6px;min-width:22px;padding:2px 6px;font-weight:500;text-align:center;color:var(--ink-2);background:var(--surface-soft);font-size:var(--text-caption);line-height:1.3}
+.usage-session-toggle[aria-expanded=true] small{color:var(--accent-text);background:var(--accent-soft)}
+.session-rate{display:inline-flex;align-items:center;gap:8px}
+.session-rate i{display:inline-block;width:38px;height:5px;background:var(--line);border-radius:6px;overflow:hidden}
+.session-rate i::before{content:'';display:block;width:var(--hit);height:100%;background:var(--success);border-radius:inherit}
+.usage-session-detail td{background:color-mix(in srgb,var(--surface-soft) 62%,var(--surface))}
+.usage-session-detail ul{margin:0;padding:6px 8px 6px 48px;list-style:none;display:grid;gap:12px}
+.usage-session-detail ul li{display:grid;grid-template-columns:minmax(12ch,1.1fr) minmax(36px,3fr) minmax(12ch,max-content);align-items:center;gap:16px}
+.usage-session-detail li>span:first-child{overflow:hidden;text-overflow:ellipsis}
+.usage-session-detail b{text-align:end;font-weight:600}
+.usage-session-track{display:block;height:7px;border-radius:6px;background:var(--line)}
+.usage-session-track i{display:block;height:100%;border-radius:inherit;transform-origin:left}
+.usage-session-more td{text-align:center}
+.usage-session-more span{color:var(--ink-3)}
 [data-session-status]{margin:0 0 9px;color:var(--ink-2)}
 [data-session-status]:empty{display:none}
-[data-usage-sessions] tbody th{width:38%;text-align:left}
-.usage-session-detail td{background:var(--surface-soft)}
-.usage-session-detail ul{margin:0;padding:4px 0;list-style:none;display:grid;gap:8px}
+[data-session-status][data-error]{color:var(--danger)}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=reduced]) .session-chevron{transition:transform var(--duration-state) var(--ease-out)}
+  :root:not([data-motion=reduced]) .usage-session-track i{animation:session-bar-in var(--duration-reveal) var(--ease-out)}
+}
+@keyframes session-bar-in{from{transform:scaleX(.75);opacity:.5}}
+.usage-stable [data-usage-table] .usage-table-tools{min-height:0;margin:4px 0 9px;justify-content:flex-end}
 .lingxi-credit-reset{display:flex;flex-direction:column;justify-content:space-between;padding:12px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .lingxi-credit-reset>:is(.lingxi-credit-single,.lingxi-reset-card){min-height:0;background:none;border:0;box-shadow:none;margin:0;padding:0}
 .lingxi-credit-reset>.lingxi-credit-single{border-bottom:1px solid var(--line);padding:4px 0 10px}
@@ -144,9 +190,6 @@
 .resource-manager .resource-table :is(th,td){text-align:left}
 .resource-manager .resource-table :is(th,td):last-child,.resource-manager .resource-table :is(th,td):nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
 .resource-manager .resource-table td{max-width:55ch;overflow-wrap:anywhere}
-@media(max-width:700px){
-  .usage-session-detail li{grid-template-columns:minmax(0,1fr) max-content}
-}
 
 @media(min-width:1160px){}
 

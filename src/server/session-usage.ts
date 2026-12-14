@@ -207,6 +207,8 @@ export function aggregateSessions(
     now?: number;
     range?: [string, string];
     projectTree?: boolean;
+    /** Prepass projection when consuming a one-shot DB iterator. */
+    projectRows?: Iterable<JsonObject>;
     metadata?: (session: string, source?: string) => {title?: string; project?: string; parent?: string} | undefined;
   },
 ): SessionUsageResult {
@@ -239,7 +241,7 @@ export function aggregateSessions(
   };
   const inheritedProjects = new Map<string,string>();
   const hasChildren = new Set<string>();
-  const treeRows = options.projectTree ? Array.isArray(rows) ? rows : [...rows] : null;
+  const treeRows = options.projectTree ? options.projectRows ?? (Array.isArray(rows) ? rows : [...rows]) : null;
   if (treeRows) {
     for (const row of treeRows) {
       if (row.local_date < start || row.local_date > end || typeof row.session !== "string") continue;
@@ -248,7 +250,7 @@ export function aggregateSessions(
       else if (row.project && !inheritedProjects.has(row.source+'\0'+root)) inheritedProjects.set(row.source+'\0'+root,row.project);
     }
   }
-  for (const sourceRow of treeRows ?? rows) {
+  for (const sourceRow of options.projectRows ? rows : treeRows ?? rows) {
     const row=usageView(sourceRow);
     if (typeof row.local_date !== "string" || row.local_date < start || row.local_date > end) continue;
     summary.add(row);
@@ -444,9 +446,9 @@ export function aggregateSessions(
 }
 
 /**
- * Dataset-backed entry point used by the HTTP route and the taskbar bridge.
+ * Dataset-backed compatibility entry point for callers with resident rows.
  *
- * Reads through `Dataset.snapshot` so the same filter rules (source/provider/project/
+ * Uses the filtered dataset with the same rules (source/provider/project/
  * connection/model plus the date range) resolve sessions. `events` carries the raw rows
  * because session identity lives on the event, not on the daily aggregate.
  */
