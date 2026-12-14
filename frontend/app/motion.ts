@@ -78,5 +78,53 @@ function rows(root: HTMLElement, scrolling = false, _keepVisible = false) {
   return () => { animation.cancel(); preferences.disconnect(); media.removeEventListener('change', stop); };
 }
 
-(window as any).WorkbenchMotion = {rows,quiet,closeNow(dialog: HTMLDialogElement){(dialog as any)._skipMotion=true;nativeClose.call(dialog);delete (dialog as any)._skipMotion;}};
+/** Keep a single highlight behind the live, reorderable controls. CSS offsets
+ * remain in the rail's coordinates at every page zoom and scroll position. */
+function navigationRail(track: HTMLElement, vertical = false) {
+  const selector = vertical ? '.nav-item.on' : '[role="tab"][aria-selected="true"]';
+  let previous: HTMLElement | null = null;
+  const align = () => {
+    const selected = track.querySelector<HTMLElement>(selector);
+    if (vertical && selected !== previous) {
+      previous?.removeAttribute('aria-current');
+      selected?.setAttribute('aria-current', 'page');
+    }
+    const changed = selected !== previous;
+    previous = selected;
+    if (!selected?.offsetWidth) {
+      track.removeAttribute('data-rail');
+      return;
+    }
+    const { offsetLeft: x, offsetTop: y, offsetWidth: width, offsetHeight: height } = selected;
+    const start = vertical ? y : x;
+    const size = vertical ? height : width;
+    const scroll = vertical ? track.scrollTop : track.scrollLeft;
+    const viewport = vertical ? track.clientHeight : track.clientWidth;
+    const inset = vertical ? 0 : 4;
+    const delta = start < scroll + inset ? start - scroll - inset
+      : Math.max(0, start + size + inset - scroll - viewport);
+    track.style.setProperty('--rail-x', x + 'px');
+    track.style.setProperty('--rail-y', y + 'px');
+    track.style.setProperty('--rail-w', width + 'px');
+    track.style.setProperty('--rail-h', height + 'px');
+    const mounted = track.hasAttribute('data-rail');
+    track.dataset.rail = vertical ? 'side' : 'tabs';
+    if (delta) track.scrollBy({
+      left: vertical ? 0 : delta, top: vertical ? delta : 0,
+      behavior: changed && mounted && !quiet() ? 'smooth' : 'instant',
+    });
+  };
+  const resize = new ResizeObserver(align);
+  resize.observe(track);
+  for (const item of track.children) resize.observe(item);
+  const state = new MutationObserver(align);
+  state.observe(track, {
+    childList: true, subtree: true, attributes: true,
+    attributeFilter: [vertical ? 'class' : 'aria-selected'],
+  });
+  align();
+  return () => { resize.disconnect(); state.disconnect(); };
+}
+
+(window as any).WorkbenchMotion = {rows,quiet,navigationRail,closeNow(dialog: HTMLDialogElement){(dialog as any)._skipMotion=true;nativeClose.call(dialog);delete (dialog as any)._skipMotion;}};
 export { rows, quiet };

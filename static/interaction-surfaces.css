@@ -8,6 +8,30 @@
 .layout>.side .workbench-brand:is(:hover,:focus-visible){background:var(--color-selected)!important}
 .layout>.side .brand-name{display:block!important;position:absolute!important;left:56px!important;white-space:nowrap;opacity:1;transition:opacity 180ms ease}
 .layout>.side nav{margin:24px 0 0!important;padding:0!important;flex:1;min-height:0;overflow:auto;scrollbar-width:none}.layout>.side nav::-webkit-scrollbar{display:none}
+/* Real selected elements own the position. The rail does not intercept input,
+   nor does it affect measurements while the sidebar changes width. */
+:is(#nav,.usage-tab-list){position:relative;isolation:isolate}
+:is(#nav,.usage-tab-list)[data-rail]::before{
+  content:"";position:absolute;inset:0 auto auto 0;pointer-events:none;z-index:-1;
+  width:var(--rail-w);height:var(--rail-h);border-radius:var(--radius-pill);
+  background:var(--ink);transform:translate(var(--rail-x),var(--rail-y));
+  transition:transform 240ms cubic-bezier(.2,.75,.2,1),width 240ms cubic-bezier(.2,.75,.2,1);
+}
+#nav[data-rail]::before{border-radius:12px;width:100%;transition-property:transform;box-shadow:0 3px 9px #1215221a}
+.layout>.side #nav .nav-item{
+  border-radius:12px;box-shadow:none;color:var(--ink-2);font-weight:500;touch-action:pan-y;
+  transition:color 150ms ease,background-color 150ms ease
+}
+.layout>.side #nav .nav-item:not(.on):hover{background:var(--color-selected);color:var(--ink)}
+.layout>.side #nav .nav-item.on{background:var(--ink);color:var(--surface)}
+.layout>.side #nav[data-rail] .nav-item.on{background:transparent}
+.layout>.side #nav .nav-item svg{color:inherit}
+#nav .nav-item:focus-visible,.usage-tab-list .btn[role=tab]:focus-visible{
+  outline:2px solid var(--accent);outline-offset:-3px
+}
+:root[data-motion=reduced] :is(#nav,.usage-tab-list)[data-rail]::before{transition:none}
+@media(prefers-reduced-motion:reduce){:is(#nav,.usage-tab-list)[data-rail]::before{transition:none}}
+@media(forced-colors:active){#nav a.on,.usage-tab-list [aria-selected=true]{outline:2px solid Highlight;outline-offset:-2px}}
 .layout>.side .nav-item{position:relative;display:flex!important;align-items:center!important;height:44px!important;min-height:44px!important;max-height:44px!important;padding:0 12px!important;margin:0 0 4px!important;line-height:24px;white-space:nowrap;overflow:hidden;flex:none;gap:12px!important;justify-content:flex-start!important}
 .layout>.side .nav-item .ico{height:20px;width:20px;min-width:20px;flex:0 0 20px}.layout>.side .nav-label{font-weight:500;display:block!important;position:absolute!important;left:44px;white-space:nowrap;opacity:1;transition:opacity 180ms ease}
 .layout>.side .account-name{display:block!important;position:absolute!important;left:50px;right:6px;white-space:nowrap;opacity:1;transition:opacity 180ms ease;pointer-events:none;overflow:hidden;text-overflow:ellipsis}
@@ -19,7 +43,41 @@
 .btn:not(.ghost):not(.danger),.resource-tabs button[aria-selected=true]{background:var(--accent)!important;color:var(--accent-foreground)!important}.btn:not(.ghost):not(.danger) :is(svg,span){color:inherit!important}
 .btn{min-height:var(--action-height);font-weight:500;border-radius:var(--radius-control);transition:background-color var(--duration-state),color var(--duration-state),border-color var(--duration-state),transform var(--duration-press);cursor:pointer}.btn:not(:disabled):active{transform:translateY(1px)}.btn:disabled,.btn[aria-busy=true]{cursor:default}.btn[aria-busy=true]{pointer-events:none}.btn:not(.ghost):not(.danger):hover{filter:brightness(.95)}.btn:disabled{filter:none;opacity:.5}
 .btn.lingxi-update-primary:not(.ghost):not(.danger){background:var(--ink)!important;color:var(--surface)!important}
-.lingxi-dialog,.settings-center-modal,.usage-supplier-manager{box-shadow:var(--dialog-elevation)!important;border:1px solid var(--line)!important}
+/* Text-entry controls share one focus treatment. Keep selectors, sliders, switches
+   and hidden native inputs under their own control geometry. */
+:is(.layout,dialog,.lingxi-onboarding,.wb-standalone) :is(
+  input:not([type]),input:is([type=text],[type=number],[type=password],[type=search],[type=url],[type=email],[type=tel],[type=date],[type=datetime-local],[type=time]),
+  textarea,.wb-rich-editor,.wb-select-trigger,.chip-select.field-select
+):not([disabled],[aria-invalid=true]):not(:focus) {
+  background-color: var(--field-surface);
+}
+:is(.layout,dialog,.lingxi-onboarding,.wb-standalone) :is(
+  input:not([type]),input:is([type=text],[type=number],[type=password],[type=search],[type=url],[type=email],[type=tel],[type=date],[type=datetime-local],[type=time]),
+  textarea,.wb-rich-editor,.wb-select-trigger,.chip-select
+):focus {
+  outline: 1px solid transparent;
+  outline-offset: 2px;
+  background-color: var(--surface);
+  border-color: var(--field-focus);
+  box-shadow: var(--field-halo);
+}
+:is(.layout,dialog,.lingxi-onboarding,.wb-standalone) :is(input,textarea,.wb-rich-editor)[aria-invalid=true] {
+  border-color: var(--danger);
+}
+:is(.layout,dialog,.lingxi-onboarding,.wb-standalone) :is(input,textarea,.wb-rich-editor)[aria-invalid=true]:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb,var(--danger) 12%,transparent);
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  :is(.layout,dialog,.lingxi-onboarding,.wb-standalone) :is(input,textarea,.wb-rich-editor,.wb-select-trigger,.chip-select):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}
+dialog:is(.lingxi-dialog,.control-dialog,.command-dialog,.bill-dialog,.usage-value-dialog) {
+  box-shadow: var(--dialog-elevation) !important;
+  border: 1px solid color-mix(in srgb,var(--line) 64%,transparent) !important;
+}
 .lingxi-about-card,.account-quota-window{border:1px solid var(--line);border-radius:var(--content-radius);background:var(--surface);padding:18px 20px}.lingxi-about-card h3{font-size:15px;font-weight:600;line-height:1.5}.lingxi-about-card p{line-height:1.7}.lingxi-about-cards{gap:12px}
 .lingxi-account-status:empty,.lingxi-about-update-status:empty{display:none!important}
 .usage-supplier-manager .dsh-provider-heading{padding-bottom:16px}.usage-supplier-manager .usage-supplier-tools{display:flex;align-items:center;gap:12px;margin-bottom:18px}.usage-supplier-tools>[data-add-key]{margin-left:auto}
@@ -37,13 +95,11 @@
 
 :root{--window-titlebar-height:48px;--window-radius:var(--radius-popover,12px)}
 .lingxi-dialog,.control-dialog:not(.valuation-modal),.wb-editor-dialog,.usage-value-dialog{border-radius:var(--window-radius)!important}
-.lingxi-dialog>:is(.control-dialog-head,.settings-center-head),.lingxi-dialog-form>.control-dialog-head,.usage-supplier-manager>.control-dialog-head{height:var(--window-titlebar-height)!important;min-height:var(--window-titlebar-height)!important;max-height:var(--window-titlebar-height)!important;padding:0 16px!important;gap:12px;margin:0!important;box-sizing:border-box;cursor:default;touch-action:none;-webkit-app-region:no-drag}
-.lingxi-dialog :is(.control-dialog-head,.settings-center-head) :is(h2,h3){font-size:15px!important;line-height:24px}
-.lingxi-dialog>.lingxi-dialog-body{padding:20px}
-.lingxi-dialog-form .lingxi-dialog-body{padding:20px}
-.lingxi-dialog-close,.settings-center-head>button{width:32px!important;height:32px!important;min-height:32px!important;min-width:32px!important}
+.lingxi-dialog>:is(.control-dialog-head,.settings-center-head),.lingxi-dialog-form>.control-dialog-head,.usage-supplier-manager>.control-dialog-head{height:var(--window-titlebar-height)!important;min-height:var(--window-titlebar-height)!important;max-height:var(--window-titlebar-height)!important;padding:0 var(--dialog-inset,20px)!important;gap:12px;margin:0!important;box-sizing:border-box;cursor:default;touch-action:none;-webkit-app-region:no-drag}
+.lingxi-dialog :is(.control-dialog-head,.settings-center-head) :is(h2,h3){font-size:var(--text-section);line-height:1.4}
+dialog :is(.control-dialog-head,.wb-dialog-head,.settings-center-head)>button:is(.lingxi-dialog-close,.dialog-close,[data-modal-close],[data-close],.settings-close){width:32px!important;height:32px!important;min-height:32px!important;min-width:32px!important}
 .layout>.shell-bar{height:40px!important;min-height:max(40px,calc(40px / var(--page-scale)))!important;max-height:none!important}
-.lingxi-module-bar .usage-tab-list button[aria-selected=true],.lingxi-module-bar .usage-tabs .btn[aria-selected=true]{background:var(--surface-soft)!important;color:var(--ink)!important;border-color:transparent!important}
+
 .resource-category>span{display:flex;align-items:center;gap:8px}.resource-category i{height:8px;width:8px;flex:none;border-radius:50%}.resource-category[aria-pressed=true]{color:var(--accent-text)}
 .resource-inline-detail>header{display:flex;align-items:center;justify-content:space-between;padding:8px 16px}.resource-inline-detail>[data-storage-files]{overflow:auto;max-height:300px}
 .usage-supplier-manager button.dsh-key-add-card{display:flex;align-items:center;justify-content:center;min-height:80px;width:100%;margin-top:12px;border:1px dashed var(--line);border-radius:12px;background:transparent;color:var(--ink-2);cursor:pointer;font:inherit}.usage-supplier-manager button.dsh-key-add-card:hover{background:var(--surface-soft);border-color:var(--accent)}
@@ -56,9 +112,9 @@
 .usage-date-presets{min-width:0;width:100%}.usage-date-presets button{width:100%;box-sizing:border-box}
 [data-overlay-portal][hidden]{display:none!important}
 .resource-table th:last-child:has(+ *){width:auto}
-@media(max-width:600px){.lingxi-dialog.resource-manager{width:calc((100vw - 16px) / var(--page-scale,1))!important;height:calc((100svh - 16px) / var(--page-scale,1))!important}.usage-date-popover[data-custom=true][data-overlay-portal]{grid-template-columns:100px minmax(0,1fr)}.resource-manager .lingxi-dialog-body{padding:12px}.lingxi-dialog :is(.control-dialog-head,.settings-center-head) :is(h2,h3){font-size:14px!important}}
+@media(max-width:600px){.lingxi-dialog.resource-manager{width:calc((100vw - 16px) / var(--page-scale,1))!important;height:calc((100svh - 16px) / var(--page-scale,1))!important}.usage-date-popover[data-custom=true][data-overlay-portal]{grid-template-columns:100px minmax(0,1fr)}.resource-manager .lingxi-dialog-body{padding:12px}}
 
-.lingxi-dialog.usage-supplier-manager[open]{display:grid!important;grid-template-columns:188px minmax(0,1fr);grid-template-rows:32px minmax(0,1fr);width:min(960px,calc((100vw - 24px) / var(--page-scale,1)))!important;height:min(680px,calc((100svh - 24px) / var(--page-scale,1)))!important}
+.lingxi-dialog.usage-supplier-manager[open]{display:grid!important;grid-template-columns:188px minmax(0,1fr);grid-template-rows:var(--window-titlebar-height) minmax(0,1fr);width:min(960px,calc((100vw - 24px) / var(--page-scale,1)))!important;height:min(680px,calc((100svh - 24px) / var(--page-scale,1)))!important}
 .usage-supplier-manager>.control-dialog-head{grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:relative!important}
 .usage-supplier-manager>.usage-supplier-navigation{grid-column:1;grid-row:2;min-height:0;overflow:auto;padding-top:16px!important}
 .usage-supplier-manager>[data-managed-accounts]{grid-column:2;grid-row:2;min-height:0;overflow:auto;padding:20px!important}
@@ -71,17 +127,54 @@
 :root{}
 :root[data-theme=dark]{}
 .main-shell{background:var(--layer-canvas)!important;border-radius:10px!important}.lingxi-module-bar{height:40px!important;min-height:40px!important;max-height:40px!important;flex:none;background:var(--layer-panel)!important;padding:0 20px!important;border-bottom:1px solid var(--layer-border);overflow-y:hidden}
-.lingxi-module-bar .usage-tabs,.lingxi-module-bar .usage-tab-list,.lingxi-module-bar .usage-tab-list button{height:40px!important;min-height:40px!important;max-height:40px!important;flex-wrap:nowrap!important}.lingxi-module-bar .usage-tab-list button{padding:0 12px!important}
-.lingxi-module-bar .usage-tabs{width:100%!important;min-width:0!important}.lingxi-module-bar .usage-tab-list{min-width:0;overflow:hidden}.lingxi-module-bar .usage-manage-button{margin-left:auto!important;height:28px!important;min-height:28px!important;padding:4px 8px!important;flex:none}
-#main{padding:20px!important;background:var(--layer-canvas)!important}.module-surface :is(.card,.ob-panel,.usage-table-panel,.hot-card){background:var(--layer-panel);border-color:var(--layer-border);border-radius:var(--radius-card);box-shadow:none}
+/* The Agent selector is an intrinsic pill, with its own horizontal scroll
+   viewport. The surrounding bar never grows wider than the workspace. */
+.main-shell .lingxi-module-bar[data-view=usage]{
+  height:68px!important;min-height:68px!important;max-height:none!important;
+  border:0;background:var(--layer-canvas)!important;overflow:hidden;padding-inline:clamp(8px,2vw,20px)!important
+}
+.lingxi-module-bar .usage-tabs{width:100%!important;min-width:0;gap:8px;flex-wrap:nowrap;overflow:visible;container:usage-rail / inline-size}
+.usage-stable #usage-panel [hidden]{display:none!important}
+.lingxi-module-bar .usage-tabs .usage-tab-list{
+  display:flex;align-items:center;gap:3px;padding:4px;min-width:0;max-width:100%;flex:0 1 auto!important;
+  overflow:auto hidden;scrollbar-width:none;scroll-padding-inline:4px;overscroll-behavior-x:contain;
+  background:var(--surface);border:1px solid color-mix(in srgb,var(--line) 72%,transparent);
+  border-radius:var(--radius-pill);box-shadow:inset 0 1px 1px #ffffff1f,0 4px 18px #20294610,0 2px 4px #20294608
+}
+.lingxi-module-bar .usage-tab-list .btn[role=tab]{
+  position:relative;display:inline-flex;align-items:center;gap:7px;touch-action:pan-x;
+  padding:6px 12px;min-width:max-content;min-height:36px;height:auto;flex:none;
+  font-size:calc(var(--text-body) * .94);font-weight:500;white-space:nowrap;
+  background:transparent!important;color:var(--ink-2)!important;box-shadow:none!important;
+  border:0;margin:0;border-radius:var(--radius-pill)!important;transition:color 160ms ease,background-color 160ms ease
+}
+.lingxi-module-bar .usage-tab-list .btn[aria-selected=false]:hover{background:var(--surface-soft)!important;color:var(--ink)!important}
+.lingxi-module-bar .usage-tab-list .btn[aria-selected=true]{color:var(--surface)!important}
+.lingxi-module-bar .usage-tab-list:not([data-rail]) .btn[aria-selected=true]{background:var(--ink)!important}
+.lingxi-module-bar .usage-tab-icon{color:inherit!important}
+.lingxi-module-bar .usage-tab-list [aria-selected=true] img.usage-tab-icon,
+.lingxi-module-bar .usage-tab-list [aria-selected=true] .usage-tab-icon img{filter:brightness(0) invert(1)!important}
+:root[data-theme=dark] .lingxi-module-bar .usage-tab-list [aria-selected=true] img{filter:brightness(0)!important}
+@media(pointer:coarse){.lingxi-module-bar .usage-tab-list .btn[role=tab]{min-height:44px}}
+@media(max-width:600px){.lingxi-module-bar .usage-tab-list .btn[role=tab]{padding-inline:10px}}
+@container usage-rail (max-width:230px){
+  .lingxi-module-bar .usage-tab-list .btn[role=tab]{
+    min-width:0;max-width:calc(100cqi - 10px);padding:4px 7px;
+    min-height:44px;font-size:min(14px,12cqi);line-height:1.2;justify-content:center
+  }
+  .lingxi-module-bar .usage-tab-list .btn[role=tab] .usage-tab-icon{display:none}
+  .lingxi-module-bar .usage-tab-list .btn[role=tab] span{white-space:normal;text-wrap:balance}
+}
+.lingxi-module-bar .usage-manage-button{margin-left:auto!important;height:28px!important;min-height:28px!important;padding:4px 8px!important;flex:none}
+#main{padding:20px!important;background:var(--layer-canvas)!important}.module-surface :is(.card,.ob-panel,.usage-table-panel,.hot-card){background:var(--layer-panel);border-color:var(--layer-border);border-radius:var(--radius-card);box-shadow:var(--elevation-card)}
 .usage-date-popover[data-overlay-portal]{max-height:calc(100dvh - 24px);height:auto;grid-template-columns:minmax(0,1fr)!important;padding:0!important;overflow:auto}.usage-date-popover[data-custom=false] .usage-date-body{display:none!important}.usage-date-popover[data-custom=true][data-overlay-portal]{grid-template-columns:140px minmax(0,1fr)!important}.usage-date-popover[data-custom=true] .usage-date-body{display:block!important}.usage-date-presets{padding:8px 6px;gap:2px}:is(.usage-date-presets,.wb-select-popover) button{padding:8px 10px;min-height:36px;line-height:20px}
-.lingxi-dialog>.control-dialog-actions,.lingxi-dialog-form>.control-dialog-actions,.wb-dialog-foot{min-height:44px!important;padding:6px 12px!important;gap:8px!important}.lingxi-dialog .control-dialog-actions>.btn{height:30px;min-height:30px!important;padding:4px 12px!important;line-height:20px;border-radius:5px}
-.lingxi-dialog .lingxi-dialog-close,.settings-center-head>button{height:26px!important;min-height:26px!important;width:26px!important;min-width:26px!important;font-size:20px!important}.lingxi-dialog .lingxi-window-logo{width:18px;height:18px}
+
+.lingxi-dialog .lingxi-window-logo{width:18px;height:18px}
 .resource-manager .lingxi-dialog-body{padding:16px!important;background:var(--layer-canvas);gap:14px}.resource-manager-head{padding:0 0 12px;border-bottom:1px solid var(--layer-border)}.resource-manager-head [data-resource-count]{order:2;font-size:12px;color:var(--layer-muted)}.resource-tabs{gap:6px}.resource-tabs button{min-height:30px;height:30px;padding:4px 12px;border-radius:6px;font-size:13px}.resource-manager-scroll{gap:14px}
 .resource-summary{background:var(--layer-panel);border:1px solid var(--layer-border);border-radius:8px;padding:18px 20px;box-shadow:0 2px 8px #15253a05}.resource-summary>strong{font-size:30px;color:var(--layer-ink);font-weight:650}.resource-group{background:var(--layer-panel);border:1px solid var(--layer-border);border-radius:8px}.resource-group>summary{font-size:13px;font-weight:600;padding:11px 16px}
 .resource-storage-legend{background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible;padding:4px 0}.resource-storage-legend .resource-storage-category{border:0!important;padding:7px 12px;border-radius:6px;min-height:32px}.resource-storage-legend .resource-storage-category:hover{background:var(--layer-panel)}.resource-storage-legend .resource-category{font-size:13px}.resource-storage-legend .resource-category small{font-size:12px;font-variant-numeric:tabular-nums;color:var(--layer-muted)}.resource-toolbar>div>span{font-size:12px;color:var(--layer-muted);display:block;margin-bottom:4px}.resource-toolbar strong{font-size:28px;color:var(--layer-ink)}.resource-storage-bar{height:10px!important;margin:14px 0 10px}
 @media(max-width:1000px){.usage-stable .usage-charts{grid-template-columns:minmax(0,1fr)!important}.usage-stable .usage-charts>.control-section{height:auto!important;min-height:310px}.usage-stable .usage-donut.interactive{width:180px!important;height:180px!important}.usage-stable .usage-pie-layout{justify-content:center}}
-@media(max-width:600px){.usage-stable .usage-lifetime{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important}.usage-stable .usage-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}.usage-stable .usage-summary>div:last-child{grid-column:1/-1}.lingxi-dialog .control-dialog-actions>.btn{min-height:34px!important}.resource-manager-head{gap:10px;flex-wrap:wrap}.resource-category small{font-size:11px}.resource-storage-legend .resource-category{flex-direction:row!important}.resource-storage-legend .resource-category small{white-space:nowrap}}
+@media(max-width:600px){.usage-stable .usage-lifetime{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important}.usage-stable .usage-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}.usage-stable .usage-summary>div:last-child{grid-column:1/-1}.resource-manager-head{gap:10px;flex-wrap:wrap}.resource-category small{font-size:11px}.resource-storage-legend .resource-category{flex-direction:row!important}.resource-storage-legend .resource-category small{white-space:nowrap}}
 [data-motion=reduced] .layout,:root:not([data-shell-ready]) .layout{transition:none!important}@media(prefers-reduced-motion:reduce){.layout{transition:none!important}}
 
 .layout>.side .workbench-brand .brand-knot{isolation:isolate;z-index:0}
@@ -97,10 +190,10 @@
 
 .profile-settings [role=alert]:empty{display:none!important}.settings-center-content .settings-unsaved-bar{padding:6px 12px!important;min-height:44px}.settings-center-content .settings-unsaved-bar .btn{min-height:30px;height:30px;padding:4px 12px;line-height:20px;border-radius:5px}
 
-.lingxi-module-bar .usage-tab-list{overflow:visible!important;flex:none!important;max-width:none}.lingxi-module-bar .usage-tabs{gap:8px}.lingxi-module-bar .usage-tabs .btn[role=tab]{padding-inline:8px!important;font-size:13px;min-width:auto}.lingxi-module-bar .usage-tab-icon{color:var(--ink)!important}.lingxi-module-bar .usage-tab-icon img[src*=codex]{filter:brightness(0)!important}:root[data-theme=dark] .lingxi-module-bar .usage-tab-icon img[src*=codex]{filter:brightness(0) invert(1)!important}
-@media(max-width:600px){.lingxi-module-bar .usage-tabs{width:max-content!important;min-width:100%!important}}
 
-.usage-stable .usage-legend>[data-pie-legend]{display:grid;grid-template-columns:var(--usage-legend-columns,minmax(0,1fr) minmax(24px,.6fr) 62px 42px)!important;gap:8px!important;min-width:0;width:100%;padding-right:0!important;box-sizing:border-box}.usage-stable .usage-legend .usage-model-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.usage-stable .usage-legend .usage-model-value{min-width:0;text-align:right;white-space:nowrap}.usage-stable .usage-legend .usage-model-value b{font-size:12px}.lingxi-dialog :is(.control-dialog-head,.settings-center-head)>.dialog-close{height:26px!important;min-height:26px!important;width:26px!important;min-width:26px!important;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;font-size:20px}
+
+
+.usage-stable .usage-legend>[data-pie-legend]{display:grid;grid-template-columns:var(--usage-legend-columns,minmax(0,1fr) minmax(24px,.6fr) 62px 42px)!important;gap:8px!important;min-width:0;width:100%;padding-right:0!important;box-sizing:border-box}.usage-stable .usage-legend .usage-model-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.usage-stable .usage-legend .usage-model-value{min-width:0;text-align:right;white-space:nowrap}.usage-stable .usage-legend .usage-model-value b{font-size:12px}
 
 :root{--filter-panel-height:320px;--choice-size:16px;--status-dot-size:8px;--status-ready:var(--color-success,#188d48);--status-absent:var(--ink-3,#98a2ae);--status-error:var(--color-destructive,#d94f57);--tooltip-width:240px}
 .usage-model-options{max-height:var(--filter-panel-height)}.usage-model-families{display:grid;gap:3px;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px;flex:none}.usage-model-families label{display:flex;align-items:center;gap:8px;padding:8px;font-size:13px;cursor:pointer}

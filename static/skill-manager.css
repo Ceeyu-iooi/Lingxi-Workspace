@@ -647,7 +647,15 @@
   min-width: 0;
 }
 
+.skm-availability {
+  min-inline-size: 9em;
+  font-size: var(--text-caption);
+}
+
+.skm-availability :is(.wb-select, select) { width: 100%; }
+
 .skm-toolbar-actions {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1102,6 +1110,7 @@
 
 .skm-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 9px;
   padding: 12px 14px 0;
@@ -1112,7 +1121,7 @@
 }
 
 .skm-card-titles {
-  flex: 1;
+  flex: 1 1 90px;
   min-width: 0;
 }
 
@@ -1143,6 +1152,8 @@
 
 .skm-card-pills {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   flex: none;
   align-items: center;
   gap: 4px;
@@ -1319,6 +1330,9 @@
 
 .skm-pager-actions {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  justify-content: center;
   align-items: center;
   gap: 8px;
 }
@@ -2999,14 +3013,20 @@
 }
 
 /* Catalog hierarchy shared by prompts and skills. */
+.skm-app.skm-catalog{margin-inline:0;width:100%}
+@media(max-width:480px){
+  .skm-catalog .skm-main-scroll{padding-inline:0}
+  .skm-catalog .skm-toolbar-actions{min-width:0;max-width:100%}
+  .skm-catalog .skm-availability{min-inline-size:0;inline-size:100%}
+}
 .skm-catalog .skm-topbar{background:var(--skm-surface);padding:10px 18px;min-height:56px}
 .skm-catalog .skm-subnav{background:var(--layer-panel);border-inline-end:1px solid var(--layer-border)}
 .skm-catalog .skm-main-scroll{background:var(--layer-panel)}
 .skm-catalog .skm-page-head{padding-bottom:8px;margin-bottom:12px}
 .skm-catalog .skm-page-title{font-size:24px;font-weight:500;line-height:1.3}
 .skm-catalog .skm-card-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));gap:14px}
-.skm-catalog .skm-card{background:var(--surface);border-color:var(--line);min-width:0;min-height:0}
-.skm-catalog .skm-card:hover,.skm-catalog .skm-card:focus-visible{border-color:var(--accent)}
+.skm-catalog .skm-card{box-shadow:var(--elevation-card,var(--skm-shadow));background:var(--surface);border-color:var(--line);min-width:0;min-height:0}
+.skm-catalog .skm-card:is(:hover,:focus-visible){box-shadow:var(--elevation-card-hover,var(--skm-shadow-hover));border-color:color-mix(in srgb,var(--section-tint,var(--accent)) 40%,var(--line))}
 .skm-catalog .skm-card-title{font-weight:500;line-height:1.5}
 .skm-catalog .skm-card-desc{line-height:1.65}
 .skm-catalog .skm-toolbar-wrap{background:var(--layer-panel)}
@@ -3056,7 +3076,7 @@
 .skm-readme-table tbody td:last-child { color:var(--ink-2); }
 
 /* 非用量 UI 层次优化：技能目录页头、顶栏与卡片节奏（仅视觉）。
-   用量模块不动；只用共享令牌，卡片无阴影规则不变。
+   用量模块不动；卡片使用共用浮层令牌。
    页头与顶栏以细线分隔内容区，目录标题字重与总览标题一致为 650，
    卡片头部与标签区各加 4px/2px 留白，拉开标题—描述—底栏三级节奏。 */
 .skm-catalog .skm-topbar{border-bottom:1px solid var(--line)}

@@ -21,6 +21,25 @@
     button.innerHTML = icon(path);
   }
   heading.prepend(back, forward);
+  const navigation = document.getElementById("nav");
+  if (navigation) {
+    navigation.setAttribute("aria-label", "主导航");
+    window.WorkbenchMotion.navigationRail(navigation, true);
+    navigation.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const links = [...navigation.querySelectorAll("a.nav-item[href]")];
+      const index = links.indexOf(event.target);
+      if (index < 0) return;
+      const target = {
+        Home: 0, End: links.length - 1,
+        ArrowUp: (index + links.length - 1) % links.length,
+        ArrowDown: (index + 1) % links.length,
+      }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      links[target].focus();
+    });
+  }
   const toggle = document.getElementById("sidebar-toggle");
   toggle.innerHTML = icon(
     '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
@@ -57,7 +76,7 @@
   });
   window.addEventListener("keydown", (event) => {
     if (
-      event.altKey &&
+      !event.defaultPrevented && event.altKey &&
       !event.ctrlKey &&
       !event.metaKey &&
       ["ArrowLeft", "ArrowRight"].includes(event.key)

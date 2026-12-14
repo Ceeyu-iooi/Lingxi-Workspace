@@ -29,7 +29,8 @@
       "floating",
       "responsive",
       "workbench-overview",
-      "interaction-states"
+      "interaction-states",
+      "navigation-surfaces"
     ],
     "pages": [
       "/git-timeline.html"
@@ -403,7 +404,9 @@
     "prompts": "library/market/stats + primary toolbar and advanced filters",
     "scope": "module-internal; global sidebar keeps 240/64 states",
     "narrow": "under 860px labels collapse to icons, active item keeps its label",
-    "detail": "shared full-screen sheet; skill detail and prompt template preview reuse the same surface"
+    "detail": "shared full-screen sheet; skill detail and prompt template preview reuse the same surface",
+    "usage": "persistent Agent tab strip with keyboard navigation and reduced-motion slider",
+    "globalSelection": "measured route slider; 240/64 sidebar unchanged"
   },
   "designSystem": {
     "paletteSource": "src/shared/design-palette.ts",
@@ -419,7 +422,8 @@
       "some fixed dimensions remain",
       "transparent-background contrast depends on desktop content"
     ],
-    "verification": "scope-index-only;see-actual-run-receipt;no-pass-inferred"
+    "verification": "scope-index-only;see-actual-run-receipt;no-pass-inferred",
+    "surfaceEvidence": "shared modal chrome and keyboard focus; soft elevation; interactive light/dark design preview"
   },
   "dailyUsage": {
     "granularity": "day",

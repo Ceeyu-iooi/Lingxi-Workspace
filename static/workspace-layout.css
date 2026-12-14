@@ -144,12 +144,7 @@
 .resource-manager .resource-table :is(th,td){text-align:left}
 .resource-manager .resource-table :is(th,td):last-child,.resource-manager .resource-table :is(th,td):nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
 .resource-manager .resource-table td{max-width:55ch;overflow-wrap:anywhere}
-@media(max-width:1000px){.ob-dashboard .ob-focus,.ob-dashboard .ob-finance{grid-column:1/span 6!important}.ob-dashboard .ob-usage{grid-column:7/-1!important}}
 @media(max-width:700px){
-  .ob-dashboard-grid>.ob-focus,.ob-dashboard-grid>.ob-usage,.ob-dashboard-grid>.ob-finance{grid-column:1/-1!important;grid-row:auto}
-  .ob-dashboard .ob-finance{grid-template-columns:minmax(0,1fr)}
-  .ob-finance-pair{grid-row:auto;grid-column:auto;margin-top:12px}
-  .ob-dashboard .ob-library-strip{grid-template-columns:minmax(0,1fr)}
   .usage-session-detail li{grid-template-columns:minmax(0,1fr) max-content}
 }
 

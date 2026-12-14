@@ -135,6 +135,21 @@ import {helpButton} from "../app/help";
     let bar=shell.querySelector(":scope > .lingxi-module-bar");
     if(!bar){bar=document.createElement("div");bar.className="lingxi-module-bar";shell.prepend(bar);}
     const inSettings=location.hash.startsWith("#/settings"); if(inSettings) return;
+    // A cloned tab list would lose focus, keyboard reordering and indicator
+    // continuity whenever the selected source changes. Mount the real row once.
+    if (source?.matches(".usage-tabs")) {
+      const owner = source.closest(".usage-stable");
+      if (owner) {
+        bar.hidden = false;
+        bar._signature = undefined;
+        bar.dataset.view = "usage";
+        bar.replaceChildren(source);
+        const stop = window.WorkbenchMotion.navigationRail(source.querySelector(".usage-tab-list"));
+        window.usageCharts.track(owner, () => { stop(); source.remove(); });
+        return;
+      }
+    }
+    if (bar.querySelector(".usage-tabs") && main.querySelector("#usage-panel")) return;
     const embedded=!!main.querySelector(".skm-topbar,.ob-top,.task-page-heading,.finance-filters");
     bar.hidden=embedded;
     if(embedded){bar.replaceChildren();bar._signature=undefined;return;}

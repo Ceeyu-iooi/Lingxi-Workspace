@@ -29,7 +29,7 @@
     });
     if (installed.has(container)) {
       installed.get(container).apply();
-      return;
+      return installed.get(container).dispose;
     }
     const listeners = new AbortController();
     const listen = (target, type, handler, options = {}) =>
@@ -124,6 +124,7 @@
         finish(true);
         listeners.abort();
         installed.delete(container);
+        controllers.delete(controller);
       },
     };
     controllers.add(controller);
@@ -248,6 +249,7 @@
       save();
       item.focus({ preventScroll: true });
     });
+    return controller.dispose;
   }
   window.workbenchUI = { ...window.workbenchUI, sortable };
 
