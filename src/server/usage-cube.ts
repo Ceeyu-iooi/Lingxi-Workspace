@@ -32,17 +32,28 @@ export class UsageCube {
   const sql=`SELECT e.source,e.agent,e.provider,e.model,e.project,e.connection_id,COALESCE(e.currency,'CNY') AS actual_currency,MAX(e.at) AS at,COUNT(*) AS observations,${fields},${paired("SUM")},SUM(${both}) AS paired_requests,SUM(e.status IN ('error','failed','cancelled')) AS failures,lingxi_exact_sum(e.cost) AS actual_cost,SUM(e.cost IS NULL) AS actual_unknown,${amounts} FROM ${eventSource} ${db.usageStorage?"LEFT JOIN compact_valuations v ON v.owner=e.storage_owner AND v.id=e.storage_id":"LEFT JOIN radar_values usd ON usd.owner=e.owner AND usd.id=e.id AND usd.currency='USD' LEFT JOIN radar_values cny ON cny.owner=e.owner AND cny.id=e.id AND cny.currency='CNY'"} WHERE ${db.usageStorage?'':'e.owner=? AND e.source=? AND e.at>=? AND e.at<? AND '}e.source NOT IN ('codex-cumulative','unverified') AND NOT(e.source='codex' AND e.id LIKE 'codex:%' AND e.id NOT LIKE 'codex:v4:%') GROUP BY e.source,e.agent,e.provider,e.model,e.project,e.connection_id,actual_currency,usd_reason,cny_reason`;const query=db.prepare(sql),fallback=db.prepare(sql.replace(paired("SUM"),paired("lingxi_exact_sum")).replace(/COALESCE\(SUM\(e\.(input|output|cached|reasoning|total)\),0\)/g,'lingxi_exact_sum(e.$1)'));const read=(...args:any[])=>{try{return query.all(...args);}catch(error:any){if(!/integer overflow/i.test(error.message))throw error;return fallback.all(...args);}};
   p.transaction(()=>{const remove=db.prepare('DELETE FROM usage_cube WHERE owner=? AND source=? AND day=?'),save=db.prepare('INSERT INTO usage_cube VALUES(?,?,?,?,?)'),clean=db.prepare('DELETE FROM usage_dirty WHERE owner=? AND source=? AND day=?');for(const item of dirty){remove.run(p.owner,item.source,item.day);for(const row of read(p.owner,item.source,addDays(item.day,-1)+'T16:00:00',item.day+'T16:00:00') as JsonObject[]){save.run(p.owner,item.source,item.day,encode([row.agent,row.provider,row.model,row.project,row.connection_id,row.actual_currency,row.usd_reason,row.cny_reason]),encode(row));}clean.run(p.owner,item.source,item.day);}});
  }
- rows(scope='',currency?:string):JsonObject[]{
+ rows(scope='',currency?:string,paired?:{currency:string;rows:JsonObject[]}):JsonObject[]{
   this.flush();const p=this.profile,where=['owner=?'],args:any[]=[p.owner];
   if(isLocalAgent(scope)){where.push('source=?');args.push(scope);}
   else if(scope==='overview'){where.push('source IN ('+localAgentIds.map(()=>'?').join(',')+')');args.push(...localAgentIds);}
   else if(scope==='api'){where.push('source NOT IN ('+localAgentIds.map(()=>'?').join(',')+')');args.push(...localAgentIds);}
-  return p.db.prepare('SELECT day,payload FROM usage_cube WHERE '+where.join(' AND ')+' ORDER BY day DESC').all(...args).map((saved:any)=>{const r=parseExact(saved.payload),base:any={tokenBasis:TOKEN_BASIS,source:r.source,agent:r.agent,provider:r.provider,model:r.model,project:r.project,connection_id:r.connection_id,at:r.at,local_date:saved.day,granularity:'summary',status:'observed',_aggregate:{observations:r.observations,pairedInput:r.paired_input,pairedCached:r.paired_cached,pairedRequests:r.paired_requests,failures:r.failures,unknownFields:Object.fromEntries(FIELDS.map(key=>[key,r['missing_'+key]])),unknown:r.missing_total}};
+  const result:JsonObject[]=[];
+  // Read and decode each day/dimension once for the raw and priced snapshots.
+  for(const saved of p.db.prepare('SELECT day,payload FROM usage_cube WHERE '+where.join(' AND ')+' ORDER BY day DESC').iterate(...args)){
+   const r=parseExact(saved.payload),base:any={tokenBasis:TOKEN_BASIS,source:r.source,agent:r.agent,provider:r.provider,model:r.model,project:r.project,connection_id:r.connection_id,at:r.at,local_date:saved.day,granularity:'summary',status:'observed',_aggregate:{observations:r.observations,pairedInput:r.paired_input,pairedCached:r.paired_cached,pairedRequests:r.paired_requests,failures:r.failures,unknownFields:Object.fromEntries(FIELDS.map(key=>[key,r['missing_'+key]])),unknown:r.missing_total}};
    for(const key of FIELDS){const n=BigInt(r[key]);base[key]=n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):n;}
-   const name=(currency||'').toLowerCase(),reason=r[name+'_reason'];base.currency=currency||r.actual_currency;base.cost=currency?r[name+'_cost']:r.actual_cost;base.valueParts=currency?Object.fromEntries(['input','cached','write','output'].map(key=>[key,r[name+'_'+key]])):{};base._aggregate.costUnknown=currency?r[name+'_unknown']:r.actual_unknown;base._aggregate.pricedRequests=r.observations-base._aggregate.costUnknown;base._aggregate.valueIssues=currency&&reason&&reason!=='priced'?{[reason]:base._aggregate.costUnknown}:{};
    base._usd={cost:r.usd_cost,unknown:r.usd_unknown,requests:r.observations};
-   return base;
-  });
+   const project=(target?:string)=>{
+    const name=(target||'').toLowerCase(),reason=r[name+'_reason'],costUnknown=target?r[name+'_unknown']:r.actual_unknown;
+    return {...base,currency:target||r.actual_currency,cost:target?r[name+'_cost']:r.actual_cost,
+     valueParts:target?Object.fromEntries(['input','cached','write','output'].map(key=>[key,r[name+'_'+key]])):{},
+     _aggregate:{...base._aggregate,costUnknown,pricedRequests:r.observations-costUnknown,
+      valueIssues:target&&reason&&reason!=='priced'?{[reason]:costUnknown}:{} }};
+   };
+   result.push(project(currency));
+   if(paired)paired.rows.push(project(paired.currency));
+  }
+  return result;
  }
  private selection(params:JsonObject,range:{start:string;end:string}){
   const where=['owner=?','at>=?','at<?',"source NOT IN ('codex-cumulative','unverified')","NOT(source='codex' AND id LIKE 'codex:%' AND id NOT LIKE 'codex:v4:%')"],args:any[]=[this.profile.owner,addDays(range.start,-1)+'T16:00:00',range.end+'T16:00:00'];
@@ -51,25 +62,42 @@ export class UsageCube {
   if(params.period==='24h'){where.push('at>=?');args.push(rollingStart());}
   return {where,args};
  }
- private compactSelection(params:JsonObject,range:{start:string;end:string}){
-   const where=['owner=(SELECT k FROM usage_strings WHERE value=?)','at>=?','at<?'],args:any[]=[this.profile.owner,addDays(range.start,-1)+'T16:00:00',range.end+'T16:00:00'];
+ private compactSelection(params:JsonObject,range:{start:string;end:string},groupSessions=false){
+   const args:any[]=[this.profile.owner,addDays(range.start,-1)+'T16:00:00',range.end+'T16:00:00'];
+   const owner='owner=(SELECT k FROM usage_strings WHERE value=?)';
+   let at='at';
+   if(groupSessions&&params.period!=='24h'){
+    // compact_events_scope covers owner/time, but not session/model. When
+    // a broad range covers >= 1/4 of this owner, walking the clustered PK
+    // beats a random table lookup for each event. Bound the probe by 4x the
+    // selected range, using only covering index entries, not an owner scan.
+    const db=this.profile.db;
+    const n=db.prepare('SELECT count(*) AS n FROM compact_events WHERE '+owner+' AND at>=? AND at<?').get(...args).n;
+    const larger=db.prepare('SELECT 1 FROM compact_events WHERE '+owner+' ORDER BY at LIMIT 1 OFFSET ?').get(args[0],4*n);
+    // Unary + excludes only the time term from SQLite index selection;
+    // both the stored ISO dates and their bound endpoints are TEXT.
+    if(!larger)at='+at';
+   }
+   const where=[owner,at+'>=?',at+'<?'];
    const source=(values:readonly string[],exclude=false)=>{where.push('source '+(exclude?'NOT IN':'IN')+' (SELECT k FROM usage_strings WHERE value IN ('+values.map(()=>'?').join(',')+'))');args.push(...values);};
    source(['codex-cumulative','unverified'],true);
    // Known packed v4 prefixes need no JS identity decoder. Generic/legacy IDs
    // still receive exactly the public identity exclusion used by selection().
    const identity="(CASE typeof(u.value) WHEN 'blob' THEN CASE WHEN substr(u.value,1,1)=x'01' THEN CAST(substr(u.value,2,length(u.value)-33) AS TEXT) ELSE '' END ELSE u.value END)";
-   where.push("NOT(source=(SELECT k FROM usage_strings WHERE value='codex') AND EXISTS(SELECT 1 FROM usage_ids u WHERE u.k=compact_events.id AND "+identity+" LIKE 'codex:%' AND "+identity+" NOT LIKE 'codex:v4:%'))");
+
    if(isLocalAgent(params.scope))source([params.scope]);else if(params.scope==='overview')source(localAgentIds);else if(params.scope==='api')source(localAgentIds,true);
    for(const key of ['source','provider','project','connection_id'])if(params[key]){where.push(key+'=(SELECT k FROM usage_strings WHERE value=?)');args.push(params[key]);}
    const models=params.models||(params.model?[params.model]:[]);if(models.length){where.push('model IN (SELECT k FROM usage_strings WHERE value IN ('+models.map(()=>'?').join(',')+'))');args.push(...models);}
    if(params.period==='24h'){where.push('at>=?');args.push(rollingStart());}
+   // Filter source/model keys before decoding any candidate Codex identity.
+   where.push("NOT(source IS (SELECT k FROM usage_strings WHERE value='codex') AND EXISTS(SELECT 1 FROM usage_ids u WHERE u.k=compact_events.id AND "+identity+" LIKE 'codex:%' AND "+identity+" NOT LIKE 'codex:v4:%'))");
    return {where,args};
  }
 
  /** A cursor for the two detail aggregators. Keep the shared selection, not
   * several copies of the matching event history. Project ancestry needs only
   * the narrow identity projection; charges use hot, clean valuations only. */
- details(params:JsonObject) {
+ details(params:JsonObject,detail?:{source:string;sessions:string[]}) {
   const db=this.profile.db;
   const selection=(range:{start:string;end:string})=>db.usageStorage
     ? this.compactSelection(params,range) : this.selection(params,range);
@@ -82,6 +110,16 @@ export class UsageCube {
   }
   const [start,end]=dateRange(30,params,earliest);
   const {where,args}=selection({start,end});
+  if(detail){
+   // Keep request identities separate from the user's model/project filters.
+   // Match the same ECMAScript trim() as aggregateSessions, including old logs.
+   const trimChars='\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
+   where.push(db.usageStorage?'source=(SELECT k FROM usage_strings WHERE value=?)':'source=?');
+   where.push(db.usageStorage
+    ? 'session IN (SELECT k FROM usage_strings WHERE trim(value,?) IN (SELECT value FROM json_each(?)))'
+    : 'trim(session,?) IN (SELECT value FROM json_each(?))');
+   args.push(detail.source,trimChars,JSON.stringify(detail.sessions));
+  }
   const text=(key:string)=>db.usageStorage
     ? '(SELECT value FROM usage_strings WHERE k=compact_events.'+key+') AS '+key : key;
 
@@ -115,19 +153,22 @@ export class UsageCube {
   return {range:{start,end},rows};
  }
  sessionCounts(params:JsonObject,range:{start:string;end:string}){
-  if(this.profile.db.usageStorage){
-   const db=this.profile.db,{where,args}=this.compactSelection(params,range);
-   const empty=db.prepare("SELECT k FROM usage_strings WHERE value=''").get()?.k;let sessions=0,unknownSessions=0;
-   for(const row of db.prepare('SELECT source,session,COUNT(*) AS n FROM compact_events WHERE '+where.join(' AND ')+' GROUP BY source,session').iterate(...args)){if(row.session!=null&&row.session!==empty)sessions++;else unknownSessions+=Number(row.n);}
-   return {sessions,unknownSessions};
-  }
-  const {where,args}=this.selection(params,range);let sessions=0,unknownSessions=0;
-  for(const row of this.profile.db.prepare('SELECT source,session,COUNT(*) AS n FROM events WHERE '+where.join(' AND ')+' GROUP BY source,session').iterate(...args)){if(row.session)sessions++;else unknownSessions+=Number(row.n);}
-  return {sessions,unknownSessions};
+  const db=this.profile.db,compact=db.usageStorage;
+  const {where,args}=compact?this.compactSelection(params,range,true):this.selection(params,range);
+  const empty=compact?"(SELECT k FROM usage_strings WHERE value='')":"''";
+  // Keep distinct identities in SQLite, not one JS object per session.
+  return db.prepare(`SELECT count(*) FILTER(WHERE known) AS sessions,
+    coalesce(sum(n) FILTER(WHERE NOT known),0) AS unknownSessions FROM (
+      SELECT session IS NOT NULL AND session IS NOT ${empty} AS known,count(*) AS n
+      FROM ${compact?'compact_events':'events'} WHERE ${where.join(' AND ')}
+      GROUP BY source,session
+    )`).get(...args);
  }
  recent(params:JsonObject,range:{start:string;end:string}):JsonObject[]{
-  const {where,args}=this.selection(params,range);
-  const query=this.profile.db.prepare('SELECT * FROM events WHERE '+where.join(' AND ')+' ORDER BY at DESC'+(params.include_all?'':' LIMIT 100'));
+  const db=this.profile.db,compact=db.usageStorage;
+  const {where,args}=compact?this.compactSelection(params,range):this.selection(params,range);
+  const select=compact?'SELECT '+compactEventProjection('ce')+' FROM (SELECT * FROM compact_events WHERE '+where.join(' AND ')+') ce':'SELECT * FROM events WHERE '+where.join(' AND ');
+  const query=db.prepare(select+' ORDER BY at DESC'+(params.include_all?'':' LIMIT 100'));
   // The SQLite adapter already preserves unsafe integers as bigint.
   return Array.from(query.iterate(...args),({owner,...row})=>usageView(row));
  }

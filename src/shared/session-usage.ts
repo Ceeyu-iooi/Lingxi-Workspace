@@ -79,6 +79,8 @@ export interface SessionUsageRow {
 }
 
 export type ProjectSession = Pick<SessionUsageRow, "session" | "title" | "unknownIdentity" | "total" | "fullTotal" | "requests" | "cacheHitRate" | "cacheCoverage" | "lastAt"> & {
+  /** Only the local workbench opts in to fetching model bars on expansion. */
+  detailSource?: string;
   modelTotals: Pick<SessionUsageModelTotal, "provider" | "model" | "total">[];
 };
 

@@ -1,9 +1,9 @@
 import { existsSync, statSync, realpathSync } from "node:fs";
 import { join, basename, dirname } from "node:path";
 import { Monitor, canonical, iso } from "./monitor.ts";
-import { parseExact, type JsonObject } from "./profile.ts";
+import type { JsonObject } from "./profile.ts";
 import { listFiles } from "./log-readers.ts";
-import { parseCodexFile } from "./codex-reader.ts";
+import { fileIdentity, fileRevision, parseCodexFile, type CodexJob } from "./codex-reader.ts";
 import { parseCodexBatch } from "./codex-reader-pool.ts";
 import { affectedEvidence } from "./codex-evidence.ts";
 import { CompactCodexWriter } from "./usage-storage.ts";
@@ -55,6 +55,11 @@ export class Codex {
     // is constructed. Its old table triggers do not survive this conversion.
     if (this.compact !== this.monitor.profile.db.usageStorage) this.installCoverage();
     const begun=performance.now();
+    const profile=this.monitor.profile, owner=profile.owner, db=profile.db;
+    const check = () => {
+      if(owner !== profile.owner || db !== profile.db) throw new Error("Profile 已切换");
+      if(!this.allowed()) throw Error("日志监测已停止");
+    };
     if (!existsSync(root) || !statSync(root).isDirectory())
       throw new Error("Codex sessions 目录不存在");
     const canonicalRoot = realpathSync(root),
@@ -79,17 +84,23 @@ export class Codex {
           ).flat(),
         ),
       ].sort().reverse(),
-      profile = this.monitor.profile,
-      owner = profile.owner,
-      db = profile.db,
       cursors = new Map<string, JsonObject>(),
       parsed: JsonObject[] = [],
       errors: JsonObject[] = [];
-    const saved = db.prepare("SELECT path,offset,state FROM cursors WHERE owner=?");
+    check();
+    // Keep only the cheap revision tuple for unchanged files. Decode an exact
+    // resume context only when the corresponding log actually changed.
+    const saved = db.prepare(`SELECT path,offset,
+      json_extract(state,'$.size') AS size, json_extract(state,'$.more') AS more,
+      json_extract(state,'$.mtime') AS mtime, json_extract(state,'$.ctime') AS ctime,
+      json_extract(state,'$.fileId') AS fileId, json_extract(state,'$.scannerVersion') AS scannerVersion
+      FROM cursors WHERE owner=?`);
     for (const cursor of saved.iterate(owner)) cursors.set(cursor.path, cursor);
     let pending = 0;
     const discovered=performance.now();
     const changed = new Map<string, string>();
+    const jobs:CodexJob[] = [];
+    const readState = db.prepare("SELECT offset,state FROM cursors WHERE owner=? AND path=?");
     const now = Date.now();
     for (const [file, failure] of this.failedReads) {
       if (failure.retryAt <= now) this.failedReads.delete(file);
@@ -98,49 +109,68 @@ export class Codex {
       if(!this.allowed())throw Error('日志监测已停止');
       const stat = statSync(file, { bigint: true, throwIfNoEntry: false });
       if (!stat) continue;
-      const version = `${stat.size}:${stat.mtimeNs}`;
+      const version = fileRevision(stat);
       if (this.failedReads.get(file)?.version === version) continue;
-      const prior = cursors.get(file),
-        state = prior ? parseExact(prior.state) : {};
-      if (
-        prior &&
-        prior.offset === Number(stat.size) &&
-        state.mtime === String(stat.mtimeNs) &&
-        state.scannerVersion === 7
-      )
-        continue;
+      const prior = cursors.get(file);
+      if (prior?.scannerVersion === 7 && !prior.more && prior.mtime === String(stat.mtimeNs) &&
+          (prior.fileId == null ? prior.offset === Number(stat.size) :
+            prior.size === Number(stat.size) && prior.fileId === fileIdentity(stat) &&
+            prior.ctime === String(stat.ctimeNs))) continue;
       if (changed.size >= (cursors.size?256:32)) {
         pending++;
         continue;
       }
       changed.set(file, version);
+      jobs.push({path:file, cursor:prior ? readState.get(owner,file) : undefined});
     }
-    for(const result of await parseCodexBatch([...changed.keys()])){
+    let scanned=0, imported=0, corrected=0, commitMs=0, retained=0;
+    const flush = () => {
+      if(!parsed.length) return;
+      check();
+      const started = performance.now();
+      const committed = this.commitBatch(parsed);
+      commitMs += performance.now()-started;
+      imported += committed.imported;
+      corrected += committed.corrected;
+      scanned += parsed.length;
+      parsed.length = 0;
+      retained = 0;
+    };
+    for await (const result of parseCodexBatch(jobs)) {
+      check();
       if(result.item){
         this.failedReads.delete(result.path);
+        if(result.item.state.more) pending++;
+        const count = result.item.observations.length + result.item.timings.length;
+        if(retained+count>4096) flush();
         parsed.push(result.item);
-      }
-      else if(result.error){
+        retained += count;
+        if(parsed.length>=32 || retained>=2048) {
+          flush();
+          await new Promise<void>(resolve=>setImmediate(resolve));
+        }
+      } else if(result.error){
         this.failedReads.set(result.path, {
           version: changed.get(result.path)!,
           retryAt: Date.now() + FAILED_READ_RETRY_MS,
         });
         errors.push(result.error);
         db.prepare("INSERT OR REPLACE INTO codex_reads VALUES(?,?,?)").run(
-          owner,
-          result.path,
-          result.error.error,
+          owner, result.path, result.error.error,
         );
       }
     }
-    if (owner !== profile.owner) throw new Error("Profile 已切换");
-    if(!this.allowed())throw Error('日志监测已停止');
-    const parsedAt=performance.now();
-    // Nothing changed: previously reconciled evidence cannot acquire a new
-    // ancestor or conflict. Avoid decoding the entire retained history again.
-    if (!parsed.length) return {imported:0,corrected:0,scanned:0,attempted:changed.size,files:files.length,errors,truncated:!!pending,pending,syncedAt:iso()};
-    let imported = 0,
-      corrected = 0;
+    check();
+    flush();
+    return {
+      imported, corrected, scanned, attempted:changed.size, files:files.length,
+      errors, truncated:!!pending, pending, syncedAt:iso(),
+      timings:{discoverMs:discovered-begun, parseMs:performance.now()-discovered-commitMs, commitMs},
+    };
+  }
+  private commitBatch(parsed:JsonObject[]) {
+    const profile=this.monitor.profile, db=profile.db, owner=profile.owner;
+    let imported=0, corrected=0;
     profile.transaction(() => {
       const writer=db.usageStorage?new CompactCodexWriter(db,owner):null;
       const incoming = parsed.flatMap(item => item.observations);
@@ -351,6 +381,11 @@ export class Codex {
           }
           existingById.set(e.id, stored);
         }
+      }
+      if(writer)imported+=writer.flush();
+      // The cursor and the observations it covers become visible together.
+      // A failed final pack or cursor trigger rolls the entire batch back.
+      for (const item of parsed) {
         db.prepare("INSERT OR REPLACE INTO cursors VALUES(?,?,?,?)").run(
           owner,
           item.path,
@@ -358,22 +393,10 @@ export class Codex {
           canonical(item.state),
         );
       }
-      if(writer)imported+=writer.flush();
       affected.commit();
       db.prepare("INSERT OR REPLACE INTO codex_meta VALUES(?,?)").run(owner, 4);
     });
-    return {
-      imported,
-      corrected,
-      scanned: parsed.length,
-      attempted: changed.size,
-      files: files.length,
-      errors,
-      truncated: !!pending,
-      pending,
-      syncedAt: iso(),
-      timings:{discoverMs:discovered-begun,parseMs:parsedAt-discovered,commitMs:performance.now()-parsedAt},
-    };
+    return {imported,corrected};
   }
   coverage() {
     const p=this.monitor.profile,db=p.db,owner=p.owner;

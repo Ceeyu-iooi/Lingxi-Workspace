@@ -23,15 +23,15 @@ export class UsageActivity{
   const bins=Array.from({length:168},()=>({durationMs:null as number|null,intervals:0}));for(const [hour,intervals]of hours){const d=new Date(hour*3600000+28800000),bin=bins[d.getUTCDay()*24+d.getUTCHours()];bin.durationMs=(bin.durationMs||0)+union(intervals);bin.intervals+=intervals.length;}return bins;
  }
  enrich(data:JsonObject,params:JsonObject,version:number|string=Date.now()){
-  const p=this.p,activityStart=data.activity?.[0]?.date||data.range.start,rangeEnd=data.range.end,start=Date.parse(addDays(activityStart,-1)+'T16:00:00Z'),end=Date.parse(rangeEnd+'T16:00:00Z');
+  const p=this.p,activityStart=data.activity?.[0]?.date||data.range.start,rangeEnd=data.range.end,calendarEnd=data.activity?.at(-1)?.date||rangeEnd,start=Date.parse(addDays(activityStart,-1)+'T16:00:00Z'),end=Date.parse(rangeEnd+'T16:00:00Z'),calendarLimit=Date.parse(calendarEnd+'T16:00:00Z');
   const models=new Set(params.models||(params.model?[params.model]:[]));
-  const rows=this.readIntervals(version).filter(row=>!params.connection_id&&row.to>=start&&row.from<end&&(isLocalAgent(params.scope)?row.source===params.scope:isLocalAgent(row.source))&&['source','provider','project'].every(key=>!params[key]||row[key]===params[key])&&(!models.size||models.has(row.model))),days=new Map<string,[number,number][]>();
+  const rows=this.readIntervals(version).filter(row=>!params.connection_id&&row.to>=start&&row.from<calendarLimit&&(isLocalAgent(params.scope)?row.source===params.scope:isLocalAgent(row.source))&&['source','provider','project'].every(key=>!params[key]||row[key]===params[key])&&(!models.size||models.has(row.model))),days=new Map<string,[number,number][]>();
   const selectedStart=params.period==='24h'?Date.now()-86400000:Date.parse(addDays(data.range.start,-1)+'T16:00:00Z'),selected:[number,number][]=[];let workMs=0;
   const sessions=new Set<string>();for(const row of rows){const from=row.from,to=row.to;if(to<=from)continue;const a=Math.max(from,selectedStart),b=Math.min(to,end);if(b>a){selected.push([a,b]);workMs+=b-a;sessions.add(row.source+'\0'+row.session);}
    const floor=params.period==='24h'?selectedStart:start;
    // Shanghai uses UTC+8 without DST. Numeric day boundaries avoid thousands
    // of Intl formatting/ISO parsing calls for every filter transition.
-   for(let ordinal=Math.floor((Math.max(from,start,floor)+28800000)/86400000),last=Math.floor((Math.min(to,end)-1+28800000)/86400000);ordinal<=last;ordinal++){const lo=Math.max(from,floor,ordinal*86400000-28800000),hi=Math.min(to,(ordinal+1)*86400000-28800000),day=String(ordinal);if(hi>lo)(days.get(day)||days.set(day,[]).get(day)!).push([lo,hi]);}}
+   for(let ordinal=Math.floor((Math.max(from,start,floor)+28800000)/86400000),last=Math.floor((Math.min(to,calendarLimit)-1+28800000)/86400000);ordinal<=last;ordinal++){const lo=Math.max(from,floor,ordinal*86400000-28800000),hi=Math.min(to,(ordinal+1)*86400000-28800000),day=String(ordinal);if(hi>lo)(days.get(day)||days.set(day,[]).get(day)!).push([lo,hi]);}}
   const totals=new Map([...days].map(([day,intervals])=>[day,{durationMs:union(intervals),durationIntervals:intervals.length}]));
   const decorate=(items:JsonObject[])=>items?.map(row=>({...row,...(totals.get(String(Date.parse(row.date+'T00:00:00Z')/86400000))||{durationMs:null,durationIntervals:0})}));
   data.activity=decorate(data.activity);data.daily=decorate(data.daily);data.duration={activeMs:selected.length?union(selected):null,workMs:selected.length?workMs:null,intervals:selected.length,sessions:sessions.size,method:'reported-intervals',partial:true};

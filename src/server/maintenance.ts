@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { resolve, join, relative, dirname, isAbsolute, sep } from "node:path";
 import Database from "./sqlite.ts";
+import { profileFileSizes } from "./profile-storage.ts";
 import {
   ProfileStore,
   readJson,
@@ -76,66 +77,7 @@ export function preflight(source: string, target: string) {
   return { source, target, bytes };
 }
 export function profileStorage(profile: ProfileStore, monitor: Monitor) {
-  const rows = [
-      ["databases", "数据库"],
-      ["backups", "备份"],
-      ["browser", "浏览器资料"],
-      ["updates", "更新安装包"],
-      ["logs", "日志与崩溃记录"],
-      ["other", "其他资料"],
-    ].map(([id, label]) => ({ id, label, bytes: 0 })),
-    totals = Object.fromEntries(rows.map((r) => [r.id, r]));
-  let incomplete = false;
-  const visit = (directory: string) => {
-    let children: ReturnType<typeof readdirSync>;
-    try {
-      children = readdirSync(directory, { withFileTypes: true }) as any;
-    } catch {
-      incomplete = true;
-      return;
-    }
-    for (const child of children as any[]) {
-      const file = join(directory, child.name);
-      if (child.isSymbolicLink()) continue;
-      if (child.isDirectory()) {
-        visit(file);
-        continue;
-      }
-      if (!child.isFile()) continue;
-      try {
-        const rel = relative(profile.root, file).split(sep),
-          kind =
-            rel[0] === "backups" ||
-            rel.slice(0, 3).join("/") === "data/storage/recovery"
-              ? "backups"
-              : rel[0] === "browser"
-                ? "browser"
-                : rel[0] === "updates"
-                  ? "updates"
-                  : rel[0] === "logs" ||
-                      rel.slice(0, 2).join("/") === "runtime/crashes"
-                    ? "logs"
-                    : /\.(db|sqlite|sqlite3)(-wal|-shm)?$/i.test(child.name)
-                      ? "databases"
-                      : "other";
-        totals[kind].bytes += statSync(file).size;
-      } catch {
-        incomplete = true;
-      }
-    }
-  };
-  visit(profile.root);
-  const size = (path: string) => {
-      let n = 0;
-      try {
-        walk(path, (file) => {
-          n += statSync(file).size;
-        });
-      } catch {
-        incomplete = true;
-      }
-      return n;
-    },
+  const files = profileFileSizes(profile.root),
     db = profile.db,
     blobs = db
       .prepare(
@@ -148,24 +90,12 @@ export function profileStorage(profile: ProfileStore, monitor: Monitor) {
       )
       .get() as JsonObject;
   return {
-    totalBytes: rows.reduce((n, r) => n + r.bytes, 0),
-    categories: rows,
-    incomplete,
-    databaseBytes: totals.databases.bytes,
-    usageDatabaseBytes:statSync(join(profile.root,'data/storage/workbench.sqlite')).size,
-    usageWalBytes:existsSync(join(profile.root,'data/storage/workbench.sqlite-wal'))?statSync(join(profile.root,'data/storage/workbench.sqlite-wal')).size:0,
-    usageStorageBytes:statSync(join(profile.root,'data/storage/workbench.sqlite')).size+(existsSync(join(profile.root,'data/storage/workbench.sqlite-wal'))?statSync(join(profile.root,'data/storage/workbench.sqlite-wal')).size:0),
+    ...files,
     usageStorageTargetBytes:20000000,
     usageStorageSchema:db.pragma('user_version',{simple:true}),
-    businessBytes: size(join(profile.root, "data")),
     priceEvidenceCompressedBytes: blobs.compressed,
     priceEvidenceRawBytes: blobs.raw,
     valuationPayloadBytes: derived.bytes,
-    backupsBytes: totals.backups.bytes,
-    browserCacheBytes: ["Cache", "Code Cache", "GPUCache"].reduce(
-      (n, p) => n + size(join(profile.root, "browser", p)),
-      0,
-    ),
     responseCacheBytes: monitor.responseCache.bytes,
     responseCacheBudget: monitor.responseCache.budget,
     compression: { status: db.usageStorage?"complete":"legacy",format:db.usageStorage?'dictionary + exact decimal + indexed lossless packs':'legacy text' },

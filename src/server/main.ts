@@ -47,6 +47,7 @@ import { Pricing, ValuationTasks } from "./pricing.ts";
 import { parseUsageFile } from "./usage-import.ts";
 import { Decimal } from "decimal.js";
 import { profileStorage, clearDerived, preflight } from "./maintenance.ts";
+import { profileFileSizes } from "./profile-storage.ts";
 import {installUsageStorage,registerStorageFunctions,initializeUsageStorage,packPendingUsage,repairPromptTotals} from './usage-storage.ts';
 
 export async function startServer(
@@ -578,7 +579,7 @@ export async function startServer(
   });
   app.get("/api/profile/storage", () => profileStorage(profile, monitor));
   app.get("/api/storage/info", () => ({
-    bytes: profileStorage(profile, monitor).databaseBytes,
+    bytes: profileFileSizes(profile.root, true).databaseBytes,
     engine: "SQLite",
     version: 2,
   }));
@@ -1359,13 +1360,35 @@ export async function startServer(
       digest.update(JSON.stringify([source,session,value]));
       if(value.parent)hasParents=true;
     }
-    const cacheKey='sessions:'+JSON.stringify([monitor.version(),pricing.version(),params,shanghaiDay(new Date()),params.period==='24h'?Math.floor(Date.now()/60000):null,titleAccess,digest.digest('hex')]);
+    // Default desktop/API trees keep their existing model arrays. For the
+    // workbench, read only the clicked root and all its descendant sessions.
+    const lazy=workbenchTree&&titleAccess&&params.defer_models==='1';
+    const {detail_session,detail_project,detail_source,detail_revision,...filters}=params;
+    const revision=createHash('sha256').update(JSON.stringify([
+      profile.owner,monitor.version(),pricing.version(),filters,shanghaiDay(new Date()),
+      params.period==='24h'?Math.floor(Date.now()/60000):null,titleAccess,digest.digest('hex'),
+    ])).digest('hex');
+    let detail:{source:string;sessions:string[]}|undefined;
+    if(detail_session!==undefined){
+      if(!lazy||!detail_session||!isLocalAgent(detail_source)||!titleSources.includes(detail_source))
+        return reply.code(403).send({error:"会话明细仅供当前工作台查看"});
+      if(detail_revision!==revision)return reply.code(409).send({error:"用量已更新，请刷新后重试"});
+      const children=new Map<string,string[]>();
+      for(const [id,entry] of titlesBySource.get(detail_source)??[]){
+        if(entry.parent)(children.get(entry.parent)??children.set(entry.parent,[]).get(entry.parent)!).push(id);
+      }
+      const sessions=new Set<string>([detail_session]);
+      for(const id of sessions)for(const child of children.get(id)??[])sessions.add(child);
+      detail={source:detail_source,sessions:[...sessions]};
+    }
+    const cacheKey='sessions:'+JSON.stringify([revision,detail_source,detail_session,detail_project]);
     const cached=monitor.responseCache.get(cacheKey);if(cached)return cached;
-    const {rows,range}=monitor.details({...params,scope});
+    const {rows,range}=monitor.details({...filters,scope},detail);
     const currency=['CNY','USD'].includes(params.value_currency)?params.value_currency:undefined;
     const result = aggregateSessions(rows('sessions',currency), {
       range:[range.start,range.end],
       currency:params.cost_currency||currency||'CNY',
+      deferModels:lazy&&!detail,
       projectRows:projectTree?(hasParents?rows('projects'):[]):undefined,
       scope,
       params,
@@ -1378,8 +1401,16 @@ export async function startServer(
     if (!titleAccess && result.projects) {
       for (const group of result.projects) group.project = group.project.split(/[\\/]/).filter(Boolean).at(-1) || "";
     }
-    monitor.responseCache.put(cacheKey,result);
-    return result;
+    if(detail){
+      const match=result.projects?.find(group=>group.project===detail_project)?.sessions.find(row=>row.session===detail_session);
+      if(!match)return reply.code(404).send({error:"当前筛选范围内未找到该会话"});
+      const payload={modelTotals:match.modelTotals};
+      monitor.responseCache.put(cacheKey,payload);
+      return payload;
+    }
+    const payload=lazy?{...result,detailRevision:revision}:result;
+    monitor.responseCache.put(cacheKey,payload);
+    return payload;
   });
   app.get("/api/git/timeline", async (request) => {
     const params = qs(request);

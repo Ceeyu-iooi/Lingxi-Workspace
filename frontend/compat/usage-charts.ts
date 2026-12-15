@@ -209,6 +209,28 @@ import {modelBrand} from "../../src/shared/model-brand";
     );
     return `<div class="usage-plot" data-series="${escape(JSON.stringify(series))}" data-mode="${["bar", "stacked"].includes(mode) ? mode : mode === "area" ? "area" : "line"}" data-model-keys="${escape(JSON.stringify(keys))}"><svg class="usage-trend" tabindex="0" role="group" aria-label="${escape(label)}，左右方向键查看每日用量" viewBox="0 0 700 260"></svg></div>`;
   }
+  // Pointer events can arrive faster than the display. Only the newest one may
+  // position a tooltip; keyboard, press, reset and disposal always take priority.
+  function pointerFrame(host, move) {
+    let frame = 0, pending = null;
+    const clear = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      pending = null;
+    };
+    register(host, clear);
+    const queue = (event) => {
+      pending = event;
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        const current = pending;
+        frame = 0;
+        pending = null;
+        if (!document.hidden && host.isConnected && host.contains(current.target)) move(current);
+      });
+    };
+    return { queue, clear };
+  }
   function point(svg, x, y) {
     const matrix = svg.getScreenCTM();
     return matrix ? new DOMPoint(x, y).matrixTransform(matrix.inverse()) : null;
@@ -287,7 +309,9 @@ import {modelBrand} from "../../src/shared/model-brand";
     if(legend)listen(legend,'click',event=>{const button=event.target.closest('button[data-model-key]');if(!button)return;const key=button.dataset.modelKey;if(selectedModels.has(key))selectedModels.delete(key);else selectedModels.add(key);paintSelection();});
     const valid = (r) =>
       typeof r.total === "number" && Number.isFinite(r.total) && (host.dataset.signed === "true" || r.total >= 0);
+    const pointer = pointerFrame(host, event => move(event));
     const reset = () => {
+      pointer.clear();
       active = -1;
       tip.hide();
       svg
@@ -303,6 +327,7 @@ import {modelBrand} from "../../src/shared/model-brand";
     if(legend){const showOther=event=>{const button=event.target.closest('[data-other-models]');if(!button)return;const rest=JSON.parse(button.dataset.keys||'[]'),rect=button.getBoundingClientRect();tip.show({primary:'其他 '+rest.length+' 个模型',rows:rest.map(key=>({label:JSON.parse(key)[1],value:'',color:modelColor(key)}))},event.clientX??rect.right,event.clientY??rect.top);};listen(legend,'pointerover',showOther);listen(legend,'focusin',showOther);listen(legend,'pointerleave',()=>tip.hide());listen(legend,'focusout',()=>tip.hide());}
 
     const show = (index, clientX, clientY, segment) => {
+      pointer.clear();
       if (!rows.length) return;
       active = Math.max(0, Math.min(rows.length - 1, index));
       const row = rows[active],
@@ -323,10 +348,9 @@ import {modelBrand} from "../../src/shared/model-brand";
       host.querySelectorAll(".usage-stack-segment.is-active").forEach((e) => e.classList.remove("is-active"));
       segment?.classList.add("is-active");
       highlight(host, segment?.dataset.modelKey || null);
-      const screen = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
-      let text = valid(row)
-        ? `${row.date}\n${row.provided === false ? "已知 " : ""}${value(host, row.total)}${unit(host)}${host.dataset.experimental === "true" ? " · API 等价值（实验）" : ""}`
-        : `${row.date}\n${host.dataset.experimental === "true" ? "该日等价值未知" : "平台未返回该日" + (host.dataset.metric === "cost" ? "费用" : "用量")}`;
+      const screen = clientX == null || clientY == null
+        ? new DOMPoint(x, y).matrixTransform(svg.getScreenCTM())
+        : null;
       const suffix = host.dataset.axisInset === "fixed" ? "" : unit(host);
       const detailRows = segment ? [{ label: segment.dataset.model, value: value(host, Number(segment.dataset.total)) + suffix, color: segment.getAttribute("fill") || "#2563EB" }] : (row.models || []).slice().sort((a,b)=>b.total-a.total || modelKey(a).localeCompare(modelKey(b))).map(m=>({ label:m.model, value:m.total==null?"未知":(m.exactTotal?full(m.exactTotal):value(host,m.total))+suffix, color:modelColor(modelKey(m)) }));
       if(row.note)detailRows.push({label:row.note,value:'',color:''});
@@ -378,7 +402,8 @@ import {modelBrand} from "../../src/shared/model-brand";
         right = width - 16;
       const times = rows.map((r) => Date.parse(r.date)),
         span = times.at(-1) - times[0],
-        dated = times.every(Number.isFinite) && span > 0;
+        dated = times.every(Number.isFinite) && span > 0,
+        chronological = dated && times.every((time, i) => !i || time > times[i - 1]);
       const stacked = mode === "stacked";
       const barPad =
         mode === "bar" || stacked
@@ -406,6 +431,15 @@ import {modelBrand} from "../../src/shared/model-brand";
         );
         if (!dated) return Math.round(ratio * (rows.length - 1));
         const target = times[0] + ratio * span;
+        if (chronological) {
+          let low = 0, high = times.length - 1;
+          while (low < high) {
+            const mid = (low + high) >>> 1;
+            if (times[mid] < target) low = mid + 1;
+            else high = mid;
+          }
+          return low && target - times[low - 1] <= times[low] - target ? low - 1 : low;
+        }
         return times.reduce(
           (best, t, i) =>
             Math.abs(t - target) < Math.abs(times[best] - target) ? i : best,
@@ -650,8 +684,8 @@ import {modelBrand} from "../../src/shared/model-brand";
       const p = point(svg, ev.clientX, ev.clientY);
       if (p) show(layout.nearest(p.x), ev.clientX, ev.clientY, bar);
     };
-    listen(svg,"pointermove", move);
-    listen(svg,"pointerdown", move);
+    listen(svg, "pointermove", pointer.queue);
+    listen(svg, "pointerdown", event => { pointer.clear(); move(event); });
     listen(svg,"pointerleave", (ev) => {
       if (ev.pointerType !== "touch") reset();
     });
@@ -837,6 +871,7 @@ import {modelBrand} from "../../src/shared/model-brand";
     let rows = [],
       segments = [],
       animation;
+    const pointer = pointerFrame(host, event => move(event));
     const center=host.querySelector('.usage-donut strong');
     const centerValue=(row)=>{
       if(!center)return;
@@ -845,6 +880,7 @@ import {modelBrand} from "../../src/shared/model-brand";
       center.setAttribute('aria-label',(row?row.model+'，':'全部，')+percent+'，'+value(host,amount)+unit(host));
     };
     const reset = () => {
+      pointer.clear();
       tip.hide();
       delete host.dataset.highlight;
       centerValue();
@@ -905,13 +941,6 @@ import {modelBrand} from "../../src/shared/model-brand";
         )
         .join("");
       segments = [...svg.querySelectorAll(".usage-segment")];
-      // The arc itself is the most precise hover target: relying on the pointer radius
-      // would miss clicks near the hole or the rim of the largest slice.
-      for (const segment of segments)
-        listen(segment, "pointerover", (ev) => {
-          if (ev.pointerType === "touch") return;
-          show(Number(segment.dataset.pieIndex), ev.clientX, ev.clientY);
-        });
       host.querySelector(".usage-legend").innerHTML = legendHTML(rows, host);
       centerValue();
       if (!(
@@ -928,6 +957,12 @@ import {modelBrand} from "../../src/shared/model-brand";
         );
       }
     };
+    // Delegate arc hits so refreshing data doesn't attach listeners to each
+    // replacement segment. Keep the radius fallback for inter-segment gaps.
+    listen(svg, "pointerover", (ev) => {
+      const segment = ev.target.closest(".usage-segment");
+      if (segment && ev.pointerType !== "touch") show(Number(segment.dataset.pieIndex), ev.clientX, ev.clientY);
+    });
     const move = (ev) => {
       const p = point(svg, ev.clientX, ev.clientY);
       if (!p) return;
@@ -945,8 +980,8 @@ import {modelBrand} from "../../src/shared/model-brand";
         ev.clientY,
       );
     };
-    listen(svg,"pointermove", move);
-    listen(svg,"pointerdown", move);
+    listen(svg, "pointermove", pointer.queue);
+    listen(svg, "pointerdown", event => { pointer.clear(); move(event); });
     listen(svg,"pointerleave", (ev) => {
       if (ev.pointerType !== "touch") reset();
     });
@@ -1007,6 +1042,7 @@ import {modelBrand} from "../../src/shared/model-brand";
 
     let selected;
     const resize = () => {
+      if (!map.clientWidth) return;
       const columns = Math.ceil(map.children.length / 7),
         width = map.clientWidth - 8,
         gap = width < 500 ? 1 : 3;
@@ -1021,51 +1057,47 @@ import {modelBrand} from "../../src/shared/model-brand";
     observer.observe(map);
     register(host, () => observer.disconnect());
     resize();
+    const pointer = pointerFrame(host, event => show(event.target, event));
     const reset = () => {
+      pointer.clear();
       selected?.classList.remove("is-active");
       selected = null;
       tip.hide();
     };
     const tip = tooltip(host, reset);
-    map.querySelectorAll(".usage-cell").forEach((cell) => {
-      cell.dataset.heatLabel =
-        cell.getAttribute("title") ||
-        cell.getAttribute("aria-label") ||
-        cell.dataset.heatLabel;
-      cell.removeAttribute("title");
-      cell.setAttribute("aria-describedby", tip.id);
-      const show = (ev) => {
-        if (selected !== cell) selected?.classList.remove("is-active");
-        selected = cell;
-        cell.classList.add("is-active");
+    const show = (cell, event) => {
+      pointer.clear();
+      if (!cell?.classList.contains("usage-cell")) return;
+      if (selected !== cell) selected?.classList.remove("is-active");
+      selected = cell;
+      cell.classList.add("is-active");
+      if (event) tip.show(cell.dataset.heatLabel, event.clientX, event.clientY);
+      else {
         const rect = cell.getBoundingClientRect();
-        tip.show(
-          cell.dataset.heatLabel,
-          ev?.clientX ?? rect.left + rect.width / 2,
-          ev?.clientY ?? rect.top + rect.height / 2,
-        );
-      };
-      listen(cell,"pointerenter", show);
-      listen(cell,"pointermove", show);
-      listen(cell,"pointerdown", show);
-      listen(cell,"pointerleave", (ev) => {
-        if (ev.pointerType !== "touch") reset();
-      });
-      listen(cell,"pointercancel", reset);
-      listen(cell,"focus", () => show());
-      listen(cell,"blur", reset);
-    });
-    updates.set(map, () => {
-      if (selected) {
-        selected.classList.add("is-active");
-        const rect = selected.getBoundingClientRect();
-        tip.show(
-          selected.dataset.heatLabel,
-          rect.left + rect.width / 2,
-          rect.top + rect.height / 2,
-        );
+        tip.show(cell.dataset.heatLabel, rect.left + rect.width / 2, rect.top + rect.height / 2);
       }
+    };
+    // A full year used to register seven listeners for each of 365 cells.
+    listen(map, "pointerover", event => show(event.target, event));
+    listen(map, "pointermove", pointer.queue);
+    listen(map, "pointerdown", event => show(event.target, event));
+    listen(map, "pointerout", event => {
+      if (event.pointerType !== "touch" && event.target === selected) reset();
     });
+    listen(map, "pointercancel", reset);
+    listen(map, "focusin", event => show(event.target));
+    listen(map, "focusout", reset);
+    const syncCells = () => {
+      map.querySelectorAll(`.usage-cell:not([aria-describedby="${tip.id}"])`).forEach((cell) => {
+        cell.dataset.heatLabel = cell.getAttribute("title") || cell.getAttribute("aria-label") || cell.dataset.heatLabel;
+        cell.removeAttribute("title");
+        cell.setAttribute("aria-describedby", tip.id);
+      });
+      if (selected && !map.contains(selected)) reset();
+      if (selected) show(selected);
+    };
+    syncCells();
+    updates.set(map, syncCells);
     register(host, () => updates.delete(map));
   }
   function mount(root) {

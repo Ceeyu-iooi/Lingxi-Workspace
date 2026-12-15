@@ -50,6 +50,7 @@
    *   tokens?: number,
    *   cost?: number,
    *   val?: number,
+   *   color?: string,
    *   topClient?: { id?: string, label?: string, color?: string } | null
    * }} SkylineCellInput
    */
@@ -115,6 +116,14 @@
     };
   }
 
+  /** @param {CameraState} cam */
+  function cameraBasis(cam) {
+    return {
+      cosY: Math.cos(cam.yaw), sinY: Math.sin(cam.yaw),
+      cosP: Math.cos(cam.pitch), sinP: Math.sin(cam.pitch)
+    };
+  }
+
   /**
    * Unscaled camera-space perspective projection before viewport auto-fit.
    *
@@ -124,11 +133,8 @@
    * @param {CameraState} cam
    * @param {number} weeks
    */
-  function projectUnit(wx, wy, wz, cam, weeks) {
-    const cosY = Math.cos(cam.yaw);
-    const sinY = Math.sin(cam.yaw);
-    const cosP = Math.cos(cam.pitch);
-    const sinP = Math.sin(cam.pitch);
+  function projectUnit(wx, wy, wz, cam, weeks, basis = cameraBasis(cam)) {
+    const { cosY, sinY, cosP, sinP } = basis;
 
     const x1 = wx * cosY - wz * sinY;
     const z1 = wx * sinY + wz * cosY;
@@ -207,15 +213,25 @@
     const height = Math.max(1, Number(viewport?.height) || 310);
     const weeks = Math.max(1, Number(viewport?.weeks) || 53);
 
-    const raw = projectUnit(wx, wy, wz, cam, weeks);
+    return createProjection(width, height, weeks, cam)(wx, wy, wz);
+  }
+
+  /** One fit and rotation matrix per viewport, not per projected vertex.
+   * @param {number} width @param {number} height @param {number} weeks @param {CameraState} cam
+   */
+  function createProjection(width, height, weeks, cam) {
+    const basis = cameraBasis(cam);
     const fit = heroViewportFit(width, height, weeks);
     const scale = fit.baseScale * cam.zoom;
+    return (wx, wy, wz) => {
+      const raw = projectUnit(wx, wy, wz, cam, weeks, basis);
 
-    return {
-      x: fit.cx + raw.x * scale + Number(cam.panX || 0),
-      y: fit.cy + raw.y * scale + Number(cam.panY || 0),
-      depth: raw.depth,
-      scale: raw.p * scale
+      return {
+        x: fit.cx + raw.x * scale + Number(cam.panX || 0),
+        y: fit.cy + raw.y * scale + Number(cam.panY || 0),
+        depth: raw.depth,
+        scale: raw.p * scale
+      };
     };
   }
 
@@ -401,7 +417,7 @@
    *
    * @param {HTMLElement} hostEl
    * @param {{
-   *   onHover?: (hit: { cell: SkylineCellInput, anchorRect: { left: number, top: number, bottom: number, width: number, height: number } } | null) => void,
+   *   onHover?: (hit: { cell: SkylineCellInput, pointer: { x: number, y: number }, anchorRect: { left: number, top: number, bottom: number, width: number, height: number } } | null) => void,
    *   onSelect?: (cell: SkylineCellInput) => void,
    *   onInteract?: () => void
    * }} [callbacks]
@@ -443,7 +459,9 @@
     let weeks = 53;
     let metric = 'cost';
     let colorMode = 'heat';
-    let axisTitle='活动值',axisMax=0,axisFormat=String;
+    let axisTitle='活动值',axisMax=0;
+    /** @type {(value: number) => string} */
+    let axisFormat = String;
     let reducedMotion = false;
     /** @type {(m: any) => string} */
     let monthLabelFn = (m) => String(m?.label || '');
@@ -465,6 +483,36 @@
     let frameId = 0;
     let lastTs = 0;
     let destroyed = false;
+    let dirty = false;
+    let pendingHover = null;
+    let scene = null;
+    const view = doc.defaultView;
+    const visibility = view?.IntersectionObserver && new view.IntersectionObserver(entries => {
+      if (destroyed || !entries.length) return;
+      intersecting = entries[entries.length - 1].isIntersecting;
+      updateVisibility();
+    });
+    let intersecting = !visibility;
+    visibility?.observe(hostEl);
+    doc.addEventListener('visibilitychange', updateVisibility);
+
+    function visible() {
+      return !destroyed && !doc.hidden && intersecting && hostEl.isConnected !== false;
+    }
+
+    function updateVisibility() {
+      if (visible()) {
+        requestFrame(false);
+        return;
+      }
+      if (frameId) cancelAnimationFrame(frameId);
+      frameId = lastTs = 0;
+      clearHover();
+      if (dragMode) {
+        velYaw = velPitch = 0;
+        finishDrag();
+      }
+    }
 
     function readThemePalette() {
       const style = doc.defaultView?.getComputedStyle?.(doc.documentElement);
@@ -489,6 +537,7 @@
       const isLight = (glassRgb[0] * 0.299 + glassRgb[1] * 0.587 + glassRgb[2] * 0.114) > 140;
       const zeroRgb = /** @type {[number, number, number]} */ (isLight ? [168, 178, 192] : [48, 56, 68]);
       return {
+        font: doc.defaultView?.getComputedStyle?.(hostEl)?.fontFamily || 'sans-serif',
         isLight,
         lineRgb,
         overlayRgb,
@@ -518,9 +567,10 @@
       return changed || bitmapChanged;
     }
 
-    function requestFrame() {
-      if (destroyed || frameId) return;
-      frameId = requestAnimationFrame(tick);
+    function requestFrame(repaint = true) {
+      if (destroyed) return;
+      if (repaint) dirty = true;
+      if (!frameId && visible()) frameId = requestAnimationFrame(tick);
     }
 
     /** @param {number} level @param {any} cell */
@@ -546,11 +596,13 @@
      *   colorMode?: 'heat' | 'tool' | string,
      *   reducedMotion?: boolean,
      *   animateEntry?: boolean,
+     *   axisLabel?: string,
+     *   valueLabel?: (value: number) => string,
      *   monthLabel?: (m: any) => string
      * }} data
      */
     function setData(data = {}) {
-      syncCanvasSize();
+      if (destroyed) return;
       themeCache = readThemePalette();
       const cells = Array.isArray(data.cells) ? data.cells : [];
       weeks = Math.max(1, Number(data.weeks) || (cells.length ? Math.max(...cells.map((c) => Number(c.col) || 0)) + 1 : 53));
@@ -578,6 +630,7 @@
       const animateWave = Boolean(data.animateEntry) && !reducedMotion;
 
       const nextList = [];
+      const nextDates = new Set();
       for (const c of cells) {
         const col = Number(c.col) || 0;
         const row = Number(c.row) || 0;
@@ -632,19 +685,26 @@
             entry.delayMs = 0;
           }
         }
+        nextDates.add(c.date);
         nextList.push(entry);
       }
 
+      // Retain interpolation only for dates in the current result, never past queries.
+      for (const date of towerStateByDate.keys()) {
+        if (!nextDates.has(date)) towerStateByDate.delete(date);
+      }
       activeTowers = nextList;
-      if (hoveredDate && !activeTowers.some(tower => tower.date === hoveredDate)) clearHover();
-      else if (reducedMotion) drawFrame();
-      if (!reducedMotion) requestFrame();
+      scene = null;
+      lastPaintedTargets = [];
+      clearHover();
+      requestFrame();
     }
 
     function clearHover({ notify = true } = {}) {
+      pendingHover = null;
       if (hoveredDate) {
         hoveredDate = '';
-        drawFrame();
+        requestFrame();
       }
       if (notify) callbacks.onHover?.(null);
     }
@@ -657,12 +717,8 @@
       velYaw = 0;
       velPitch = 0;
       clearHover();
-      if (reducedMotion) {
-        camera = { ...targetCamera };
-        drawFrame();
-      } else {
-        requestFrame();
-      }
+      if (reducedMotion) camera = { ...targetCamera };
+      requestFrame();
     }
 
     /** @param {number} zoom */
@@ -687,12 +743,8 @@
       });
       presetActive = true;
       clearHover();
-      if (reducedMotion) {
-        camera = { ...targetCamera };
-        drawFrame();
-      } else {
-        requestFrame();
-      }
+      if (reducedMotion) camera = { ...targetCamera };
+      requestFrame();
     }
 
     function resetCamera() {
@@ -700,7 +752,10 @@
     }
 
     function refreshTheme() {
-      themeCache = readThemePalette();
+      if (destroyed) return;
+      const next = readThemePalette();
+      if (JSON.stringify(next) === JSON.stringify(themeCache)) return;
+      themeCache = next;
       for (const tower of activeTowers) {
         tower.targetRgb = resolveTargetColor(tower.level, tower.cell);
         if (reducedMotion) tower.currentRgb = tower.targetRgb.slice();
@@ -709,7 +764,7 @@
     }
 
     function resize() {
-      if (syncCanvasSize()) drawFrame();
+      requestFrame(false);
     }
 
     /**
@@ -733,31 +788,53 @@
       }
     }
 
+    function sceneForView() {
+      const key = [width, height, weeks, dpr, camera.yaw, camera.pitch, camera.zoom, camera.panX, camera.panY].join(':');
+      if (scene?.key === key) return scene;
+      const project = createProjection(width, height, weeks, camera);
+      const bx0 = -weeks / 2 - 0.5, bx1 = weeks / 2 + 0.5;
+      const bz0 = -4, bz1 = 4;
+      const topPts = [
+        project(bx0, 0, bz0), project(bx1, 0, bz0),
+        project(bx1, 0, bz1), project(bx0, 0, bz1)
+      ].map(p => [p.x, p.y]);
+      const grid = [];
+      for (let w = 0; w <= weeks; w += 4) {
+        const wx = w - weeks / 2;
+        grid.push([project(wx, 0, -3.5), project(wx, 0, 3.5)]);
+      }
+      const origin = project(bx0, 0, bz0);
+      const axes = [
+        [project(bx1, 0, bz0), '日期'],
+        [project(bx0, 0, bz1), '星期'],
+        [project(bx0, MAX_H, bz0), axisTitle]
+      ];
+      const ticks = [0, .5, 1].map(ratio => {
+        const y = ratio ? MIN_H + Math.pow(ratio, .65) * (MAX_H - MIN_H) : 0;
+        return [project(bx0, y, bz0), axisFormat(axisMax * ratio), 7];
+      });
+      ['一','二','三','四','五','六','日'].forEach((day, i) => ticks.push([project(bx0, 0, i - 3), day, 8]));
+      const labelZ = project(0, 0, bz1 + .85).y >= project(0, 0, bz0 - .85).y ? bz1 + 1 : bz0 - 1;
+      const months = monthLabels.map(m => ({
+        p: project(Number(m.col || 0) + 1.5 - weeks / 2, 0, labelZ),
+        prefix: String(m.label || ''), text: monthLabelFn(m)
+      }));
+      if (months.length >= 2 && months[0].p.x > months[months.length - 1].p.x) months.reverse();
+      // One bounded projection cache. No second high-DPI bitmap.
+      scene = { key, project, topPts, grid, origin, axes, ticks, months,
+        faces: visibleSideFaces(camera.yaw),
+        sorted: sortTowersBackToFront(activeTowers, camera, weeks) };
+      return scene;
+    }
+
     function drawFrame() {
-      if (destroyed) return;
-      syncCanvasSize();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
-      const viewport = { width, height, weeks };
+      const { project, topPts, grid, origin, axes, ticks, months, faces, sorted } = sceneForView();
       const palette = themeCache;
       const hasHover = Boolean(hoveredDate && towerStateByDate.has(hoveredDate));
       const hoveredTower = hasHover ? towerStateByDate.get(hoveredDate) : null;
-
-      // 1. Hairline Smoked-Glass Deck
-      const bx0 = -weeks / 2 - 0.5;
-      const bx1 = weeks / 2 + 0.5;
-      const bz0 = -4.0;
-      const bz1 = 4.0;
-
-      const topCorners = [
-        projectPoint(bx0, 0, bz0, camera, viewport),
-        projectPoint(bx1, 0, bz0, camera, viewport),
-        projectPoint(bx1, 0, bz1, camera, viewport),
-        projectPoint(bx0, 0, bz1, camera, viewport)
-      ];
-      const topPts = topCorners.map((p) => /** @type {[number, number]} */ ([p.x, p.y]));
-      const faces = visibleSideFaces(camera.yaw);
 
       const deckFill = palette.isLight
         ? 'rgba(18, 24, 38, 0.028)'
@@ -775,10 +852,7 @@
       ctx.strokeStyle = rgba(palette.lineRgb, palette.isLight ? 0.07 : 0.045);
       ctx.lineWidth = 0.6;
       ctx.beginPath();
-      for (let w = 0; w <= weeks; w += 4) {
-        const wx = w - weeks / 2;
-        const a = projectPoint(wx, 0, -3.5, camera, viewport);
-        const b = projectPoint(wx, 0, 3.5, camera, viewport);
+      for (const [a, b] of grid) {
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
       }
@@ -791,23 +865,21 @@
         const r1 = hoveredTower.wz + 0.42;
         const hlFill = rgba(palette.levels[3], 0.12);
         const rowStrip = [
-          projectPoint(-weeks / 2, 0, r0, camera, viewport),
-          projectPoint(weeks / 2, 0, r0, camera, viewport),
-          projectPoint(weeks / 2, 0, r1, camera, viewport),
-          projectPoint(-weeks / 2, 0, r1, camera, viewport)
+          project(-weeks / 2, 0, r0),
+          project(weeks / 2, 0, r0),
+          project(weeks / 2, 0, r1),
+          project(-weeks / 2, 0, r1)
         ].map((p) => /** @type {[number, number]} */ ([p.x, p.y]));
         const colStrip = [
-          projectPoint(c0, 0, -3.5, camera, viewport),
-          projectPoint(c1, 0, -3.5, camera, viewport),
-          projectPoint(c1, 0, 3.5, camera, viewport),
-          projectPoint(c0, 0, 3.5, camera, viewport)
+          project(c0, 0, -3.5),
+          project(c1, 0, -3.5),
+          project(c1, 0, 3.5),
+          project(c0, 0, 3.5)
         ].map((p) => /** @type {[number, number]} */ ([p.x, p.y]));
         fillPoly(rowStrip, hlFill);
         fillPoly(colStrip, hlFill);
       }
       ctx.restore();
-
-      const sorted = sortTowersBackToFront(activeTowers, camera, weeks);
 
       // 2. Render 371 Luminous Smoked-Glass Jewel Cubes back-to-front
       /** @type {Array<{ polygons: Array<Array<[number, number]>>, item: any }>} */
@@ -826,15 +898,15 @@
         const z0 = t.wz - HALF_S;
         const z1 = t.wz + HALF_S;
 
-        const t0 = projectPoint(x0, h, z0, camera, viewport);
-        const t1 = projectPoint(x1, h, z0, camera, viewport);
-        const t2 = projectPoint(x1, h, z1, camera, viewport);
-        const t3 = projectPoint(x0, h, z1, camera, viewport);
+        const t0 = project(x0, h, z0);
+        const t1 = project(x1, h, z0);
+        const t2 = project(x1, h, z1);
+        const t3 = project(x0, h, z1);
 
-        const b0 = projectPoint(x0, 0, z0, camera, viewport);
-        const b1 = projectPoint(x1, 0, z0, camera, viewport);
-        const b2 = projectPoint(x1, 0, z1, camera, viewport);
-        const b3 = projectPoint(x0, 0, z1, camera, viewport);
+        const b0 = project(x0, 0, z0);
+        const b1 = project(x1, 0, z0);
+        const b2 = project(x1, 0, z1);
+        const b3 = project(x0, 0, z1);
 
         /** @type {Array<[number, number]>} */
         const topPoly = [[t0.x, t0.y], [t1.x, t1.y], [t2.x, t2.y], [t3.x, t3.y]];
@@ -862,7 +934,7 @@
           fillPoly(xPoly, rgba(padRgb, padXA));
           fillPoly(topPoly, rgba(padRgb, padTopA), rgba(palette.lineRgb, padStrokeA), isHovered ? 0.9 : 0.4);
 
-          const capCenter = projectPoint(t.wx, h, t.wz, camera, viewport);
+          const capCenter = project(t.wx, h, t.wz);
           paintedTargets.push({
             polygons: [topPoly],
             item: { cell: t.cell, anchor: { x: capCenter.x, y: capCenter.y } }
@@ -938,7 +1010,7 @@
           }
         }
 
-        const capCenter = projectPoint(t.wx, h, t.wz, camera, viewport);
+        const capCenter = project(t.wx, h, t.wz);
         paintedTargets.push({
           polygons: [topPoly, zPoly, xPoly],
           item: {
@@ -954,49 +1026,61 @@
       lastPaintedTargets = paintedTargets;
 
       // Three axes use the exact projection and camera used by the bars.
-      const occupied=[];
-      const label=(text,x,y,align='left')=>{const w=ctx.measureText(text).width,left=align==='right'?x-w:align==='center'?x-w/2:x,box={x:left-3,y:y-10,w:w+6,h:15};if(left<8||left+w>width-8||y<14||y>height-10||occupied.some(b=>box.x<b.x+b.w&&box.x+box.w>b.x&&box.y<b.y+b.h&&box.y+box.h>b.y))return;occupied.push(box);ctx.textAlign=align;ctx.fillText(text,x,y);};
-      ctx.strokeStyle=rgba(palette.textRgb,.22);ctx.fillStyle=rgba(palette.textRgb,.64);ctx.lineWidth=.8;ctx.font='11px '+(doc.defaultView?.getComputedStyle?.(hostEl)?.fontFamily||'sans-serif');ctx.textAlign='left';
-      const origin=projectPoint(bx0,0,bz0,camera,viewport);
-      for(const [x,y,z,title] of [[bx1,0,bz0,'日期'],[bx0,0,bz1,'星期'],[bx0,MAX_H,bz0,axisTitle]]){const p=projectPoint(x,y,z,camera,viewport);ctx.beginPath();ctx.moveTo(origin.x,origin.y);ctx.lineTo(p.x,p.y);ctx.stroke();label(title,p.x+6,p.y-14);}
-      for(const ratio of [0,.5,1]){const y=ratio?MIN_H+Math.pow(ratio,.65)*(MAX_H-MIN_H):0,p=projectPoint(bx0,y,bz0,camera,viewport);label(axisFormat(axisMax*ratio),p.x-7,p.y+4,'right');}
-      const weekdays=['一','二','三','四','五','六','日'];for(let i=0;i<7;i++){const p=projectPoint(bx0,0,i-3,camera,viewport);label(weekdays[i],p.x-8,p.y+4,'right');}
-      // 3. Dynamic Floor Month Labels along whichever Z edge sits lower/closer on screen
-      const midPlusZ = projectPoint(0, 0, bz1 + 0.85, camera, viewport);
-      const midMinusZ = projectPoint(0, 0, bz0 - 0.85, camera, viewport);
-      const labelZ = midPlusZ.y >= midMinusZ.y ? bz1 + 1.0 : bz0 - 1.0;
+      const occupied = [];
+      /** @param {string} text @param {number} x @param {number} y @param {CanvasTextAlign} [align] */
+      const label = (text, x, y, align = 'left') => {
+        const w = ctx.measureText(text).width;
+        const left = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+        const box = { x: left - 3, y: y - 10, w: w + 6, h: 15 };
+        if (left < 8 || left + w > width - 8 || y < 14 || y > height - 10 ||
+          occupied.some(b => box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y)) return;
+        occupied.push(box);
+        ctx.textAlign = align;
+        ctx.fillText(text, x, y);
+      };
+      const rawFont = palette.font;
+      ctx.strokeStyle = rgba(palette.textRgb, .22);
+      ctx.fillStyle = rgba(palette.textRgb, .64);
+      ctx.lineWidth = .8;
+      ctx.font = '11px ' + rawFont;
+      for (const [p, title] of axes) {
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        label(title, p.x + 6, p.y - 14);
+      }
+      for (const [p, text, offset] of ticks) label(text, p.x - offset, p.y + 4, 'right');
 
       const hoveredMonthPrefix = hoveredTower ? String(hoveredTower.date).slice(0, 7) : '';
-      const rawFont = doc.defaultView?.getComputedStyle?.(hostEl)?.fontFamily || 'sans-serif';
       ctx.font = `500 10px ${rawFont}`;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
-
-      const projectedMonths = monthLabels.map((m) => {
-        const wx = Number(m.col || 0) + 1.5 - weeks / 2;
-        const p = projectPoint(wx, 0, labelZ, camera, viewport);
-        return { m, p };
-      });
-      if (projectedMonths.length >= 2 && projectedMonths[0].p.x > projectedMonths[projectedMonths.length - 1].p.x) {
-        projectedMonths.reverse();
-      }
       let lastMonthScreenX = -Infinity;
-      for (const entry of projectedMonths) {
+      for (const entry of months) {
         if(entry.p.x<32||entry.p.x>width-32||entry.p.y<14||entry.p.y>height-12)continue;
         if (entry.p.x - lastMonthScreenX < 58) continue;
         lastMonthScreenX = entry.p.x;
-        const activeMonth = hoveredMonthPrefix && String(entry.m.label || '') === hoveredMonthPrefix;
+        const activeMonth = hoveredMonthPrefix && entry.prefix === hoveredMonthPrefix;
         ctx.fillStyle = activeMonth
           ? rgba(palette.textRgb, 0.94)
           : rgba(palette.textRgb, 0.58);
-        label(monthLabelFn(entry.m), entry.p.x, entry.p.y,'center');
+        label(entry.text, entry.p.x, entry.p.y,'center');
       }
     }
 
     /** @param {number} ts */
     function tick(ts) {
       frameId = 0;
-      if (destroyed) return;
+      if (!visible() || !hostEl.clientWidth || !hostEl.clientHeight) return;
+      const resized = syncCanvasSize();
+      if (pendingHover) {
+        const pointer = pendingHover;
+        pendingHover = null;
+        emitHoverAt(pointer);
+      }
+      if ((!dirty && !resized) || destroyed) return;
+      dirty = false;
       const dtMs = lastTs ? Math.min(48, Math.max(4, ts - lastTs)) : 16;
       lastTs = ts;
       const dt = dtMs / 16.667;
@@ -1070,12 +1154,12 @@
           t.currentRgb = lerpRgb(t.currentRgb, t.targetRgb, cEase);
           needsMore = true;
         } else {
-          t.currentRgb = t.targetRgb.slice();
+          t.currentRgb = t.targetRgb;
         }
       }
 
       drawFrame();
-      if (needsMore || dragMode) requestFrame();
+      if (needsMore) requestFrame();
       else lastTs = 0;
     }
 
@@ -1088,11 +1172,12 @@
       const nextDate = hit?.cell?.date || '';
       if (nextDate !== hoveredDate) {
         hoveredDate = nextDate;
-        drawFrame();
+        dirty = true;
       }
       if (hit) {
         callbacks.onHover?.({
           cell: hit.cell,
+          pointer: { x: ev.clientX, y: ev.clientY },
           anchorRect: {
             left: rect.left + hit.anchor.x*rect.width/width - 4,
             top: rect.top + hit.anchor.y*rect.height/height - 2,
@@ -1126,12 +1211,7 @@
       hostEl.classList.toggle('is-panning', dragMode === 'pan');
       hostEl.classList.toggle('is-dragging', dragMode === 'orbit');
       canvas.setPointerCapture?.(ev.pointerId);
-      if (hoveredDate) {
-        hoveredDate = '';
-        drawFrame();
-      }
-      callbacks.onHover?.(null);
-      requestFrame();
+      clearHover();
     }
 
     /** @param {PointerEvent} ev */
@@ -1167,17 +1247,23 @@
         requestFrame();
         return;
       }
-      emitHoverAt(ev);
+      pendingHover = ev;
+      requestFrame(false);
+    }
+
+    function finishDrag() {
+      const id = dragPointerId;
+      dragMode = null;
+      dragPointerId = null;
+      hostEl.classList.remove('is-dragging', 'is-panning');
+      try { if (id !== null) canvas.releasePointerCapture?.(id); } catch (_) {}
     }
 
     /** @param {PointerEvent} ev */
     function onPointerUp(ev) {
       if (!dragMode || ev.pointerId !== dragPointerId) return;
       const wasMode = dragMode;
-      dragMode = null;
-      dragPointerId = null;
-      hostEl.classList.remove('is-dragging', 'is-panning');
-      try { canvas.releasePointerCapture?.(ev.pointerId); } catch (_) {}
+      finishDrag();
       const releaseTs = ev.timeStamp || Date.now();
       if (releaseTs - lastMoveTs > 55) {
         velYaw = 0;
@@ -1187,19 +1273,16 @@
         const rect = canvas.getBoundingClientRect();
         const hit = hitTestPolygons((ev.clientX - rect.left)*width/Math.max(1,rect.width), (ev.clientY - rect.top)*height/Math.max(1,rect.height), lastPaintedTargets);
         if (hit?.cell) callbacks.onSelect?.(hit.cell);
-        emitHoverAt(ev);
-      } else {
+        pendingHover = ev;
+        requestFrame(false);
+      } else if (velPitch || velYaw) {
         requestFrame();
       }
     }
 
     function onPointerLeave() {
       if (dragMode) return;
-      if (hoveredDate) {
-        hoveredDate = '';
-        drawFrame();
-      }
-      callbacks.onHover?.(null);
+      clearHover();
     }
 
     function onDblClick() {
@@ -1310,7 +1393,15 @@
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
     function destroy() {
+      if (destroyed) return;
       destroyed = true;
+      visibility?.disconnect();
+      doc.removeEventListener('visibilitychange', updateVisibility);
+      if (dragMode) finishDrag();
+      pendingHover = scene = null;
+      towerStateByDate.clear();
+      activeTowers = lastPaintedTargets = monthLabels = [];
+      canvas.width = canvas.height = 0;
       if (frameId) cancelAnimationFrame(frameId);
       frameId = 0;
       canvas.removeEventListener('keydown', onKeyDown);

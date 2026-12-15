@@ -146,6 +146,10 @@ export async function* records(
     maxBytes?: number;
     allowLargeResponse?: boolean;
     state?: { offset: number };
+    start?: number;
+    end?: number;
+    onChunk?: (chunk: Buffer) => void;
+    stopAfterLine?: () => boolean;
     codexUsageOnly?: boolean;
   } = {},
 ) {
@@ -168,12 +172,12 @@ export async function* records(
       throw new Error("Codex 压缩文件标识不正确");
     }
   }
-  stream ??= createReadStream(file, { highWaterMark: (options.codexUsageOnly ? 1024 : 128) * 1024 });
+  stream ??= createReadStream(file, { start: options.start ?? 0, end:options.end, highWaterMark: (options.codexUsageOnly ? 1024 : 128) * 1024 });
   let chunks: Buffer[] = [],
     length = 0,
     total = 0,
     skipping = false,
-    offset = 0;
+    offset = options.start ?? 0;
   // Codex's canonical envelope identifies chat-only response items before
   // their potentially huge payload. Noncanonical ordering falls back to JSON.
   const chatOnly = (parts:Buffer[]) => {
@@ -196,10 +200,19 @@ export async function* records(
     return !!kind&&!['token_count','thread_settings_applied','task_started','turn_started','task_complete','task_completed','turn_completed','turn_aborted'].includes(kind[1]);
   };
   try {
-    for await (const chunk of stream as AsyncIterable<Buffer>) {
+    // A compressed cursor is an uncompressed, whole-line position inside
+    // an unchanged archive, never a seek to the middle of a Zstandard frame.
+    let skip = options.compressed ? options.start ?? 0 : 0;
+    for await (let chunk of stream as AsyncIterable<Buffer>) {
       total += chunk.length;
       if (total > (options.maxBytes ?? Infinity))
         throw new Error("解压或读取数据超过单次限制");
+      if (skip) {
+        const bytes = Math.min(skip,chunk.length);
+        skip -= bytes;
+        if (bytes===chunk.length) continue;
+        chunk = chunk.subarray(bytes);
+      }
       let start = 0;
       for (let i = chunk.indexOf(10); i !== -1; i = chunk.indexOf(10, i + 1)) {
           const part = chunk.subarray(start, i);
@@ -236,6 +249,10 @@ export async function* records(
             }
           }
           if (options.state) options.state.offset = offset;
+          if (options.stopAfterLine?.()) {
+            options.onChunk?.(chunk.subarray(0,i+1));
+            return;
+          }
           chunks = [];
           length = 0;
           skipping = false;
@@ -263,7 +280,9 @@ export async function* records(
           }
         }
       }
+      options.onChunk?.(chunk);
     }
+    if(skip) throw Error("压缩日志在读取时被截断");
   } finally {
     stream.destroy?.();
   }

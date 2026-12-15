@@ -171,7 +171,7 @@ export class Monitor {
   refreshSnapshots(){this.datasets.clear();this.responseCache.clear();}
   invalidateDerived(){this.cube?.invalidate();this.datasets.clear();this.responseCache.clear();}
   private get usageCube(){return this.cube||(this.cube=new UsageCube(this.profile));}
-  details(params:JsonObject){return this.usageCube.details(params);}
+  details(params:JsonObject,detail?:{source:string;sessions:string[]}){return this.usageCube.details(params,detail);}
   readonly activity:UsageActivity;
   constructor(profile: ProfileStore) {
     this.profile = profile;
@@ -330,16 +330,6 @@ export class Monitor {
     const scope = params.scope || "",
       rolling=params.period==="24h",
       enabled = params.valuation_enabled === true;
-    const readRows = () => (rowsOverride || (rolling?this.usageCube.recent({...params,include_all:true}, {start:shanghaiDay(Date.now()-86400000),end:shanghaiDay(new Date())}).filter(row=>Date.parse(row.at)>=Date.now()-86400000):this.usageCube.rows(scope))).filter(
-      (r) =>
-        !["codex-cumulative", "unverified"].includes(r.source) &&
-        !(
-          isUsageEventRecord(r) &&
-          r.source === "codex" &&
-          r.id.startsWith("codex:") &&
-          !r.id.startsWith("codex:v4:")
-        ),
-    );
     const revision = canonical([this.profile.owner, version, this.priceVersion?.() || 0]);
     if (this.datasetRevision !== revision) {
       this.datasets.clear();
@@ -353,7 +343,22 @@ export class Monitor {
       params.cost_currency || "CNY",
       params.range_earliest || null,
     ]);
+    const currency = params.value_currency || "USD",
+      valuedKey = canonical([datasetKey,this.priceVersion?.()||0,currency,'valued']);
+    let valuedDataset = !rowsOverride && !rolling ? this.datasets.get(valuedKey) : undefined;
     let dataset = !rowsOverride && !rolling ? this.datasets.get(datasetKey) : undefined;
+    const paired = enabled && this.valuation && !rowsOverride && !rolling && !dataset && !valuedDataset
+      ? {currency, rows: [] as JsonObject[]} : undefined;
+    const readRows = () => (rowsOverride || (rolling?this.usageCube.recent({...params,include_all:true}, {start:shanghaiDay(Date.now()-86400000),end:shanghaiDay(new Date())}).filter(row=>Date.parse(row.at)>=Date.now()-86400000):this.usageCube.rows(scope,undefined,paired))).filter(
+      (r) =>
+        !["codex-cumulative", "unverified"].includes(r.source) &&
+        !(
+          isUsageEventRecord(r) &&
+          r.source === "codex" &&
+          r.id.startsWith("codex:") &&
+          !r.id.startsWith("codex:v4:")
+        ),
+    );
     if (!dataset) {
       let rows = readRows();
       if (isLocalAgent(scope))
@@ -376,23 +381,39 @@ export class Monitor {
       Number(params.days) || 30,
     ) as JsonObject;
     stage('summary');
-    if(!rowsOverride)data.events=this.usageCube.recent(params,data.range).filter(row=>!rolling||Date.parse(row.at)>=Date.now()-86400000);
+    // An empty daily selection cannot have a recent event or a session.
+    // Do not walk the full time index again looking for a missing model.
+    const emptyRange = !rolling && data.summary.observations === 0;
+    if(!rowsOverride)data.events=emptyRange?[]:this.usageCube.recent(params,data.range).filter(row=>!rolling||Date.parse(row.at)>=Date.now()-86400000);
     stage('recent');
-    if(!rowsOverride)Object.assign(data.summary,this.usageCube.sessionCounts(params,data.range));
+    if (!rowsOverride) {
+      // A currency toggle or a different period with the same calendar
+      // boundaries does not change session identity. Reuse the same bounded
+      // cache; never reuse a rolling cutoff, or retain the matching events.
+      const models = params.models ?? (params.model ? [params.model] : []);
+      const countKey = 'session-counts:' + canonical([
+        this.profile.owner,version,scope,data.range.start,data.range.end,
+        params.source,params.provider,params.project,params.connection_id,[...new Set(models)].sort(),
+      ]);
+      let counts = rolling ? null : this.responseCache.get(countKey);
+      if (!counts) {
+        counts = emptyRange ? {sessions:0,unknownSessions:0} : this.usageCube.sessionCounts(params,data.range);
+        if (!rolling) this.responseCache.put(countKey,counts);
+      }
+      Object.assign(data.summary,counts);
+    }
     stage('sessions');
     this.activity.enrich(data,params,version);stage('activity');
     data.dataVersion = String(this.version());
     const accounting = this.accounting?.(scope);
     if (accounting) data.accounting = accounting;stage('accounting');
     if (enabled && this.valuation) {
-      const currency = params.value_currency || "USD",
-        valued = rowsOverride||rolling?this.valuation(dataset.rows.map(sourceUsage),currency):this.datasets.has(canonical([datasetKey,this.priceVersion?.()||0,currency,'valued']))?[]:this.usageCube.rows(scope,currency);
-      const valuedKey=canonical([datasetKey,this.priceVersion?.()||0,currency,'valued']);
+      const valued = rowsOverride||rolling ? this.valuation(dataset.rows.map(sourceUsage),currency)
+        : valuedDataset ? [] : paired?.rows ?? this.usageCube.rows(scope,currency);
       if(rolling&&!rowsOverride&&currency!=='USD'){
         const usd=(this.cachedValuation||this.valuation!)(dataset.rows.map(sourceUsage),'USD');
         valued.forEach((row,index)=>{row._usd={cost:usd[index]?.cost,unknown:usd[index]?.cost==null?1:0,requests:1};});
       }
-      let valuedDataset=!rowsOverride&&!rolling?this.datasets.get(valuedKey):undefined;
       if(!valuedDataset){valuedDataset=new Dataset(valued,currency,params.range_earliest);if(!rowsOverride&&!rolling){this.rememberDataset(valuedKey,valuedDataset);}}
       data.valuation = {
         ...valuedDataset.snapshot(
@@ -404,7 +425,8 @@ export class Monitor {
       };
     }
     if(data.valuation&&!rowsOverride)data.valuation.events=(this.cachedValuation||this.valuation!)(data.events.map(sourceUsage),data.valuation.costCurrency).map(usageView);
-    if(params.activity_today==='1'&&(rolling||data.range.end!==shanghaiDay(new Date()))){
+    // Non-rolling datasets already contain the full calendar. Only 24h uses a raw time slice.
+    if(params.activity_today==='1'&&rolling){
       const calendar=this.snapshot({...params,period:'recent-year',days:366,start_date:undefined,end_date:undefined,activity_today:undefined});
       data.activity=calendar.activity;if(data.valuation&&calendar.valuation)data.valuation.activity=calendar.valuation.activity;
     }

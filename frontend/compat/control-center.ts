@@ -831,39 +831,56 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       connections = [],
       generation = 0,
       paintedKey = "",
+      detailsPaused = false,
       scheduled;
     const cache = new Map(),
-      cacheAt = new Map(),
       inflight = new Map(),
       controllers = new Map(),
-      cacheVersions = new Map(),
-      filters = new Map(restored?.filters||[]),
-      putCache = (key, value) => {
-        const kind = new URLSearchParams(key).get("scope"),
-          version = [value.dataVersion, value.valuation?.priceVersion].join(
-            ":",
-          );
-        const priorVersion = (cacheVersions.get(kind) || "")
-            .split(":")
-            .map(Number),
-          nextVersion = version.split(":").map(Number);
-        if (
-          Number.isFinite(nextVersion[0]) &&
-          Number.isFinite(priorVersion[0]) &&
-          (nextVersion[0] < priorVersion[0] || nextVersion[1] < priorVersion[1])
-        )
-          return false;
-        if (!value.warming && cacheVersions.get(kind) !== version) {
-          for (const old of cache.keys())
-            if (new URLSearchParams(old).get("scope") === kind)
-              {cache.delete(old);cacheAt.delete(old);}
-          cacheVersions.set(kind, version);
-        }
+      filters = new Map(restored?.filters||[]);
+    // Reject older responses immediately, but only invalidate other filters
+    // after valuation has settled. A brief sync/valuation warm-up must not
+    // evict previously usable ranges and turn every filter click into SQL.
+    let cacheVersion = "", settledCacheVersion = "";
+    const day = at => Math.floor((at + 28800000) / 86400000);
+    const cachedEntry = key => {
+      const item = cache.get(key);
+      if (!item) return;
+      const now = Date.now();
+      if (day(item.at) !== day(now) || (item.rolling && Math.floor(item.at / 60000) !== Math.floor(now / 60000))) {
         cache.delete(key);
-        cache.set(key, value);
-        cacheAt.set(key,Date.now());
-        while (cache.size > 32) {const oldest=cache.keys().next().value;cache.delete(oldest);cacheAt.delete(oldest);}
-      };
+        return;
+      }
+      return item;
+    };
+    const putCache = (key, value) => {
+      const version = [value.dataVersion, value.priceVersion ?? value.valuation?.priceVersion].join(":");
+      const prior = cacheVersion.split(":").map(Number), next = version.split(":").map(Number);
+      if (cacheVersion && (next[0] < prior[0] || next[1] < prior[1])) return false;
+      if (!value.warming && settledCacheVersion !== version) {
+        cache.clear();
+        settledCacheVersion = version;
+      }
+      cacheVersion = version;
+      cache.delete(key);
+      // Count the dominant objects without serializing an entire chart on
+      // every click. A single oversized snapshot remains visible, not cached.
+      let weight = 0;
+      for (const snapshot of [value, value.valuation]) {
+        if (!snapshot) continue;
+        weight += (snapshot.activity?.length || 0) + (snapshot.groups?.length || 0) + (snapshot.events?.length || 0);
+        for (const row of snapshot.daily || []) weight += 1 + (row.models?.length || 0);
+        for (const options of Object.values(snapshot.options || {})) weight += options.length;
+      }
+      if (weight > 12000) return;
+      cache.set(key, {value,version,weight,at:Date.now(),rolling:new URLSearchParams(key).get("period") === "24h"});
+      let total = 0;
+      for (const entry of cache.values()) total += entry.weight;
+      while (cache.size > 8 || total > 12000) {
+        const oldest = cache.keys().next().value;
+        total -= cache.get(oldest).weight;
+        cache.delete(oldest);
+      }
+    };
     let accountsGeneration = 0;
     if (!["overview", "codex", "zcode", "dsh", ...extraAgentIds.filter(id => data.config[id + "Visible"] !== false)].includes(scope)) scope = "overview";
     window.usageCharts.track(root, () => {
@@ -987,13 +1004,14 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       } else notice.hidden = true;
       body.dataset.bindingMs = (performance.now() - bindingStarted).toFixed(3);
       paintedKey = key;
+      detailsPaused = false;
       body.dataset.snapshotKey = key;
       if (key !== query().toString()) request();
     };
     const showCached = () => {
       const key = query().toString(),
-        cached = cache.get(key);
-      if (cached && paintedKey !== key) paint(cached, key);
+        cached = cachedEntry(key)?.value;
+      if (cached && (paintedKey !== key || detailsPaused)) paint(cached, key);
     };
     const update = async (force = false) => {
       clearTimeout(scheduled);
@@ -1001,8 +1019,17 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         key = query().toString();
       showCached();
       if (ticket !== generation) return;
-      const fresh=cache.get(key);
-      if(!force&&fresh&&!fresh.warming&&Date.now()-(cacheAt.get(key)||0)<60000)return;
+      const fresh=cachedEntry(key);
+      if(!force&&fresh&&!fresh.value.warming&&Date.now()-fresh.at<60000){
+        body.setAttribute("aria-busy","false");
+        // If this range survived a warm-up, make its cached short-term paint
+        // usable without keeping it for the full cache TTL. Rapid clicks
+        // cancel obsolete revalidation; the selected range still settles.
+        if(fresh.version!==cacheVersion)scheduled=setTimeout(()=>{
+          if(ticket===generation&&body.isConnected)update(true);
+        },250);
+        return;
+      }
       body.setAttribute("aria-busy", "true");
       try {
         let pending = inflight.get(key);
@@ -1024,8 +1051,10 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
             .catch(() => {});
         }
         const result = await pending;
-        if (!body.isConnected) return;
-        const previous = cache.get(key);
+        // Abort is advisory: even a response that raced abort() must not
+        // advance a cache revision, evict newer filters or restart polling.
+        if (ticket !== generation || !body.isConnected || key !== query().toString()) return;
+        const previous = cachedEntry(key)?.value;
         if (putCache(key, result) === false) {
           if (ticket === generation)
             scheduled = setTimeout(() => {
@@ -1035,13 +1064,13 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
         }
         if (ticket !== generation) return;
         if (
-          paintedKey !== key ||
+          paintedKey !== key || detailsPaused ||
           !previous ||
           JSON.stringify([previous.dataVersion,previous.priceVersion,previous.warming,previous.valuationErrors,previous.valuation?.summary,previous.quotaDaily]) !==
             JSON.stringify([result.dataVersion,result.priceVersion,result.warming,result.valuationErrors,result.valuation?.summary,result.quotaDaily])
         )
           paint(result, key);
-        if (result.warming)
+        if (result.warming && ticket === generation)
           scheduled = setTimeout(() => {
             if (ticket === generation && body.isConnected) update();
           }, 250);
@@ -1054,6 +1083,10 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
     const request = (force = false) => {
       generation++;
       const next = query().toString();
+      if (paintedKey && next !== paintedKey && !detailsPaused) {
+        window.usageView.suspendDetails(body);
+        detailsPaused = true;
+      }
       for (const [key, controller] of controllers)
         if (key !== next) {
           controller.abort();
@@ -1061,10 +1094,14 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
           inflight.delete(key);
         }
       clearTimeout(scheduled);
+      const ticket = generation;
       showCached();
+      if (generation !== ticket) return;
+      // Immediate feedback still comes from the original controls and cache.
+      // Coalesce rapid uncached selections before starting SQLite work.
       scheduled = setTimeout(() => {
-        if (body.isConnected) update(force);
-      }, 0);
+        if (ticket === generation && body.isConnected) update(force);
+      }, force || cache.has(next) ? 0 : 32);
     };
     const groupRows = () =>
       connections.filter(
@@ -1333,7 +1370,7 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       request();
     });
     body.addEventListener("usage-value-refresh", () => {
-      cache.clear();cacheAt.clear();
+      cache.clear();
       request();
     });
     const featureChange = (event) => {
@@ -1342,13 +1379,13 @@ import {extraAgentSources, extraAgentIds, isExtraAgent} from "../../src/shared/l
       controllers.forEach((c) => c.abort());
       controllers.clear();
       inflight.clear();
-      cache.clear();cacheAt.clear();
-      cacheVersions.clear();
+      cache.clear();
+      cacheVersion=settledCacheVersion="";
       paintedKey = "";
       window.usageView.policy(body, event.detail);
       request();
     };
-    const priceChanged=event=>{if(event.key!=="lingxi-current-prices")return;cache.clear();cacheAt.clear();cacheVersions.clear();request();};window.addEventListener("storage",priceChanged);window.usageCharts.track(root,()=>window.removeEventListener("storage",priceChanged));
+    const priceChanged=event=>{if(event.key!=="lingxi-current-prices")return;cache.clear();cacheVersion=settledCacheVersion="";request();};window.addEventListener("storage",priceChanged);window.usageCharts.track(root,()=>window.removeEventListener("storage",priceChanged));
     window.addEventListener("workbench:features", featureChange);
     window.usageCharts.track(root, () =>
       window.removeEventListener("workbench:features", featureChange),
