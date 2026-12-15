@@ -48,7 +48,16 @@ export function sessionShell() {
   </section>`;
 }
 
+type LoadModels = (row: ProjectSession, project: string, signal: AbortSignal) => Promise<ProjectSession['modelTotals']>;
+const pendingTrees = new WeakMap<HTMLElement, () => void>();
+
+export function cancelSessionDetails(section: HTMLElement) {
+  pendingTrees.get(section)?.();
+  pendingTrees.delete(section);
+}
+
 export function resetSessionTree(section: HTMLElement, message = '') {
+  cancelSessionDetails(section);
   const tbody = section.querySelector('tbody')!;
   tbody.onclick = section.querySelector('thead')!.onclick = null;
   tbody.replaceChildren();
@@ -103,13 +112,47 @@ function more(kind: 'project' | 'session', remaining: number, parent = '') {
 
 /** Render only the current batch. Toggling a branch never rebuilds unrelated
  * rows; hidden titles are filtered only for display, never for totals. */
-export function mountSessionTree(section: HTMLElement, projects: Group[]) {
+export function mountSessionTree(section: HTMLElement, projects: Group[], loadModels?: LoadModels) {
   resetSessionTree(section, projects.length ? '' : '所选范围暂无会话记录');
   if (!projects.length) return;
   const wrap = section.querySelector<HTMLElement>('.control-table-wrap')!;
   const tbody = section.querySelector('tbody')!;
   const fold = section.querySelector<HTMLButtonElement>('.session-fold')!;
   const expanded = new Set<string>();
+  const pending = new Map<string, AbortController>();
+  const cancel = (branch = '') => {
+    for (const [id, controller] of pending) {
+      if (branch && id !== branch && !id.startsWith(branch + '-session-')) continue;
+      controller.abort();
+      pending.delete(id);
+    }
+  };
+  pendingTrees.set(section, cancel);
+  const detail = (item: ProjectSession, parent: string, message = '正在读取模型明细…') =>
+    loadModels && item.detailSource
+      ? `<tr class="usage-session-detail" data-parent="${parent}"><td colspan="5" role="status">${message}</td></tr>`
+      : models(item, parent);
+  const fetchModels = async (id: string, parent: string, item: ProjectSession, project: string) => {
+    if (!loadModels || !item.detailSource) return;
+    const controller = new AbortController();
+    pending.set(id, controller);
+    const message = '模型明细读取失败，请收起后重试。';
+    try {
+      const values = await loadModels(item, project, controller.signal);
+      if (controller.signal.aborted) return;
+      item.modelTotals = values;
+      delete item.detailSource;
+    } catch {
+      if (controller.signal.aborted) return;
+    } finally {
+      if (pending.get(id) === controller) pending.delete(id);
+    }
+    // Sorting can move the row while loading. Never replace the control or
+    // its neighbours; resolve the visible placeholder at commit time.
+    if (!expanded.has(id) || !section.isConnected) return;
+    const target = tbody.querySelector(`[data-session-toggle="${id}"]`)?.closest('tr')?.nextElementSibling;
+    if (target?.classList.contains('usage-session-detail')) target.outerHTML = detail(item, parent, message);
+  };
   const limits = new Map<string, number>();
   const visibleOrder = new Map<string, number[]>();
   let column = 1, direction: Direction = -1;
@@ -140,7 +183,7 @@ export function mountSessionTree(section: HTMLElement, projects: Group[]) {
       const row = group.sessions[i];
       const id = project + '-session-' + i;
       return `<tr class="usage-session-row" data-parent="${project}"><th scope="row">${toggle(id, row.title!.trim(), expanded.has(id))}</th>${cells(row)}</tr>`
-        + (expanded.has(id) ? models(row, project) : '');
+        + (expanded.has(id) ? detail(row, project, pending.has(id) ? undefined : '模型明细读取失败，请收起后重试。') : '');
     }).join('') + more('session', named - limit(project), project);
   };
   const roots = (from = 0) => {
@@ -187,6 +230,7 @@ export function mountSessionTree(section: HTMLElement, projects: Group[]) {
     if (!id) return;
     if (expanded.has(id)) {
       expanded.delete(id);
+      cancel(id);
       if (parent) row.nextElementSibling?.remove();
       else {
         while (row.nextElementSibling?.getAttribute('data-parent') === id) row.nextElementSibling.remove();
@@ -198,13 +242,17 @@ export function mountSessionTree(section: HTMLElement, projects: Group[]) {
       expanded.add(id);
       if (parent) {
         const [, group, , child] = id.split('-');
-        row.insertAdjacentHTML('afterend', models(groups[Number(group)].group.sessions[Number(child)], parent));
+        const project = groups[Number(group)].group;
+        const item = project.sessions[Number(child)];
+        row.insertAdjacentHTML('afterend', detail(item, parent));
+        void fetchModels(id, parent, item, project.project);
       } else row.insertAdjacentHTML('afterend', children(id));
     }
     button.setAttribute('aria-expanded', String(expanded.has(id)));
     fold.disabled = !expanded.size;
   };
   fold.onclick = () => {
+    cancel();
     expanded.clear();
     limits.clear();
     visibleOrder.clear();

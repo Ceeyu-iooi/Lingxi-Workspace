@@ -111,7 +111,7 @@ function bucket(session: string): Bucket {
   };
 }
 
-function addRow(b: Bucket, row: JsonObject, currency: string, requests: number) {
+function addRow(b: Bucket, row: JsonObject, currency: string, requests: number, collectModels = true) {
     b.observed++;
     b.requests += requests;
     for (const [key, set] of [
@@ -124,31 +124,33 @@ function addRow(b: Bucket, row: JsonObject, currency: string, requests: number) 
       const value = typeof row[key] === "string" ? row[key] : "";
       if (value) set.add(value);
     }
-    const providerName = typeof row.provider === "string" ? row.provider : "",
-      modelName = typeof row.model === "string" ? row.model : "",
-      modelKey = providerName + "\u0000" + modelName;
-    let modelTotal = b.modelTotals.get(modelKey);
-    if (!modelTotal)
-      b.modelTotals.set(
-        modelKey,
-        (modelTotal = {
-          provider: providerName,
-          model: modelName,
-          input: null,
-          cached: null,
-          total: null,
-          fullTotal: null,
-          requests: 0,
-          unknownTotal: false,
-          unknownFullTotal: false,
-        }),
-      );
-    modelTotal.requests += requests;
-    for (const key of ["input", "cached", "total", "fullTotal"] as const) {
-      const value = row[key];
-      if (value != null) modelTotal[key] = (modelTotal[key] ?? 0n) + BigInt(value);
-      else if (key === "total") modelTotal.unknownTotal = true;
-      else if(key === "fullTotal")modelTotal.unknownFullTotal = true;
+    if (collectModels) {
+      const providerName = typeof row.provider === "string" ? row.provider : "",
+        modelName = typeof row.model === "string" ? row.model : "",
+        modelKey = providerName + "\u0000" + modelName;
+      let modelTotal = b.modelTotals.get(modelKey);
+      if (!modelTotal)
+        b.modelTotals.set(
+          modelKey,
+          (modelTotal = {
+            provider: providerName,
+            model: modelName,
+            input: null,
+            cached: null,
+            total: null,
+            fullTotal: null,
+            requests: 0,
+            unknownTotal: false,
+            unknownFullTotal: false,
+          }),
+        );
+      modelTotal.requests += requests;
+      for (const key of ["input", "cached", "total", "fullTotal"] as const) {
+        const value = row[key];
+        if (value != null) modelTotal[key] = (modelTotal[key] ?? 0n) + BigInt(value);
+        else if (key === "total") modelTotal.unknownTotal = true;
+        else if(key === "fullTotal")modelTotal.unknownFullTotal = true;
+      }
     }
     const at = typeof row.at === "string" ? row.at : "";
     if (at && (!b.firstAt || at < b.firstAt)) b.firstAt = at;
@@ -207,6 +209,7 @@ export function aggregateSessions(
     now?: number;
     range?: [string, string];
     projectTree?: boolean;
+    deferModels?: boolean;
     /** Prepass projection when consuming a one-shot DB iterator. */
     projectRows?: Iterable<JsonObject>;
     metadata?: (session: string, source?: string) => {title?: string; project?: string; parent?: string} | undefined;
@@ -259,14 +262,15 @@ export function aggregateSessions(
     const requests = Number(row.platform_requests ?? 1);
     const sessionKey=options.scope==='overview'&&session?row.source+'\0'+session:session;
     const b = buckets.get(sessionKey) || buckets.set(sessionKey, bucket(session)).get(sessionKey)!;
-    addRow(b, row, currency, requests);
+    // The project tree uses top-level buckets for shares, not per-model bars.
+    addRow(b, row, currency, requests, !options.projectTree);
     if (options.projectTree) {
       const inherited = hasChildren.has(row.source+'\0'+session);
       const project = session ? options.metadata?.(session,row.source)?.project || (inherited ? inheritedProjects.get(row.source+'\0'+session) : undefined) || row.project || "" : "";
       if (inherited && project) inheritedProjects.set(row.source+'\0'+session,project);
       const sessions = projects.get(project) || projects.set(project, new Map()).get(project)!;
       const entry = sessions.get(sessionKey) || sessions.set(sessionKey, bucket(session)).get(sessionKey)!;
-      addRow(entry, row, currency, requests);
+      addRow(entry, row, currency, requests, !options.deferModels);
     }
     const day = String(row.local_date);
     const dayEntry = dayTotals.get(day) || { total: null, unknown: false, requests: 0 };
@@ -414,6 +418,7 @@ export function aggregateSessions(
         cacheCoverage: requests ? measured / requests : null, sessions: [...group.values()].map(toRow).sort(compare).map(row => {
           const {session,title,unknownIdentity,total,fullTotal,requests,cacheHitRate,cacheCoverage,lastAt} = row;
           return {session,title,unknownIdentity,total,fullTotal,requests,cacheHitRate,cacheCoverage,lastAt,
+            ...(options.deferModels ? {detailSource:row.sources[0]} : {}),
             modelTotals:row.modelTotals.map(({provider,model,total})=>({provider,model,total}))};
         })};
     })} : {}),

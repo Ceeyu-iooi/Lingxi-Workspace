@@ -3,7 +3,7 @@ import {helpButton} from "../app/help";
 import { designPalette } from "../../src/shared/design-palette";
 import { animateCount, animateExactCount } from "../app/count-motion";
 import { mountUsageSkyline, disposeUsageSkyline } from "../app/usage-skyline";
-import { compareTable, sortableHeaders, sessionShell, mountSessionTree, resetSessionTree } from "../app/usage-sessions";
+import { compareTable, sortableHeaders, sessionShell, mountSessionTree, resetSessionTree, cancelSessionDetails } from "../app/usage-sessions";
 import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
 // Compatibility controller: retain the validated interactions during the React migration.
 (() => {
@@ -287,6 +287,7 @@ import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
     if(switched&&!quiet()){const visible=skyline.hidden?flat:skyline;visible.getAnimations().forEach(a=>a.cancel());visible.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'});}
 
     if(!skyline.hidden){const controller=mountUsageSkyline(skyline,activity,activityLabel,duration?'时长（小时）':cash?currency:'Token',value=>duration?(value/3600000).toFixed(1):cash?money(value):fmt(Math.round(value)));reset.onclick=()=>controller.resetCamera();q('[data-heat-start]',root).textContent=activity[0]?.date||'—';q('[data-heat-end]',root).textContent=activity.at(-1)?.date||'—';window.usageRadios?.sync(root);return;}
+    reset.onclick = null;
     disposeUsageSkyline(skyline);
     all("[data-heat-mode]", root).forEach((b) => {
       const selected = b.dataset.heatMode === state.heat;
@@ -577,6 +578,20 @@ import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
     if(count) shown.push({provider:'',model:'其他 '+count+' 个'+(project?'项目':'会话'),total:rest});
     window.usageCharts.dispose(host);host.innerHTML=window.usageCharts.donut(shown)||'<p class="empty">'+(cash?(top.length?'已知'+(project?'项目':'会话')+'费用为零':'暂无已定价的'+(project?'项目':'会话')+'用量'):'暂无已知会话用量')+'</p>';const pie=q('.usage-pie-layout',host);if(pie){pie.dataset.metric=cash?'cost':'token';pie.dataset.currency=currency;}const heading=q('[data-session-distribution] h3',root);heading.textContent=(project?'项目':'会话')+(cash?'费用占比':'用量占比');if(sessions.some(row=>cash?row.costs?.some(c=>c.unpricedRequests>0)||!row.costs?.length:row.total==null))heading.append(helpButton(cash?'只比较已定价的部分，未定价用量不计入占比。':'只比较已返回的 Token，未返回的部分不计入占比。'));window.usageCharts.mount(host);
   }
+  // A filter click supersedes the visible snapshot immediately, even while
+  // its replacement is waiting for a coalesced request or a slow API.
+  function suspendDetails(root) {
+    const section=q('[data-usage-sessions]',root),state=states.get(root);
+    if(section){
+      section._sessionRequest?.controller.abort();
+      section._sessionRequest=section._sessionPending=null;
+      cancelSessionDetails(section);
+    }
+    if(state){
+      state.hourRequest?.controller.abort();
+      state.hourPending=null;
+    }
+  }
   function updateSessions(root,query,version,available){
     const section=q("[data-usage-sessions]",root);
     const status=q("[data-session-status]",section);
@@ -605,7 +620,7 @@ import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
     // Session detail is an independent, potentially large query. Never put it
     // ahead of a filter action while its table is far below the viewport.
     if(!section._sessionVisible)return;
-    const key=query+"|"+version+"|"+Math.floor(Date.now()/60000);
+    const key=query+"|"+version+(new URLSearchParams(query).get("period")==="24h"?"|"+Math.floor(Date.now()/60000):"");
     if(section._sessionKey===key||section._sessionRequest?.key===key)return;
     section._sessionRequest?.controller.abort();
     const controller=new AbortController();
@@ -614,11 +629,30 @@ import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
     status.textContent="正在读取会话…";
     const params=new URLSearchParams(query);
     params.set("project_tree","workbench");
+    params.set("defer_models","1");
     window.workbenchRequest("GET","/api/usage/sessions?"+params,undefined,{signal:controller.signal}).then(data=>{
       if(controller.signal.aborted||!root.isConnected)return;
       // One result shared by chart and table. No large detached filter snapshots.
       sessionDistribution(root,data);
-      mountSessionTree(section,data.projects || []);
+      mountSessionTree(section,data.projects || [],async(row,project,signal)=>{
+        if(section._sessionPending?.query!==query)throw Error("筛选已切换");
+        const detail=new URLSearchParams(params);
+        detail.set("detail_session",row.session);
+        detail.set("detail_source",row.detailSource);
+        detail.set("detail_project",project);
+        detail.set("detail_revision",data.detailRevision);
+        try{
+          const response=await window.workbenchRequest("GET","/api/usage/sessions?"+detail,undefined,{signal});
+          if(!Array.isArray(response.modelTotals))throw Error("会话明细格式不正确");
+          return response.modelTotals;
+        }catch(error){
+          if(error.status===409&&!signal.aborted&&root.isConnected){
+            section._sessionKey=null;
+            updateSessions(root,query,version,available);
+          }
+          throw error;
+        }
+      });
       section._sessionKey=key;
       section._sessionRequest=null;
     }).catch(error=>{
@@ -904,5 +938,5 @@ import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
   }
   function policy() {}
   window.addEventListener("workbench:usage-enter",()=>{document.querySelectorAll("#usage-body").forEach(root=>{const state=states.get(root);if(state?.snapshot){state.entryPending=true;update(root,state.snapshot);}});});
-  window.usageView = { init, update, updateSessions, updateHourly, number, options, heatColor, policy,setActivity(root,metric,view){const state=states.get(root);if(!state)return;if(metric)state.activityMetric=metric;if(view)state.activityView=view;state.metrics.heat=state.activityMetric==="cost";heat(root,state,true);} };
+  window.usageView = { init, update, suspendDetails, updateSessions, updateHourly, number, options, heatColor, policy,setActivity(root,metric,view){const state=states.get(root);if(!state)return;if(metric)state.activityMetric=metric;if(view)state.activityView=view;state.metrics.heat=state.activityMetric==="cost";heat(root,state,true);} };
 })();
