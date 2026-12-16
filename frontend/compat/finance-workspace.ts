@@ -11,7 +11,7 @@
  function mount(root,options){
   const prefs=(()=>{try{return JSON.parse(options.storage.getItem('wb-finance-view')||'{}')}catch{return{}}})();
   const s={view:"analysis",rows:[],colors:options.colors,storage:options.storage,month:options.month,reveal:options.reveal,page:0,sort:'date',direction:'desc',metric:['expense','income','net'].includes(prefs.metric)?prefs.metric:'expense',mode:prefs.mode==='bar'?'bar':'line',distribution:prefs.distribution==='income'?'income':'expense'};
-  root.innerHTML=`<div class="finance-workspace usage-host usage-stable"><section class="finance-filters"><header class="finance-scope"><h2>记账</h2>
+  root.innerHTML=`<div class="finance-workspace usage-host usage-stable"><section class="finance-filters" aria-label="账单筛选"><header class="finance-scope">
     <div class="module-rail" role="tablist" aria-label="记账视图">
       <button type="button" role="tab" aria-selected="true" data-finance-view="analysis">收支分析</button>
       <button type="button" role="tab" aria-selected="false" data-finance-view="ledger">交易明细</button>

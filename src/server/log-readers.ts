@@ -151,6 +151,7 @@ export async function* records(
     onChunk?: (chunk: Buffer) => void;
     stopAfterLine?: () => boolean;
     codexUsageOnly?: boolean;
+    onCodexSkillMessage?: (row: Record<string, any>) => void;
   } = {},
 ) {
   let stream: any;
@@ -180,7 +181,7 @@ export async function* records(
     offset = options.start ?? 0;
   // Codex's canonical envelope identifies chat-only response items before
   // their potentially huge payload. Noncanonical ordering falls back to JSON.
-  const chatOnly = (parts:Buffer[]) => {
+  const chatOnly = (parts:Buffer[], complete = false) => {
     const first=parts[0];
     let text:string;
     if(parts.length===1||first.length>=384)text=first.toString('utf8',0,Math.min(first.length,384));
@@ -194,6 +195,18 @@ export async function* records(
     const scalar='(?:"(?:[^"\\\\]|\\\\.)*"|-?\\d+(?:\\.\\d+)?|true|false|null)';
     const envelope=new RegExp('^\\s*\\{\\s*(?:"(?:[^"\\\\]|\\\\.)+"\\s*:\\s*'+scalar+'\\s*,\\s*)*?"type"\\s*:\\s*"([^"\\\\]+)"\\s*,\\s*"payload"\\s*:').exec(text);
     if(!envelope)return false;
+    if (envelope[1] === "response_item" && options.onCodexSkillMessage) {
+      // Do not decode ordinary user messages, tool output or artwork. A skill
+      // block's positional metadata can follow the content, across chunks.
+      const payload = text.slice(envelope[0].length);
+      const kind = /^\s*\{\s*"type"\s*:\s*"([^"\\]+)"/.exec(payload);
+      if (kind && kind[1] !== "message") return true;
+      if (!complete) return length > 8 * 1024 * 1024;
+      if (length > 8 * 1024 * 1024) return true;
+      const line = parts.length === 1 ? first : Buffer.concat(parts);
+      return !line.includes('"skills.selected_skill_instructions"') &&
+        !(line.includes("<skill>") && line.includes('"content_item_metadata"'));
+    }
     if(!['session_meta','turn_context','event_msg','token_usage_record'].includes(envelope[1]))return true;
     if(envelope[1]!=='event_msg')return false;
     const kind=/^\s*\{\s*"type"\s*:\s*"([^"\\]+)"\s*[,}]/.exec(text.slice(envelope[0].length));
@@ -220,7 +233,7 @@ export async function* records(
           if (!skipping) {
             chunks.push(part);
             length += part.length;
-            if(options.codexUsageOnly&&chatOnly(chunks))skipping=true;
+            if(options.codexUsageOnly&&chatOnly(chunks,true))skipping=true;
             if(!skipping){
             if (length > 8 * 1024 * 1024)
               throw new Error("单条用量或元数据记录超过 8 MB");
@@ -231,7 +244,8 @@ export async function* records(
                   // Inspect only record kind using the native parser. Exact-number
                   // revival remains mandatory for every retained usage record.
                   const header = JSON.parse(line);
-                  if (['session_meta','turn_context'].includes(header?.type) || header?.type==='event_msg' && ['thread_settings_applied','task_started','turn_started','task_complete','task_completed','turn_completed','turn_aborted'].includes(header.payload?.type)) yield header;
+                  if (header?.type === "response_item") options.onCodexSkillMessage?.(header);
+                  else if (['session_meta','turn_context'].includes(header?.type) || header?.type==='event_msg' && ['thread_settings_applied','task_started','turn_started','task_complete','task_completed','turn_completed','turn_aborted'].includes(header.payload?.type)) yield header;
                   else if (header?.type === 'token_usage_record' || header?.type === 'event_msg' && header.payload?.type === 'token_count') {
                     // Any unsafe integer must have at least sixteen digits.
                     // False positives inside strings only use the exact fallback.

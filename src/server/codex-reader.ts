@@ -3,6 +3,8 @@ import {createHash} from "node:crypto";
 import {basename} from "node:path";
 import {normalizeTokens,integer,addCount,subtractCount,canonical,iso} from "./monitor.ts";
 import {hash,parseExact,type JsonObject} from "./profile.ts";
+import {observeCodexSkillLoad} from "./codex-skill-observations.ts";
+import {observations as skillObservations} from "./skill-calls.ts";
 import {records} from "./log-readers.ts";
 const FIELDS = ["input", "output", "cached", "reasoning", "total"];
 const real = (c: JsonObject | null) =>
@@ -115,7 +117,7 @@ export async function parseCodexFile(file:string, cursor?:CodexJob["cursor"], li
     const turns = new Map<string,JsonObject>();
     if (cursor) {
       const previous = parseExact(cursor.state), resume = previous.resume;
-      if (previous.scannerVersion === 7 && previous.fileId === fileIdentity(stat) && resume?.version === 1) {
+      if (previous.scannerVersion === 7 && previous.skillVersion === 1 && previous.fileId === fileIdentity(stat) && resume?.version === 1) {
         if (compressed && previous.more && previous.size===size &&
             previous.mtime===String(stat.mtimeNs) && previous.ctime===String(stat.ctimeNs)) {
           start = resume.decodedOffset;
@@ -143,11 +145,15 @@ export async function parseCodexFile(file:string, cursor?:CodexJob["cursor"], li
       }
     }
     const observations:JsonObject[] = [], timings:JsonObject[] = [];
+    const skillCalls = skillObservations();
     const readerState = {offset:start};
     let hashed = start, stopped = false;
     for await (let record of records(file, {
       allowLargeResponse: true,
       codexUsageOnly: true,
+      onCodexSkillMessage: row => {
+        if (readerState.offset >= replayUntil) observeCodexSkillLoad(row,state,turns,skillCalls);
+      },
       compressed,
       start,
       end: compressed || !size ? undefined : size-1,
@@ -160,7 +166,7 @@ export async function parseCodexFile(file:string, cursor?:CodexJob["cursor"], li
           observations.length = timings.length = 0;
           return false;
         }
-        stopped = observations.length+timings.length >= limit && (compressed || readerState.offset < size);
+        stopped = observations.length+timings.length+skillCalls.calls.length >= limit && (compressed || readerState.offset < size);
         return stopped;
       },
     })) {
@@ -355,7 +361,7 @@ export async function parseCodexFile(file:string, cursor?:CodexJob["cursor"], li
     return {
       path: file, offset,
       state: {
-        scannerVersion: 7,
+        scannerVersion: 7, skillVersion: 1,
         mtime: String(stat.mtimeNs), ctime: String(stat.ctimeNs),
         fileId: fileIdentity(stat), size, more:stopped,
         session: state.session, project: state.project, lineage: state.lineage,
@@ -364,7 +370,7 @@ export async function parseCodexFile(file:string, cursor?:CodexJob["cursor"], li
         // record, unconsumed tail, chat, tool arguments or response body.
         resume,
       },
-      observations, timings,
+      observations, timings, skillCalls,
     };
 }
 

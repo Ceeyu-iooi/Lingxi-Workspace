@@ -1,7 +1,6 @@
 /* Workspace and Insights express different reporting densities. */
 .ob-dashboard{container:agenda / inline-size;padding:0!important;background:transparent!important;max-width:1500px;margin-inline:auto}
 .ob-dashboard .ob-top{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-4);margin-bottom:var(--space-6);padding:0;border:0}
-.ob-top h1{margin:0;font-size:var(--text-title);font-weight:650;line-height:1.35;letter-spacing:-.025em}
 .ob-top time{margin-inline-start:auto;color:var(--ink-3);font-size:var(--text-caption);font-variant-numeric:tabular-nums}
 /* Workspace: report deck on the left, one compact checklist on the right.
    Source order keeps the actionable queue first on small screens. */

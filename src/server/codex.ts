@@ -6,6 +6,7 @@ import { listFiles } from "./log-readers.ts";
 import { fileIdentity, fileRevision, parseCodexFile, type CodexJob } from "./codex-reader.ts";
 import { parseCodexBatch } from "./codex-reader-pool.ts";
 import { affectedEvidence } from "./codex-evidence.ts";
+import { initSkillCalls, saveSkillCalls } from "./skill-calls.ts";
 import { CompactCodexWriter } from "./usage-storage.ts";
 
 const FAILED_READ_RETRY_MS = 5 * 60 * 1000;
@@ -18,6 +19,7 @@ export class Codex {
   private compact = false;
   constructor(readonly monitor: Monitor,private allowed=()=>true) {
     this.installCoverage();
+    initSkillCalls(monitor.profile);
   }
   private installCoverage() {
     const db=this.monitor.profile.db;
@@ -93,7 +95,8 @@ export class Codex {
     const saved = db.prepare(`SELECT path,offset,
       json_extract(state,'$.size') AS size, json_extract(state,'$.more') AS more,
       json_extract(state,'$.mtime') AS mtime, json_extract(state,'$.ctime') AS ctime,
-      json_extract(state,'$.fileId') AS fileId, json_extract(state,'$.scannerVersion') AS scannerVersion
+      json_extract(state,'$.fileId') AS fileId, json_extract(state,'$.scannerVersion') AS scannerVersion,
+      json_extract(state,'$.skillVersion') AS skillVersion
       FROM cursors WHERE owner=?`);
     for (const cursor of saved.iterate(owner)) cursors.set(cursor.path, cursor);
     let pending = 0;
@@ -112,7 +115,7 @@ export class Codex {
       const version = fileRevision(stat);
       if (this.failedReads.get(file)?.version === version) continue;
       const prior = cursors.get(file);
-      if (prior?.scannerVersion === 7 && !prior.more && prior.mtime === String(stat.mtimeNs) &&
+      if (prior?.scannerVersion === 7 && prior.skillVersion === 1 && !prior.more && prior.mtime === String(stat.mtimeNs) &&
           (prior.fileId == null ? prior.offset === Number(stat.size) :
             prior.size === Number(stat.size) && prior.fileId === fileIdentity(stat) &&
             prior.ctime === String(stat.ctimeNs))) continue;
@@ -141,7 +144,7 @@ export class Codex {
       if(result.item){
         this.failedReads.delete(result.path);
         if(result.item.state.more) pending++;
-        const count = result.item.observations.length + result.item.timings.length;
+        const count = result.item.observations.length + result.item.timings.length + result.item.skillCalls.calls.length;
         if(retained+count>4096) flush();
         parsed.push(result.item);
         retained += count;
@@ -383,6 +386,7 @@ export class Codex {
         }
       }
       if(writer)imported+=writer.flush();
+      saveSkillCalls(profile, parsed.map(item => item.skillCalls).filter(batch => batch.days.size), "codex");
       // The cursor and the observations it covers become visible together.
       // A failed final pack or cursor trigger rolls the entire batch back.
       for (const item of parsed) {

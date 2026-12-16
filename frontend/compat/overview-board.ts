@@ -78,8 +78,8 @@ import { agendaBucket, agendaDay, agendaOrder, agendaLabels } from "../app/task-
       <span>${icon(symbol)}${label}</span><strong>${value}</strong><small>${detail}</small></a>`;
     const chartControls=(field,choices,current,label)=>`<div class="ob-choices" role="group" aria-label="${label}">${choices.map(([key,name])=>`<button type="button" data-${field}="${key}" aria-pressed="${current===key}">${name}</button>`).join("")}</div>`;
     window.usageCharts.dispose(root);
-    (window.workbenchDesign?.paint||((n,h)=>n.innerHTML=h))(root,`<section class="overview-board ob-dashboard">
-      <header class="ob-top"><h1>工作总览</h1>
+    (window.workbenchDesign?.paint||((n,h)=>n.innerHTML=h))(root,`<section class="overview-board ob-dashboard" aria-label="工作总览">
+      <header class="ob-top">
         <div class="module-rail" role="tablist" aria-label="总览视图">
           <button role="tab" type="button" data-ob-tab="work" aria-selected="true">工作台</button>
           <button role="tab" type="button" data-ob-tab="insight" aria-selected="false">数据洞察</button>

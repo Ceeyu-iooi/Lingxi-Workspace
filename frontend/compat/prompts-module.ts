@@ -102,7 +102,7 @@
     const owner = user.username,
       signal = root._wbAbort?.signal;
     const modeParams = {};
-    let mode = "library",
+    let catalogView = "grid", mode = "library",
       result,
       params = { q: "", sort: "updated", offset: 0, limit: 40, tags: [] },
       selected = new Set(),
@@ -156,8 +156,7 @@
       return `<button type="button" role="tab" aria-selected="${active}" data-act="mode" data-mode="${view}" aria-label="${esc(label)}"${active ? ' aria-current="page"' : ""}>${icon(ico, 15, "skm-nav-ico")}<span class="skm-nav-label">${esc(label)}</span>${count == null ? "" : `<span class="skm-nav-count">${count}</span>`}</button>`;
     }
     function topbarHTML() {
-      return `<span class="skm-brand"><span class="skm-brand-mark">${icon("fileText", 15)}</span><span class="skm-brand-name">提示词管理</span></span>
-        <nav class="module-rail" role="tablist" aria-label="提示词管理导航">${MODES.map(([id, label, ico]) => navItem(id, label, ico, null)).join("")}</nav>
+      return `<nav class="module-rail" role="tablist" aria-label="提示词管理导航">${MODES.map(([id, label, ico]) => navItem(id, label, ico, null)).join("")}</nav>
         <div class="skm-topbar-actions">
           <button class="skm-icon-btn" data-act="refresh" title="刷新" aria-label="刷新">${icon("refresh", 15)}</button>
           <button class="skm-btn skm-btn-ghost skm-btn-sm" data-act="import">${icon("upload", 14)}导入</button>
@@ -229,10 +228,12 @@
       paintAdvancedFilters();
     }
     const FORMAT_LABEL = (f) => FORMATS[f] || f;
+    const formatIcon = {json:"dashboard", rich:"edit", markdown:"fileText", text:"list"};
     function promptCard(item) {
       const checked = selected.has(item.id);
-      return `<article class="skm-card" data-prompt-id="${esc(item.id)}" role="button" tabindex="0" aria-label="${esc(item.title)}">
+      return `<article class="skm-card" data-prompt-format="${esc(item.format)}" data-prompt-id="${esc(item.id)}" role="button" tabindex="0" aria-label="${esc(item.title)}">
         <div class="skm-card-head">
+          <span class="skm-glyph">${icon(Object.hasOwn(formatIcon,item.format) ? formatIcon[item.format] : "layers", 20)}</span>
           <label class="skm-check" title="选择"><input type="checkbox" data-select${checked ? " checked" : ""} aria-label="选择 ${esc(item.title)}"></label>
           <div class="skm-card-titles">
             <div class="skm-card-title">${esc(item.title)}</div>
@@ -249,15 +250,15 @@
           <span class="skm-card-source">${icon("clock", 13, "skm-ico")}更新于 ${esc(fmtTime(item.updated))}</span>
           <span class="skm-card-actions">
             <button class="skm-icon-btn" data-act="copy" title="复制渲染后的提示词" aria-label="复制">${icon("copy", 14)}</button>
-            <button class="skm-icon-btn" data-act="pin" title="置顶" aria-label="置顶">${icon("pin", 14)}</button>
-            <button class="skm-icon-btn" data-act="fav" title="收藏" aria-label="收藏">${icon("star", 14)}</button>
+            <button class="skm-icon-btn" data-act="pin" aria-pressed="${!!item.pinned}" title="${item.pinned?"取消置顶":"置顶"}" aria-label="置顶">${icon("pin", 14)}</button>
+            <button class="skm-icon-btn" data-act="fav" aria-pressed="${!!item.favorite}" title="${item.favorite?"取消收藏":"收藏"}" aria-label="收藏">${icon("star", 14)}</button>
           </span>
         </div>
       </article>`;
     }
     function marketCard(item) {
       return `<article class="skm-card" data-market-id="${esc(item.id)}" data-source-id="${esc(item.source)}" role="button" tabindex="0" aria-label="${esc(item.title)}">
-        <div class="skm-card-head"><div class="skm-card-titles"><div class="skm-card-title">${esc(item.title)}</div><div class="skm-card-zh">${esc(item.tags?.[0] || item.origin?.repo || item.source)}</div></div></div>
+        <div class="skm-card-head"><span class="skm-glyph">${icon("globe",20)}</span><div class="skm-card-titles"><div class="skm-card-title">${esc(item.title)}</div><div class="skm-card-zh">${esc(item.tags?.[0] || item.origin?.repo || item.source)}</div></div></div>
         <p class="skm-card-desc">${esc(item.excerpt || "")}</p>
         <div class="skm-card-foot"><span class="skm-card-source">${icon("globe", 13, "skm-ico")}${item.source==="lingxi-zh"?"中文模板":"公开模板"}</span>
           <span class="skm-card-actions"><button class="skm-btn skm-btn-secondary skm-btn-sm" data-act="market-apply">创建副本</button></span>
@@ -296,7 +297,13 @@
         <div class="skm-toolbar-wrap"><div class="skm-toolbar"><div class="skm-toolbar-main">
           <label class="skm-search">${icon("search", 15)}<input class="skm-input" type="search" data-search maxlength="300" value="${esc(params.q)}" placeholder="搜索标题、正文或标签" aria-label="搜索提示词"></label>
           <div class="skm-prompt-filters" data-prompt-filters></div>
-        </div></div>${advancedFiltersHTML()}</div>
+        </div>
+          <div class="skm-segmented is-icon" role="group" aria-label="提示词视图">
+            ${[["grid","网格视图"],["list","列表视图"]].map(([key,label])=>
+              '<button type="button" data-act="prompt-view" data-view="'+key+'" class="skm-seg skm-seg-icon'+(catalogView===key?' is-active':'')+'" aria-pressed="'+(catalogView===key)+'" title="'+label+'" aria-label="'+label+'">'+icon(key)+'</button>'
+            ).join("")}
+          </div>
+        </div>${advancedFiltersHTML()}</div>
         <div class="skm-bulk-bar" data-bulk-bar hidden><span data-selected-count></span>
           <button class="skm-btn skm-btn-ghost skm-btn-sm" data-bulk="favorite">收藏</button>
           <button class="skm-btn skm-btn-ghost skm-btn-sm" data-bulk="move">移动分类</button>
@@ -305,7 +312,7 @@
           <button class="skm-btn skm-btn-ghost skm-btn-sm" data-bulk="restore">恢复</button>
           <button class="skm-btn skm-btn-ghost skm-btn-sm" data-bulk="export">导出</button>
         </div>
-        <div class="skm-prompt-layout"><div class="skm-prompt-results">
+        <div class="skm-prompt-layout"><div class="skm-prompt-results" data-catalog-view="${catalogView}">
         <div data-list-results>${emptyState("正在读取提示词…", "本地索引与全文搜索会在首次加载后可用。")}</div>
         <div class="skm-pager"><span class="skm-pager-meta" data-page-meta></span><span class="skm-pager-actions">
           <button class="skm-btn skm-btn-secondary skm-btn-sm" data-act="page" data-dir="-1">上一页</button>
@@ -319,13 +326,6 @@
     }
     function draw() {
       page.innerHTML = pageHTML();
-      if (mode === "stats") {
-        q("[data-act=stats-load]", page).onclick = () => {
-          params.start = q("[data-stat-start]", page).value;
-          params.end = q("[data-stat-end]", page).value;
-          load();
-        };
-      }
       paintTop();
     }
 
@@ -377,24 +377,20 @@
         if (reader?.id === item.id && reader.source === (item.source || ""))
           card.setAttribute("aria-current", "true");
         card.onclick = (ev) => {
-          if (ev.target.closest("[data-act],[data-select]")) return;
+          if (ev.target.closest("[data-act],[data-select],.skm-check")) return;
           activate();
-        };
-        card.onkeydown = (ev) => {
-          if (
-            (ev.key === "Enter" || ev.key === " ") &&
-            ev.target === card
-          ) {
-            ev.preventDefault();
-            activate();
-          }
         };
         const act = (name, run) => {
           const b = q(`[data-act="${name}"]`, card);
           if (b)
-            b.onclick = (ev) => {
+            b.onclick = async (ev) => {
               ev.stopPropagation();
-              run(ev);
+              if(b.disabled) return;
+              b.disabled=true;
+              try { await run(ev); }
+              catch(error) {
+                if (current(root,owner) && !signal?.aborted) U().notify(error.message || "操作失败，请重试", {kind:"error"});
+              } finally { b.disabled=false; }
             };
         };
         act("copy", () => copy(item.id));
@@ -1205,7 +1201,7 @@
         if (!editor?.node?.closest(".skm-prompt-reader") || !editor.dirty || confirm("保留草稿并关闭提示词？")) closeReader(true);
       };
       const revealReader=()=>{
-        if(!moveFocus || document.activeElement!==title || !matchMedia("(max-width:850px)").matches)return;
+        if(!moveFocus || document.activeElement!==title || getComputedStyle(panel).position!=="static")return;
         // Only scroll the library pane. Scrolling every ancestor can slide
         // the title behind the narrow-screen navigation and shift the shell.
         const area=panel.closest(".skm-main-scroll");
@@ -1406,19 +1402,19 @@
         optimize: "AI 优化",
         feedback: "反馈",
       };
-      output.innerHTML = `<section class="skm-panel"><div class="skm-section-head"><h2 class="skm-section-title">使用记录</h2><div class="skm-section-actions"><button class="skm-btn skm-btn-ghost skm-btn-sm" data-report-json>JSON</button><button class="skm-btn skm-btn-ghost skm-btn-sm" data-report-csv>CSV</button><button class="skm-btn skm-btn-ghost skm-btn-sm" data-report-html>HTML</button></div></div><p class="skm-inline-note">复制、模板应用与 AI 操作分开统计；打开预览不计入使用。</p>
+      output.innerHTML = `<section class="skm-panel"><div class="skm-section-head"><h2 class="skm-section-title">使用记录</h2><div class="skm-section-actions"><button class="skm-btn skm-btn-ghost skm-btn-sm" data-report-json>JSON</button><button class="skm-btn skm-btn-ghost skm-btn-sm" data-report-csv>CSV</button><button class="skm-btn skm-btn-ghost skm-btn-sm" data-report-html>HTML</button></div></div>
         <div class="skm-stats">${data.actions
           .map(
             (a) => `<div class="skm-stat"><span class="skm-section-title">${esc(label[a.action] || a.action)}</span><strong>${nf(a.count)}</strong></div>`,
           )
           .join("")}</div>
         <h3 class="skm-section-title">使用趋势</h3><div data-stat-trend></div>
-        <h3 class="skm-section-title">每日记录</h3>
+        <details class="skm-prompt-more" open><summary class="skm-section-title">每日记录</summary>
         <div class="skm-table-wrap"><table class="skm-table"><thead><tr><th>日期</th><th>操作</th><th>次数</th></tr></thead><tbody>${data.daily
           .map(
             (r) => `<tr><td>${esc(r.date)}</td><td>${esc(label[r.action] || r.action)}</td><td>${nf(r.count)}</td></tr>`,
           )
-          .join("")}</tbody></table></div>
+          .join("") || '<tr><td colspan="3">暂无使用记录</td></tr>'}</tbody></table></div></details>
         <h3 class="skm-section-title">分类与标签</h3>
         <div class="skm-stats">${Object.entries(data.categories)
           .sort((a, b) => b[1] - a[1])
@@ -1433,6 +1429,7 @@
               `<div class="skm-stat"><span class="skm-section-title">${esc(tag)}</span><strong>${nf(count)}</strong></div>`,
           )
           .join("")}</div>
+        ${Object.keys(data.categories).length || Object.keys(data.tagCounts).length ? "" : '<p class="skm-inline-note">暂无分类与标签记录</p>'}
         <h3 class="skm-section-title">提示词使用频率</h3>
         <ul class="skm-stat-list">${data.prompts.map((p) => `<li>${esc(p.title)} · ${nf(p.count)} 次</li>`).join("") || "<li>暂无记录</li>"}</ul>
         <h3 class="skm-section-title">你的反馈</h3>
@@ -1442,7 +1439,9 @@
         .filter((r) => ["copy", "apply"].includes(r.action))
         .forEach((r) => counts.set(r.date, (counts.get(r.date) || 0) + r.count));
       const trend = q("[data-stat-trend]", output);
-      if (trend && window.usageCharts) {
+      if (trend && !counts.size) {
+        trend.innerHTML = '<p class="skm-inline-note" role="status">这段时间没有复制或应用模板的记录。</p>';
+      } else if (trend && window.usageCharts) {
         trend.innerHTML = window.usageCharts.trend(
           [...counts].map(([date, total]) => ({ date, total })),
           "复制与模板应用次数",
@@ -1607,6 +1606,16 @@
       const button = ev.target.closest("[data-act]");
       if (!button) return;
       const act = button.dataset.act;
+      if (act === "prompt-view") {
+        catalogView = button.dataset.view === "list" ? "list" : "grid";
+        q(".skm-prompt-results",page).dataset.catalogView=catalogView;
+        for (const option of qa('[data-act="prompt-view"]',page)) {
+          const active=option.dataset.view===catalogView;
+          option.setAttribute("aria-pressed",String(active));
+          option.classList.toggle("is-active",active);
+        }
+        return;
+      }
       if (act === "refresh") {
         cache.clear();
         U().notify("正在刷新", { kind: "info" });
@@ -1638,6 +1647,7 @@
       if (act === "folder-add") return folderDialog();
       if (act === "market-sync") return syncMarket();
       if (act === "stats-load") {
+        cache.clear();
         params.start = q("[data-stat-start]", page).value;
         params.end = q("[data-stat-end]", page).value;
         return load();

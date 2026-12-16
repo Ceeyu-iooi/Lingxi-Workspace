@@ -700,7 +700,9 @@ export async function startServer(
   app.get("/api/skill-manager/calls", (request,reply) => {
     if (!local(request)) return reply.code(403).send({error:"技能调用统计仅允许本机实例访问"});
     reply.header("Cache-Control","private, no-store");
-    return skillCallSummary(profile, qs(request), control.state().config.claudeEnabled === true, scheduler.state().claude);
+    const query = qs(request);
+    const agent = query.source === "codex" || query.source === "shared" ? "codex" : "claude";
+    return skillCallSummary(profile, query, control.state().config[agent+"Enabled"] === true, scheduler.state()[agent]);
   });
   app.get("/api/skill-manager/overview", (request) => {
     if (!local(request)) throw new Error("技能管理中台仅允许本机实例访问");
