@@ -23,7 +23,7 @@
 
 本次重构包含用量监测和任务栏插件。宽屏总览左侧是用量大图与收支、资源入口，右侧显示待办活动栏与项目状态；窄屏把待办排在图表上方。项目页左侧项目目录、右侧任务工作区，待办支持搜索与完成状态筛选；总结左侧历史月份，右侧长文本编辑和保存。热点采用来源栏、搜索和内容列表；记账复用用量日期、JellyRadio、图表及表格，趋势与分布各占一行，日期、分类、收支、金额和关键词共同控制当前分析与明细，默认时间最新在前。提示词与技能共用一级页签、低对比工具栏和资源卡。提示词的低频筛选按需展开；技能按 Agent 与功能分类浏览。
 
-总览、待办、记账、用量、提示词与技能的二级页签共用 `.module-rail` 或用量来源轨道。重点卡片采用轻投影和低饱和反馈；状态同时提供文字或图标。窄屏、缩放、深色、无动画与键盘操作均需覆盖。
+总览、待办、记账、用量、提示词与技能的二级页签共用左对齐的 `.module-rail` 或用量来源轨道。模块名由主导航提供，副导航为真实视图切换；保留项目选择状态、账单范围和新建操作。重点卡片采用轻投影和低饱和反馈；状态同时提供文字或图标。窄屏、缩放、深色、无动画与键盘操作均需覆盖。
 
 ## 一致性的实现归属
 
@@ -36,9 +36,9 @@
 | 会话用量 | `/api/usage/sessions` 复用 `/api/usage` 同一份已筛选行；`src/shared/session-usage.ts` 为唯一契约 | 服务端 `src/server/session-usage.ts`；工作台 `frontend/app/usage-sessions.ts`、`static/workspace-layout.css`；插件 `frontend/private/floating/sessions.tsx` 与 `style.css`；布局语义取 `.bs-scope` 适配层 | 合计与日汇总对账、未识别会话归并、未知字段标注、项目和会话共享五列表头、各按 50 条增量显示、只展开当前分支、真实标题、模型条仅显示 Token |
 | Git 时间轴 | `/api/git/timeline` 只读 `git log`／`branch`／`tag`；`src/shared/git-timeline.ts` 契约 | 服务端 `src/server/git-timeline.ts`；页面 `frontend/app/GitTimeline.vue`；样式 `static/git-timeline.css` | Semanote-Agent 原组件布局和差异视图、实时 API 与公开发布记录、源与离线时间、浅深与窄屏 |
 | 图表交互 | 数据宿主维护结果，usageCharts维护绘图和提示 | `frontend/compat/usage-charts.ts`；沿用图表令牌 | 鼠标／键盘提示、空数据、缩放、离页观察器与监听释放 |
-| 技能资源 | 登记目录的只读索引；本地中文词目与Profile展示覆盖 | library-views、skillIdentity、ui-system及workspace-layout | 原名主标题、英文下方中文副标题、中文搜索、Agent 导航、README 功能表长内容换行与容器横向滚动、分页与来源隔离、详情保存不改原文件 |
-| 技能调用统计 | 仅本机已启用的 Claude Code 结构化 Skill 调用；匿名去重标识、名称和日期 | `src/server/skill-calls.ts`、`frontend/compat/library-views.ts`、`workbench-charts.ts` | 时间范围、日格键盘、排行联动；已知零、无观测、部分缺证独立显示；不上传日志正文。 |
-| 提示词原文 | `/api/prompts/item` 与模板详情；编辑仍按账号和版本保存 | `frontend/compat/prompts-module.ts`、`static/skill-manager.css` | 右侧 Markdown 预览与原位编辑、窄屏阅读、快速切换、失败后重选、编辑及焦点恢复 |
+| 技能资源 | 登记目录的只读索引；本地中文词目与Profile展示覆盖 | library-views、skillIdentity、ui-system及workspace-layout | 左对齐页签、分类图标与标签、原名主标题、中文副标题、中文搜索、Agent 横向导航、README 功能表长内容换行与容器横向滚动、分页与来源隔离、详情保存不改原文件 |
+| 技能调用统计 | 本机 Codex 明确加载、其中共享目录子集、Claude Code 结构化 Skill 请求分开统计；加载不代表执行成功 | `src/server/skill-calls.ts`、`frontend/compat/library-views.ts`、`workbench-charts.ts` | 来源、时间范围、日格键盘、排行联动；已知零、无观测、部分缺证独立显示；不上传日志正文。 |
+| 提示词原文 | `/api/prompts/item` 与模板详情；编辑仍按账号和版本保存 | `frontend/compat/prompts-module.ts`、`static/skill-manager.css` | 左对齐页签、卡片与列表切换、批量勾选、右侧 Markdown 预览与原位编辑、窄屏阅读、快速切换、失败后重选、编辑及焦点恢复 |
 | 设置框架 | Profile 设置；普通偏好有序自动保存，敏感和维护操作各自提交 | `frontend/app/papilot-settings.tsx`、`frontend/app/settings-autosave.ts`、`frontend/compat/settings-center.ts`、`static/settings-workspace.css` | 分类、搜索、Papilot 行式双栏、Agent 图标、窄屏返回与独立滚动；失败重试、保存中新编辑、切页／关闭排空、显式操作未提交保护 |
 | 任务栏配置 | 主进程带修订号配置为权威；修改字段自动保存，本地待保存输入受保护 | frontend/app/taskbar-settings.tsx与taskbar-settings.css；两入口共用严格类型组件及轻量样式预览 | 双窗口同字段冲突选择、失败重试、关闭排空、非冲突字段接收广播、旧响应不覆盖新编辑 |
 | 共享浮层 | 触发器与实际浮层渲染层几何为定位依据 | `frontend/app/overlay.ts`、`frontend/app/papilot-chip-select.tsx`及`papilot-chip-select.css`；主设置和独立任务栏设置共同消费 | 页面／窗口缩放、边缘避让、键盘选中、滚动关闭与焦点恢复 |

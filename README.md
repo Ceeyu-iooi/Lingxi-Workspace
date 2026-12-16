@@ -63,7 +63,7 @@
 <details>
 <summary><b>04｜提示词与技能</b></summary>
 
-按分类管理提示词，在预览中阅读格式化正文。技能库索引本机已登记的目录，不执行说明或脚本。启用 Claude Code 日志采集后，「调用统计」只统计日志中明确记录的 Skill 调用，不读取技能文件次数，也不把对话提及当作调用。暂不支持其他 Agent 的调用统计。
+按分类管理提示词，预览、复制和编辑都在提示词工作区完成。技能库只读索引本机已登记的技能目录。启用对应的本机日志采集后，可在「调用统计」查看 Codex 明确记录的技能加载、其中来自共享技能目录的子集，以及 Claude Code 的结构化 Skill 请求。聊天提及、普通文件读取和未记录行为均不计入；加载或请求不等于执行成功。
 
 [![带分类和标签的 Markdown 提示词库](docs/images/workbench/prompts.webp)](docs/images/workbench/prompts.webp)
 
@@ -71,7 +71,7 @@
 
 [![展示不同 Agent 来源和中文说明的技能卡片](docs/images/workbench/skills.webp)](docs/images/workbench/skills.webp)
 
-[![本机 Claude Code 技能调用日历与排行](docs/images/workbench/skill-calls.webp)](docs/images/workbench/skill-calls.webp)
+[![本机 Codex 共享技能加载日历与排行](docs/images/workbench/skill-calls.webp)](docs/images/workbench/skill-calls.webp)
 
 </details>
 

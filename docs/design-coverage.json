@@ -328,7 +328,7 @@
     "query": "latest-response-atomic-page-and-independent-kind-root",
     "source": "registered-read-only",
     "readme": "feature-table-long-content-wrap;overflow-in-own-container",
-    "observedSkillCalls": "local Claude Code structured Skill tool_use only; date-filtered chart, known-zero vs unavailable"
+    "observedSkillCalls": "local Codex selected skill loads, shared .agents/skills subset, Claude Code Skill tool_use; source/date filters, known-zero vs unavailable"
   },
   "textTaskAgent": {
     "engines": [
@@ -420,8 +420,8 @@
     "readOnly": true
   },
   "moduleNavigation": {
-    "skills": "library/readme/settings/calls + shared Agent filter bar",
-    "prompts": "library/market/stats + primary toolbar and advanced filters",
+    "skills": "left-aligned library/readme/calls/settings + category cards, agent filter and source controls",
+    "prompts": "left-aligned library/market/stats + grid/list, reader, toolbar and advanced filters",
     "scope": "module-internal; global sidebar keeps 240/64 states",
     "narrow": "under 860px labels collapse to icons, active item keeps its label",
     "detail": "shared full-screen sheet; skill detail and prompt template preview reuse the same surface",

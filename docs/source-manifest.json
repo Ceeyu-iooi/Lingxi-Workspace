@@ -1,5 +1,5 @@
 {
-  "version": "0.1.76",
+  "version": "0.1.77",
   "files": [
     {
       "file": "PRODUCT.md",
@@ -11,7 +11,7 @@
     },
     {
       "file": "README.md",
-      "sha256": "3ef56c048ba7deaac452ffa45d5bfc01fb1b2b87ead50a986bf640ce1cd78836"
+      "sha256": "e491ccc8ef8dd40a9076570c4905fa3e67b75b98265d7c8cd3a0703d1fe220a3"
     },
     {
       "file": "LICENSE",
@@ -23,11 +23,11 @@
     },
     {
       "file": "TOKEN_ACCOUNTING.md",
-      "sha256": "04ad61cfd7237cba25afd1327551d328cd3d8534637bc24255830a1967795d48"
+      "sha256": "e5a8500721857d60537c8066dd1c48834aea136818cb4d0bbac7495da18cced0"
     },
     {
       "file": "UI_DESIGN.md",
-      "sha256": "4e1b2804aa5cd5da0541a79d1730a49184d686d806df325e30ec6d80749ff278"
+      "sha256": "80d860101becfd104f6116ae673faa27000d5e2a8f5c63857fadf2e9a191cdc7"
     },
     {
       "file": "ARCHITECTURE.md",
@@ -43,11 +43,11 @@
     },
     {
       "file": "VERSION",
-      "sha256": "2c11068ff56d479e30bd91d93b620f2f1753a3ec7d95595a97c04ca404a9149b"
+      "sha256": "27a2ac2c08092ea7ea4c7f0e08e62f5ae7bb330654b3611dada9ae570bfef0b3"
     },
     {
       "file": "DESIGN.md",
-      "sha256": "5b48e9a8575d0dd754364b056d93efbef49e5ef3fd82fab84b115255da2e1ee0"
+      "sha256": "83eb389daae9dcbbe7cbcc350ead24157fcfd126813c43992db2b8f2effa7fd9"
     },
     {
       "file": "start.bat",
@@ -115,11 +115,15 @@
     },
     {
       "file": "src/server/codex-reader.ts",
-      "sha256": "fe989cc05c2004c4398efd8da2449a51f4d2b3afdec0f84db3a67380e00640d5"
+      "sha256": "379071912e1d71a24297c88bd72b47d0af08e5c5999e96dcada7b0a111c39d34"
+    },
+    {
+      "file": "src/server/codex-skill-observations.ts",
+      "sha256": "2a33f5de0d5bf847591e14b9c5541fef0456d2063261ab833b9fd11a6b54df17"
     },
     {
       "file": "src/server/codex.ts",
-      "sha256": "deb2a571a56c858a2062f723a4198b7164fd789ffc32de52aaed4de2717f3aa5"
+      "sha256": "3016e2b433aa6949cafcd401736d9609b8cd6bddad42970d90722841e0f76995"
     },
     {
       "file": "src/server/compressed-text.ts",
@@ -167,11 +171,11 @@
     },
     {
       "file": "src/server/log-readers.ts",
-      "sha256": "d5d74e6c2eaecddb664f08490a86321019b6054530192e515c6b87bc4197c866"
+      "sha256": "0e3ef77dc65012adbfd3a5dbd2a531592ef31b02603dec2ef6ab9f1c0c498171"
     },
     {
       "file": "src/server/main.ts",
-      "sha256": "018bc0ec7c39541d584db61202c961e3428a5b344dcc0f978c6a3acbb7a642e6"
+      "sha256": "52bf83870783f80dd2e7034f0dd6d88fe6821a623c249e9cbfc481c65b7446b2"
     },
     {
       "file": "src/server/maintain.ts",
@@ -267,7 +271,7 @@
     },
     {
       "file": "src/server/skill-calls.ts",
-      "sha256": "9349307643201cbf14b48716e3113d04d815b4abe57dca13b8d5445ca9e0efe2"
+      "sha256": "e8f613cc6166f570e2843ddddfe5b689cb903cd01bdc2602cb2ac56790c394e7"
     },
     {
       "file": "src/server/skill-manager.ts",
@@ -511,7 +515,7 @@
     },
     {
       "file": "frontend/app/preview.ts",
-      "sha256": "ea0c51582c6f47fe8b52281d4a19b4a4b428c1f0e1502d3c49d3669a3d7b2c4e"
+      "sha256": "84cb168aa2de3e105eb0af08b6e179023ac26d63a263dcfd2281ad9431fbc8a9"
     },
     {
       "file": "frontend/app/prices.html",
@@ -623,7 +627,7 @@
     },
     {
       "file": "frontend/compat/finance-workspace.ts",
-      "sha256": "b03c37106e7d4cc4865c2056b1275c7d7a64c60cfdf919f7d7a58468545c4dcd"
+      "sha256": "20ddcdfab818eb1b59684226c4b078698986e5beca00c53bc9e9b911b29d688c"
     },
     {
       "file": "frontend/compat/layout-storage.ts",
@@ -631,7 +635,7 @@
     },
     {
       "file": "frontend/compat/library-views.ts",
-      "sha256": "beb372719048bec165d792359e8fe8e95a22315007ef7efa91fc55420290acc7"
+      "sha256": "2ae3d96f200b6210afba94a1a1bfda420ac5c4e93c241a802ff66d90f096438b"
     },
     {
       "file": "frontend/compat/lingxi-design.ts",
@@ -647,7 +651,7 @@
     },
     {
       "file": "frontend/compat/overview-board.ts",
-      "sha256": "adfa00b2a8a994a96b9341730999e4a7adc306fa73fae1df57492fb1588600b2"
+      "sha256": "df8965120a69444604c837860b1d5bf17b550195f4aa9fb733f5363bcb7a211d"
     },
     {
       "file": "frontend/compat/profile-management.ts",
@@ -655,11 +659,11 @@
     },
     {
       "file": "frontend/compat/projects-board.ts",
-      "sha256": "1056305d3797f8ace21287973f661f12c18d6fd97712c4fd3fb6e7d22b820f44"
+      "sha256": "0b2af0f819e2bf10b22860bcc45636b49c26f26139a7009533a079a0e1d915a0"
     },
     {
       "file": "frontend/compat/prompts-module.ts",
-      "sha256": "c71b896171070e9507a2ed64b0b725fb9aefd38846dfb984fb2cf6731226dc7e"
+      "sha256": "e306b5767fd116fd48ba9ea42fe913322f2a43ef685aa0f8ff981f20b9f9621b"
     },
     {
       "file": "frontend/compat/rounded-selects.ts",
@@ -947,7 +951,7 @@
     },
     {
       "file": "static/interaction-surfaces.css",
-      "sha256": "d1c4609a22697e0566baae5e70679f76a09488aaf67553d068e3243a7fa732f4"
+      "sha256": "e723732566463f73d9f5d77b834cb462dd8686f5b82e619c1311e7c44b853aa5"
     },
     {
       "file": "static/lingxi-design.css",
@@ -963,7 +967,7 @@
     },
     {
       "file": "static/overview.css",
-      "sha256": "9f8022e2a06bb9acedaca0572ebaecb65f3e0c5058d25284b73a7f3cf2857511"
+      "sha256": "e8f3f0a5713f109a5bd5c36c81b5d58cd52f1a1053e187f39db713ee49e3ee51"
     },
     {
       "file": "static/prices.css",
@@ -1007,7 +1011,7 @@
     },
     {
       "file": "static/skill-manager.css",
-      "sha256": "2b6c12f2b6fd8596d7810ff403a14ec2145d6f7ec25a771bf6db15cb9dfe100e"
+      "sha256": "4269a9d83e39c88fc67a73723de7f4b7c403ca9d56d5e26152cae6a765f6cc5b"
     },
     {
       "file": "static/startup.css",
@@ -1015,7 +1019,7 @@
     },
     {
       "file": "static/task-planning.css",
-      "sha256": "12aeffbc45f94fcf26cfefd6ec92cc5aa5a621990a5dfa679f3c7cc825cb4f77"
+      "sha256": "8c17d9c514d1d4646ff046f68235104933c529e60fa192ee7049437fdcf1ed3d"
     },
     {
       "file": "static/theme.css",
@@ -1135,7 +1139,7 @@
     },
     {
       "file": "static/workbench-design.css",
-      "sha256": "7b0fc7eb740b8fcf1ec0458b9481bbae8af99e0e925b8b343f2c99a58d774066"
+      "sha256": "2f5a816e98ade0de5d27a577f2a6a7568b219a70523f5e7f12aee153a355885a"
     },
     {
       "file": "static/workbench-ui.css",
@@ -1171,7 +1175,7 @@
     },
     {
       "file": "docs/design-coverage.json",
-      "sha256": "85f47f5795c998b611e90de3b77c5d143354862c5328e10e818dc433675a9ede"
+      "sha256": "c40e40a446c9ce9faa6e0f94360183acc2687f6e23f4c52b30bd9a1d60adc5f3"
     },
     {
       "file": "docs/design-reference-audit.json",
@@ -1223,11 +1227,11 @@
     },
     {
       "file": "docs/images/workbench/prompt-preview.webp",
-      "sha256": "fbb52f50d82aa315370748f02df130fcbe0cf54e089a25f25aab1132c0e2c66c"
+      "sha256": "1afe4b8c8be9921f49a9590865b0b7c65cba5282208f60c4f47ef45e2146c017"
     },
     {
       "file": "docs/images/workbench/prompts.webp",
-      "sha256": "8ab71cc4e0795403d80585fd3cf516359130163ded5a60d41238dad230cfc5ae"
+      "sha256": "ef4cca4ec4feb0b95b2d30b8026053711451b789abbffac5db8c74708bc8a5ef"
     },
     {
       "file": "docs/images/workbench/settings-dark.webp",
@@ -1239,15 +1243,15 @@
     },
     {
       "file": "docs/images/workbench/skill-calls.webp",
-      "sha256": "367cf4afa7330a842fab026fb000b5a477ea202699ca10f077423fe3b74391ce"
+      "sha256": "8db0af44472cd6b672b0b3032081f3d6b967a0614998d6dd05484c82bd35cb1e"
     },
     {
       "file": "docs/images/workbench/skills-dark.webp",
-      "sha256": "4ef6ac4b943e79c4518cb74e6077754da70ef5a1c98fb2a24a14f4b539d2ee83"
+      "sha256": "6958b0087d2f46d09b4e1b88f707dcb40dd3c2a9a77706af791a435a0225ea52"
     },
     {
       "file": "docs/images/workbench/skills.webp",
-      "sha256": "8c1a279e898742f5c08c19d9ed8829c93ffb8764b7a0dc243dc9cfc9b0894213"
+      "sha256": "3eef0c7ce7b3054f1672791b2629a9b02e092393f5a4bb77c25445b07e86877b"
     },
     {
       "file": "docs/images/workbench/task-list.webp",

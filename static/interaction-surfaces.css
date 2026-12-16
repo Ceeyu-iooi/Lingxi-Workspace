@@ -133,7 +133,7 @@ dialog :is(.control-dialog-head,.wb-dialog-head,.settings-center-head)>button:is
   height:68px!important;min-height:68px!important;max-height:none!important;
   border:0;background:var(--layer-canvas)!important;overflow:hidden;padding-inline:clamp(8px,2vw,20px)!important
 }
-.lingxi-module-bar .usage-tabs{width:100%!important;min-width:0;gap:8px;justify-content:center;flex-wrap:nowrap;overflow:visible;container:usage-rail / inline-size}
+.lingxi-module-bar .usage-tabs{width:100%!important;min-width:0;gap:8px;justify-content:flex-start;flex-wrap:nowrap;overflow:visible;container:usage-rail / inline-size}
 .usage-stable #usage-panel [hidden]{display:none!important}
 .lingxi-module-bar .usage-tabs .usage-tab-list,.module-rail[role=tablist]{
   display:flex;align-items:center;flex-wrap:nowrap;gap:4px;padding:4px;min-width:0;max-width:100%;
