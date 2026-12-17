@@ -264,6 +264,10 @@ export async function startServer(
       !/^((127\.0\.0\.1|localhost)|\[::1\])(?::\d+)?$/.test(host)
     )
       return reply.code(403).send({ error: "请求主机不正确" });
+    const expectedService = request.headers["x-lingxi-expected-service"];
+    if (expectedService !== undefined && expectedService !== profile.serviceId)
+      return reply.code(409).send({ error: "运行实例已切换" });
+    if (expectedService !== undefined) reply.type("application/json; charset=utf-8");
     if (route === "/api/runtime") return;
     if (route === "/api/instance/connect") return;
     if (
@@ -415,6 +419,21 @@ export async function startServer(
   app.post("/api/projects/:id", (request) =>
     business.project((request.params as JsonObject).id, body(request)),
   );
+  // Narrow list projections: never return raw profile state, paths or skill bodies to CLI clients.
+  for (const resource of ["tasks","skills"] as const) {
+    app.get("/api/cli/"+resource,(request,reply)=>{
+      if (!local(request)) return reply.code(403).send({error:"仅限本机实例"});
+      const p=qs(request), limit=Number(p.limit ?? 25), offset=Number(p.offset ?? 0);
+      if (!Number.isSafeInteger(limit) || limit<1 || limit>100 || !Number.isSafeInteger(offset) || offset<0 || offset>1_000_000)
+        return reply.code(400).send({error:"分页参数不正确"});
+      if (resource==="tasks") {
+        const rows=profile.read<Array<{id:string;title:string;done:boolean}>>("tasks",[]);
+        return {total:rows.length,offset,limit,items:rows.slice(offset,offset+limit).map(({id,title,done})=>({id,title,done:!!done}))};
+      }
+      const page=skills.search({limit,offset});
+      return {total:page.total,offset,limit,items:page.items.map(r=>({id:r.id,title:r.displayTitle||r.title}))};
+    });
+  }
   app.post("/api/tasks", (request) => business.task(null, body(request)));
   app.post("/api/tasks/:id", (request) =>
     business.task((request.params as JsonObject).id, body(request)),

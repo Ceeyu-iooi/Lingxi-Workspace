@@ -140,6 +140,11 @@ async function start() {
       launcherPid: process.pid,
     }),
   );
+  try {
+    const cli = path.join(root, ".runtime/web-cli.json");
+    fs.writeFileSync(cli + ".next",JSON.stringify({origin:"http://127.0.0.1:"+new URL(ready.origin).port,pid:ready.pid,serviceId:ready.serviceId}),{mode:0o600});
+    fs.renameSync(cli + ".next",cli);
+  } catch { console.warn("本机 CLI 实例定位未就绪"); }
   console.log("灵犀工作坊 " + version + " 已启动：" + ready.origin + "/");
   console.log(
     "Profile：" + selected + "\n请保留当前窗口，按 Ctrl+C 正常退出。",

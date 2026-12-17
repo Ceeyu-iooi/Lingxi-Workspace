@@ -1,6 +1,6 @@
 {
   "name": "lingxi-workbench-web",
-  "version": "0.1.77",
+  "version": "0.1.78",
   "private": true,
   "license": "CC-BY-NC-4.0",
   "engines": {
@@ -11,6 +11,7 @@
     "build:server": "node scripts/build_server.cjs",
     "build:web": "npm run build:app && npm run build:server",
     "start": "node scripts/web_launcher.mjs",
+    "cli": "node scripts/lingxi_cli.cjs",
     "check:types": "tsc --project tsconfig.server.json && tsc --project tsconfig.app.json"
   },
   "dependencies": {

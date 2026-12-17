@@ -1,102 +1,67 @@
 <div align="center">
-  <img src="static/assets/lingxi-logo.svg" width="88" height="88" alt="灵犀工作坊标识">
+  <img src="static/assets/lingxi-logo.svg" width="80" height="80" alt="灵犀工作坊标识">
   <h1>灵犀工作坊</h1>
-  <p>安排待办、整理提示词和技能，查看本机 AI 用量。</p>
-  <p><a href="https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases"><b>下载 Windows 版</b></a>　<a href="#开始使用">开始使用</a>　<a href="#界面一览">界面一览</a>　<a href="#架构与资料">架构与资料</a></p>
-  <a href="https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases"><img src="https://img.shields.io/github/v/release/Ceeyu-iooi/Lingxi-Workspace?include_prereleases&style=flat-square&label=release" alt="当前发布版本"></a>
-  <img src="https://img.shields.io/badge/desktop-Windows_x64-172337?style=flat-square" alt="桌面版支持 Windows x64">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-CC_BY--NC_4.0-536278?style=flat-square" alt="CC BY-NC 4.0"></a>
+  <p>把项目排期、AI 用量、提示词和技能放在同一个本机工作台。</p>
+  <p><a href="https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases"><b>下载 Windows x64 安装包</b></a>　·　<a href="#开始使用">运行网页版</a>　·　<a href="#工作台图册">浏览界面</a></p>
 </div>
 
-<p align="center">
-  <picture>
-    <img src="docs/images/workbench/overview.webp" width="1040" alt="灵犀工作坊总览，展示近期待办、AI 用量、月度收支和资料库">
-  </picture>
-</p>
+<p align="center"><a href="docs/images/workbench/overview.webp"><img src="docs/images/workbench/overview.webp" width="820" alt="总览同屏展示项目待办、用量曲线、月度收支与资料库。"></a></p>
 
-## 界面一览
+## 工作台图册
 
-总览的「工作台」汇集近期待办、用量与收支，「数据洞察」查看活动热力和项目进度。点击下方模块标题展开配图；截图均为演示数据。
+界面使用演示数据。点图可查看原尺寸。
 
-<details>
-<summary><b>00｜总览的数据洞察</b></summary>
+### 技能与提示词
 
-[![包含活跃时段热力、项目进度、近期任务变化与任务状态的总览](docs/images/workbench/overview-insight.webp)](docs/images/workbench/overview-insight.webp)
+技能库按来源索引本机已登记的目录；提示词按分类收纳，可以预览、复制和编辑。在「调用统计」查看哪天加载了哪些技能。
 
-</details>
+[![调用统计页：左侧日历按天显示活动，右侧横条按技能汇总。](docs/images/workbench/skill-calls.webp)](docs/images/workbench/skill-calls.webp)
 
 <details>
-<summary><b>01｜项目与待办</b></summary>
+<summary><b>打开图册：技能库、提示词库与预览</b></summary>
 
-用副导航在甘特图和待办列表之间切换：前者看排期，后者核对状态和截止日。两种视图使用同一份待办。
-
-[![项目与待办的甘特图，含项目目录和跨日安排](docs/images/workbench/planning.webp)](docs/images/workbench/planning.webp)
-
-[![待办列表，展示项目、截止日期和完成状态](docs/images/workbench/task-list.webp)](docs/images/workbench/task-list.webp)
-
-</details>
-
-<details>
-<summary><b>02｜AI 用量</b></summary>
-
-按 Agent、模型或工作区查看 Token 汇总、趋势和请求记录；展开工作区和会话可核对各模型用量。
-
-[![按 Agent 汇总的请求与 Token 指标](docs/images/workbench/usage.webp)](docs/images/workbench/usage.webp)
-
-[![每日 Token 趋势](docs/images/workbench/usage-trend.webp)](docs/images/workbench/usage-trend.webp)
-
-[![展开的工作区、会话与模型用量](docs/images/workbench/usage-sessions.webp)](docs/images/workbench/usage-sessions.webp)
-
-</details>
-
-<details>
-<summary><b>03｜记账</b></summary>
-
-在收支分析里看趋势与资金去向，在交易明细里按分类、时间和金额核对。
-
-[![当月收支、净结余及收支曲线](docs/images/workbench/finance.webp)](docs/images/workbench/finance.webp)
-
-[![支出分类、重点交易及账单明细](docs/images/workbench/finance-details.webp)](docs/images/workbench/finance-details.webp)
-
-</details>
-
-<details>
-<summary><b>04｜提示词与技能</b></summary>
-
-按分类管理提示词，预览、复制和编辑都在提示词工作区完成。技能库只读索引本机已登记的技能目录。启用对应的本机日志采集后，可在「调用统计」查看 Codex 明确记录的技能加载、其中来自共享技能目录的子集，以及 Claude Code 的结构化 Skill 请求。聊天提及、普通文件读取和未记录行为均不计入；加载或请求不等于执行成功。
-
-[![带分类和标签的 Markdown 提示词库](docs/images/workbench/prompts.webp)](docs/images/workbench/prompts.webp)
-
+[![技能卡片按来源列出名称与说明](docs/images/workbench/skills.webp)](docs/images/workbench/skills.webp)
+[![提示词库按分类与标签整理条目](docs/images/workbench/prompts.webp)](docs/images/workbench/prompts.webp)
 [![提示词的 Markdown 预览](docs/images/workbench/prompt-preview.webp)](docs/images/workbench/prompt-preview.webp)
 
-[![展示不同 Agent 来源和中文说明的技能卡片](docs/images/workbench/skills.webp)](docs/images/workbench/skills.webp)
-
-[![本机 Codex 共享技能加载日历与排行](docs/images/workbench/skill-calls.webp)](docs/images/workbench/skill-calls.webp)
-
 </details>
 
+**统计口径**：启用相应的本机日志采集后，才统计 Codex 明确记录的技能加载和 Claude Code 的技能请求。共享技能是 Codex 加载记录的子集，不再累加。聊天提及和普通文件读取不计入；有记录不代表执行成功。
+
+### 用量、排期与收支
+
+[![AI 用量趋势：同一时间范围内逐日对比 Token 消耗](docs/images/workbench/usage-trend.webp)](docs/images/workbench/usage-trend.webp)
+
 <details>
-<summary><b>05｜操作窗口</b></summary>
+<summary><b>AI 用量</b>　按 Agent、模型或工作区核对请求与 Token</summary>
 
-新建项目可填写名称和简介，底部保留「取消」与保存操作。
+[![AI 用量总览和活动日历](docs/images/workbench/usage.webp)](docs/images/workbench/usage.webp)
+[![展开工作区与会话后查看各模型用量](docs/images/workbench/usage-sessions.webp)](docs/images/workbench/usage-sessions.webp)
 
-[![填好名称与简介的项目创建窗口](docs/images/workbench/dialog.webp)](docs/images/workbench/dialog.webp)
+</details>
+<details>
+<summary><b>项目与待办</b>　同一批事项，按甘特图或列表查看</summary>
+
+[![项目目录与跨日排期](docs/images/workbench/planning.webp)](docs/images/workbench/planning.webp)
+[![按项目查看截止日期和完成状态](docs/images/workbench/task-list.webp)](docs/images/workbench/task-list.webp)
+[![填写项目名称与简介后保存](docs/images/workbench/dialog.webp)](docs/images/workbench/dialog.webp)
+
+</details>
+<details>
+<summary><b>收支与洞察</b>　对照月度收支、交易明细和工作台洞察</summary>
+
+[![月度收支与净结余](docs/images/workbench/finance.webp)](docs/images/workbench/finance.webp)
+[![支出分类、重点交易与账单明细](docs/images/workbench/finance-details.webp)](docs/images/workbench/finance-details.webp)
+[![总览的数据洞察页展示活跃时段、项目进度和待办变化](docs/images/workbench/overview-insight.webp)](docs/images/workbench/overview-insight.webp)
 
 </details>
 
 ## 开始使用
 
-<details>
-<summary><b>Windows x64 安装</b></summary>
-
-从 [Releases](https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases) 下载 `Lingxi-Workbench-*-x64-Setup.exe`。首次打开时选用已有 Profile，或新建一个。可在「设置 → 关于」检查更新。
-
-</details>
+**Windows x64** · 从 [Releases](https://github.com/Ceeyu-iooi/Lingxi-Workspace/releases) 下载 `Lingxi-Workbench-*-x64-Setup.exe`。首次打开时选择或新建本机资料（Profile）；之后可在「设置 → 关于」检查更新。
 
 <details>
-<summary><b>从公开源码运行网页版</b></summary>
-
-安装 Node.js 24 或更新版本。在终端运行：
+<summary><b>网页版</b>　用 Node.js 24 或更新版本从源码启动</summary>
 
 ```sh
 git clone https://github.com/Ceeyu-iooi/Lingxi-Workspace.git
@@ -106,18 +71,20 @@ npm run build:web
 npm start
 ```
 
-打开 [127.0.0.1:8765](http://127.0.0.1:8765/)。Windows 构建完成后也可以双击 `start.bat`。网页默认仅本机访问；如需开放到局域网，在「数据与备份」配置地址与连接凭证，保存后重启后端。
+在浏览器打开 [127.0.0.1:8765](http://127.0.0.1:8765/)。Windows 构建后也可双击 [start.bat](start.bat)。默认仅本机可访问；要在局域网使用，在「数据与备份」配置地址和连接凭证，保存并重启后端。
 
 </details>
 
-## 架构与资料
+## 数据与设置
 
-[![React 网页与 Electron 桌面外壳共享 Node.js 后端，SQLite 保存在各自的本机 Profile。](docs/images/architecture.svg)](ARCHITECTURE.md)
+在「设置 → 外观」选择经典、新粗野主义、玻璃拟态或便当网格。界面风格与浅色、深色及跟随系统可独立切换。
 
-网页与桌面使用独立的本机 Profile。备份、恢复或迁移从「数据与备份」进入。完整备份可加密；凭据保存在服务端 Profile。AI 评估、优化和识别只在你触发时向已配置服务发送所需内容。
+桌面版和网页版各用独立的本机 Profile，不自动合并。备份、恢复或迁移请从「数据与备份」进入；完整备份可加密。凭据保存在服务端 Profile。只有主动使用 AI 评估、优化或识别时，才会把相应内容发给配置的服务。
 
-[架构与资料流](ARCHITECTURE.md) · [用量统计口径](TOKEN_ACCOUNTING.md) · [设计规范](DESIGN.md)
+[![应用架构：React 网页与 Electron 桌面外壳共享 Node.js 后端实现，SQLite 数据分别保存在各自的本机 Profile。](docs/images/architecture.svg)](ARCHITECTURE.md)
 
-## 反馈与许可
+[架构说明](ARCHITECTURE.md) · [用量统计口径](TOKEN_ACCOUNTING.md) · [界面设计](DESIGN.md)
 
-[提交反馈](https://github.com/Ceeyu-iooi/Lingxi-Workspace/issues) · [第三方组件与致谢](THIRD_PARTY_NOTICES.md) · [许可](LICENSE)
+## 参与与许可
+
+遇到问题或想提改进，请在[公开仓库提交反馈](https://github.com/Ceeyu-iooi/Lingxi-Workspace/issues)。原创内容采用 [CC BY-NC 4.0](LICENSE)；第三方组件及素材的来源和许可见[第三方声明与致谢](THIRD_PARTY_NOTICES.md)。
