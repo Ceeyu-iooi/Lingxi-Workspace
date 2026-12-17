@@ -102,6 +102,8 @@
   },
   "refinements": {
     "themePresets": 6,
+    "interfaceStyles": ["classic", "brutalist", "glass", "bento"],
+    "styleScope": "profile-owned material, separate from colour presets and semantic data; previews never persist a material",
     "carouselSchemes": [
       "rail"
     ],

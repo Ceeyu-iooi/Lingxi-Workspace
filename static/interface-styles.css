@@ -1,0 +1,113 @@
+/* Opt-in materials. The existing six colour palettes, charts and semantic
+   status colours are not overridden. No body selector matches classic. */
+:root[data-interface-style="brutalist"][data-theme] {
+  --mat-stroke: color-mix(in srgb, var(--ds-ink) 85%, var(--ds-line));
+  --mat-paper: color-mix(in srgb, var(--ds-canvas) 96%, #af9752);
+  --radius-control: 5px; --radius-card: 6px; --radius-popover: 8px;
+  --elevation-card: 3px 3px 0 var(--mat-stroke);
+  --elevation-card-hover: 4px 4px 0 var(--mat-stroke);
+  --elevation-rail: 2px 2px 0 var(--mat-stroke);
+}
+:root[data-interface-style="glass"][data-theme] {
+  --mat-mist: color-mix(in srgb, var(--ds-surface) 88%, transparent);
+  --mat-glint: color-mix(in srgb, white 60%, transparent);
+  --mat-stroke: color-mix(in srgb, var(--ds-ink) 18%, var(--ds-surface));
+  --radius-card: 16px; --radius-popover: 14px;
+  --elevation-card: inset 0 1px 0 var(--mat-glint), 0 7px 22px -13px rgb(22 44 85 / .33);
+  --elevation-card-hover: inset 0 1px 0 var(--mat-glint), 0 13px 27px -12px rgb(22 44 85 / .4);
+}
+:root[data-interface-style="glass"][data-theme="dark"] {
+  --mat-mist: color-mix(in srgb, var(--ds-surface) 92%, transparent);
+  --mat-glint: rgb(255 255 255 / .09);
+}
+:root[data-interface-style="bento"][data-theme] {
+  --radius-card: 19px; --radius-control: 10px;
+  --mat-stroke: color-mix(in srgb, var(--ds-ink) 15%, var(--ds-surface));
+  --elevation-card: 0 2px 5px -3px rgb(16 34 48 / .2);
+}
+:root[data-interface-style="brutalist"] .layout > .main-shell > #main {
+  background: var(--mat-paper) !important;
+}
+:root[data-interface-style="glass"] .layout > .main-shell > #main {
+  background: radial-gradient(ellipse at 10% 0%, color-mix(in srgb,var(--accent) 13%,transparent), transparent 53%),
+    radial-gradient(ellipse at 100% 48%,color-mix(in srgb,var(--ds-success) 9%,transparent),transparent 55%),
+    var(--ds-canvas) !important;
+}
+:root[data-interface-style="bento"] .layout > .main-shell > #main {
+  background: color-mix(in srgb, var(--ds-canvas) 80%, var(--ds-line)) !important;
+}
+/* Semantic surfaces only: no boxed table rows, individual chart marks,
+   blanket transforms, blur filters on hundreds of rows, or navigation reorder. */
+:root[data-interface-style] :is(.layout,.settings-page,.settings-dialog)
+  :is(.ob-module,.ob-focus,.ob-insights > section,.ob-index,.card,.ob-panel,.sum-card,
+      .usage-table-panel,.usage-summary,.usage-lifetime,.skm-card,.skm-ws-card,
+      .skm-prompt-reader,.skm-panel,.wb-library-card,.hot-card,.appearance-mode-card) {
+  border-color: var(--mat-stroke);
+  border-radius: var(--radius-card);
+  box-shadow: var(--elevation-card);
+}
+:root[data-interface-style="brutalist"] :is(.layout,.settings-page)
+  :is(.ob-module,.ob-focus,.ob-insights > section,.ob-index,.card,.usage-table-panel,
+      .skm-card,.skm-ws-card,.wb-library-card,.hot-card,.appearance-mode-card) {
+  border: 2px solid var(--mat-stroke);
+}
+:root[data-interface-style="brutalist"] .layout :is(.ob-card-heading h3,.section-title,.skm-card-title) {
+  font-weight: 700;
+}
+:root[data-interface-style="glass"] .layout :is(.ob-module,.ob-focus,.ob-insights > section,.card,
+  .usage-table-panel,.skm-card,.skm-ws-card,.skm-prompt-reader,.wb-library-card,.hot-card) {
+  background: var(--mat-mist);
+}
+:root[data-interface-style="glass"] .layout .lingxi-module-bar {
+  background: var(--mat-mist) !important;
+  backdrop-filter: blur(9px);
+}
+:root[data-interface-style="bento"] .layout :is(.ob-module,.ob-focus,.skm-card,.skm-panel,.skm-ws-card,.card,.hot-card) {
+  background: var(--ds-surface);
+}
+:root[data-interface-style="bento"] .layout .ob-index {
+  background: color-mix(in srgb,var(--tone,var(--accent)) 9%,var(--ds-surface));
+}
+@container agenda (min-width: 900px) {
+  :root[data-interface-style="bento"] .ob-indices {
+    grid-template-columns: minmax(0,1.35fr) repeat(3,minmax(0,1fr));
+  }
+  :root[data-interface-style="bento"] .ob-report-summary {
+    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+  }
+}
+@media (hover:hover) {
+  :root[data-interface-style] .layout :is(a.ob-index,.skm-card,.wb-library-card,a.skm-ws-card):hover {
+    box-shadow: var(--elevation-card-hover);
+  }
+}
+:root[data-interface-style] :is(.layout,.settings-dialog) :is(a,button,input,select,textarea,[tabindex="0"]):focus-visible {
+  outline: 2px solid var(--field-focus,var(--accent-text));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-interface-style="glass"][data-theme] { --mat-mist: var(--ds-surface); }
+  :root[data-interface-style="glass"] .layout > .main-shell > #main { background: var(--ds-canvas) !important; }
+  :root[data-interface-style="glass"] .layout .lingxi-module-bar { backdrop-filter: none; }
+}
+@media (forced-colors: active) {
+  :root[data-interface-style][data-theme] { --mat-stroke: CanvasText; --elevation-card: none; --elevation-card-hover: none; }
+  :root[data-interface-style] .layout > .main-shell > #main,
+  :root[data-interface-style] .layout .lingxi-module-bar { background: Canvas !important; backdrop-filter: none; }
+  :root[data-interface-style] :is(.layout,.settings-dialog) :focus-visible { outline-color: Highlight; }
+}
+/* Four self-contained specimens on the shared light/dark design reference. */
+.material-gallery { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;margin-block:20px 4px; }
+.material-study { min-width:0;margin:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface); }
+.material-study-board { min-height:66px;padding:8px;background:var(--surface-soft);border-radius:6px;display:grid;grid-template-columns:1.4fr 1fr;gap:5px; }
+.material-study-board :is(div,b) { min-width:0;display:flex;align-items:flex-end;gap:3px;padding:5px;background:var(--surface);border:1px solid var(--line);border-radius:4px; }
+.material-study-board div { grid-row:span 2; }
+.material-study-board i { width:18%;height:32%;background:var(--accent);border-radius:2px; }
+.material-study-board i:nth-child(2) { height:60%; }.material-study-board i:nth-child(3) { height:47%; }
+.material-study figcaption { display:grid;gap:3px;margin-top:9px;color:var(--ink); }
+.material-study figcaption span { color:var(--ink-2);font-size:var(--text-caption); }
+.material-study[data-material-sample="brutalist"] .material-study-board :is(div,b) { border:2px solid var(--ink);border-radius:2px;box-shadow:2px 2px 0 var(--ink); }
+.material-study[data-material-sample="glass"] .material-study-board { background:linear-gradient(120deg,var(--accent-soft),var(--success-soft)); }
+.material-study[data-material-sample="glass"] .material-study-board :is(div,b) { background:color-mix(in srgb,var(--surface) 72%,transparent);box-shadow:inset 0 1px 0 rgb(255 255 255 / .4); }
+.material-study[data-material-sample="bento"] .material-study-board :is(div,b) { border:0;border-radius:8px;background:var(--accent-soft); }
+.material-study[data-material-sample="bento"] .material-study-board b:last-child { background:var(--success-soft); }

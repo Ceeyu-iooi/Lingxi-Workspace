@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { normalizeAvatar } from "./avatar.ts";
+import {interfaceStyles, interfaceStyle} from '../shared/interface-styles.ts';
 import {extraAgentIds} from "../shared/local-agent-sources.ts";
 import {
   ProfileStore,
@@ -42,6 +43,7 @@ const ALLOWED = new Set([
   ...PATHS,
   "workspaceIgnore",
   "themePreset",
+  "interfaceStyle",
   "interfaceMode",
   "locale",
   "shortcuts",
@@ -125,7 +127,7 @@ export class Control {
   state() {
     const value = this.profile.read<JsonObject>("control", {});
     return {
-      config: { theme: "light", ...FEATURES, ...Object.fromEntries(Object.entries(value.config||{}).filter(([key])=>!['zcodeValuationEnabled','dshValuationEnabled'].includes(key))) } as JsonObject,
+      config: { theme: "light", ...FEATURES, ...Object.fromEntries(Object.entries(value.config||{}).filter(([key])=>!['zcodeValuationEnabled','dshValuationEnabled'].includes(key))), interfaceStyle: interfaceStyle(value.config?.interfaceStyle) } as JsonObject,
       providers: value.providers || [],
       resources: {},
       sessions: [],
@@ -208,6 +210,7 @@ export class Control {
         throw new Error("预算需为非负整数");
     for (const [key, values] of Object.entries({
       interfaceMode: ["coding", "office"],
+      interfaceStyle: interfaceStyles.map(option => option.id),
       locale: ["system", "zh-CN", "en-US"],
       theme: ["system", "light", "dark", "zai-light", "zai-dark"],
       themePreset: ["mist", "linen", "jade", "nocturne", "wisteria", "silver"],

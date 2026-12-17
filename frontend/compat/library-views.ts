@@ -423,6 +423,9 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       claude: { name:"Claude Code", note:"仅统计本机日志中的 Skill 工具请求，不代表执行成功。" },
     };
     const calls = { source:"codex", days:30, day:"", result:null, loading:false, error:"", ticket:0 };
+    const shareFormat = new Intl.NumberFormat("zh-CN",{style:"percent",maximumFractionDigits:1});
+    const shareOf = (count,total) => Number.isFinite(total) && total>0 && Number.isFinite(count) && count>=0 && count<=total ? count/total : null;
+    const shareLabel = ratio => ratio==null ? "未知" : ratio>0 && ratio<0.001 ? "<0.1%" : shareFormat.format(ratio);
     function callView() {
       const value = calls.result;
       const scope=callSources[calls.source];
@@ -464,12 +467,18 @@ import { skillCategories } from "../../src/shared/skill-presentation";
         </div>
         <div class="skm-call-grid"><section>
           <header><h3>调用日历</h3><button type="button" class="skm-link" data-act="calls-clear" ${value.focus?'':'hidden'}>查看整个时段</button></header>
-          <div class="lx-heat-grid" data-call-grid style="--columns:${width}" role="group" aria-label="调用日历，用方向键浏览，按回车查看当天排行">${calendar}</div>
+          <div class="skm-call-calendar" data-period="${value.days}"><div class="lx-heat-grid" data-call-grid style="--columns:${width}" role="group" aria-label="调用日历，用方向键浏览，按回车查看当天排行">${calendar}</div></div>
           <div class="lx-heat-caption"><span data-day-label aria-live="polite">选一天查看技能排行</span><span class="lx-scale">少 <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> 多</span></div>
           <p class="skm-inline-note">虚线表示没有可核验的记录；上海时间。</p>
         </section>
         <section><header><h3>技能排行</h3><span>${value.focus||"近 "+value.days+" 天"}</span></header>
-          <ol>${value.ranked.map(row=>`<li><span class="skm-rank-name">${esc(row.skill)}</span><b>${nf(row.calls)} 次</b>${segmentedBar(row.calls/value.total)}</li>`).join("")}</ol>
+          <ol>${value.ranked.map((row,i)=>{
+            const ratio = shareOf(row.calls,value.total);
+            return `<li><details class="skm-call-rank"><summary data-skill-rank="${i}">
+              <span class="skm-rank-name">${esc(row.skill)}</span><b>${nf(row.calls)} 次</b>
+              ${ratio==null?'':segmentedBar(ratio)}
+            </summary><div class="skm-rank-facts"><span>${esc(scope.name)} · ${esc(summary)}</span><span>已记录调用占比 <strong>${esc(shareLabel(ratio))}</strong></span></div></details></li>`;
+          }).join("")}</ol>
           ${!value.ranked.length?`<p class="skm-inline-note" role="status">${value.total===0?"这段记录里没有技能调用。":!value.enabled?"请在用量采集中启用 "+(calls.source==="claude"?"Claude Code":"Codex")+"。":"所选日期暂无可核验的调用记录。"}</p>`:""}
         </section></div>
         <p class="skm-inline-note" role="note">仅在本机汇总，不上传。普通文件读取、部署和对话提及不计入调用。</p>
@@ -659,12 +668,71 @@ import { skillCategories } from "../../src/shared/skill-presentation";
       }
     }
 
+    function bindCallInspection(host) {
+      const matrix=q("[data-call-grid]",host), chart=q(".skm-call-grid",host);
+      if (!matrix || !chart) return;
+      inspectMatrix(matrix,button=>q("[data-day-label]",host).textContent=button.getAttribute("aria-label"),7);
+      const result=calls.result, scope=callSources[calls.source].name;
+      const selector="[data-cell],summary[data-skill-rank]";
+      let active=null, pointer=null, keyboard=null;
+      const kit=window.usageCharts;
+      if (!kit) return;
+      const tip=kit.tooltip(chart,()=>{pointer=keyboard=null;hide();});
+      const pick=target=>target instanceof Element ? target.closest(selector) : null;
+      function hide() {
+        if(active) active.removeAttribute("aria-describedby");
+        active=null;
+        tip?.hide();
+      }
+      function show(target) {
+        if (!target || !chart.contains(target) || !tip) { hide(); return; }
+        if (target===active) return;
+        hide();
+        active=target;
+        const row=result.ranked[Number(target.dataset.skillRank)];
+        const content=target.hasAttribute("data-cell")
+          ? {primary:scope, date:target.getAttribute("aria-label")}
+          : {primary:row.skill,date:result.focus||result.start+" 至 "+result.end,rows:[
+              {label:scope+" 调用",value:nf(row.calls)+" 次"},
+              {label:"已记录调用占比",value:shareLabel(shareOf(row.calls,result.total))}
+            ]};
+        const rect=target.getBoundingClientRect();
+        tip.show(content, rect.right, rect.top + Math.min(12,rect.height/2));
+        target.setAttribute("aria-describedby",tip.id);
+      }
+      chart.addEventListener("pointerover",ev=>{
+        if (ev.pointerType==="touch") return;
+        const point=pick(ev.target); if (point===pointer) return;
+        pointer=point; show(pointer||keyboard);
+      });
+      chart.addEventListener("pointerleave",()=>{pointer=null;show(keyboard);});
+      chart.addEventListener("focusin",ev=>{keyboard=pick(ev.target);show(keyboard);});
+      chart.addEventListener("focusout",ev=>{keyboard=pick(ev.relatedTarget);show(keyboard||pointer);});
+      // Native disclosure supports mouse, touch, Enter and Space without any query.
+      chart.addEventListener("click",ev=>{if(pick(ev.target)?.matches("summary")) hide();});
+      function dismissOnEscape(ev) {
+        if(ev.key!=="Escape") return;
+        const details=chart.contains(ev.target) ? pick(ev.target)?.closest("details") : null;
+        if (!active && !details?.open) return;
+        if(details) details.open=false;
+        hide();
+      }
+      // Hover can be active while keyboard focus is elsewhere.
+      document.addEventListener("keydown",dismissOnEscape);
+      const reposition=()=>{const previous=active;if(previous){hide();show(previous);}};
+      window.addEventListener("resize",reposition);
+      chart.addEventListener("scroll",reposition,true);
+      kit.track(chart,()=>{
+        document.removeEventListener("keydown",dismissOnEscape);
+        window.removeEventListener("resize",reposition);
+      });
+    }
+
     function paintPage() {
       const host = q("[data-skm-page]", root);
       if (!host) return;
       host.innerHTML = pageHTML();
-      const matrix=q("[data-call-grid]",host);
-      if (matrix) inspectMatrix(matrix,button=>q("[data-day-label]",host).textContent=button.getAttribute("aria-label"),7);
+      bindCallInspection(host);
       const active = q("[data-skm-topbar] [aria-selected=true]", root);
       if (active && !active.contains(document.activeElement)) {
         // 仅在导航后把焦点交给页面标题，避免打断正在输入的搜索框。

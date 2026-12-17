@@ -2,13 +2,14 @@
 // Compatibility controller: retain the validated interactions during the React migration.
 /* Apply the saved appearance before styles paint, including on the login screen. */
 import {themePresets,presetPalette} from '../../src/shared/theme-presets';
+import {interfaceStyles, interfaceStyle} from '../../src/shared/interface-styles';
 import {accentColors} from '../../src/shared/accent-colors';
 (() => {
   const media = window.matchMedia("(prefers-color-scheme: dark)");
   let preference = "zai-light",
     theme = "light",
     transition = null;
-  let preset='mist',accent='preset',lastDetails={};
+  let preset='mist',accent='preset',material='classic',lastDetails={};
   try{preset=localStorage.getItem('wb-theme-preset')||'mist';}catch{}
   const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('lingxi-appearance'):null;
   let receiving=false;
@@ -16,6 +17,9 @@ import {accentColors} from '../../src/shared/accent-colors';
   function palette(){
     const p=presetPalette(preset,theme),root=document.documentElement;
     root.dataset.themePreset=preset;
+    // Classic deliberately matches no material rules, including for legacy profiles.
+    if(material==='classic') delete root.dataset.interfaceStyle;
+    else root.dataset.interfaceStyle=material;
     root.dataset.accent=theme==='dark'?'preset':accent;
     const chosen=theme==='dark'?p.accent:({blue:'#3976f6',violet:'#8157ad',teal:'#397666',orange:'#b36632'}[accent]||p.accent);
     ['--canvas','--bg','--color-background','--color-surface','--lingxi-body','--surface','--surface-2','--lingxi-shell','--ink','--color-text','--ink-2','--muted','--line','--accent-soft'].forEach(key=>root.style.removeProperty(key));
@@ -23,7 +27,7 @@ import {accentColors} from '../../src/shared/accent-colors';
     const properties={'--lingxi-sidebar':p.sidebar,'--lingxi-shell':p.sidebar,'--shell-edge':p.sidebar,'--accent':colors.strong,'--primary':colors.strong,'--accent-soft':colors.soft,'--accent-text':colors.text,'--accent-foreground':colors.foreground,'--color-accent':colors.soft,'--independent-accent-soft':independent.soft,'--independent-accent-text':independent.text,'--independent-accent-foreground':independent.foreground};
     Object.entries(properties).forEach(([key,value])=>root.style.setProperty(key,value));
   }
-  function publish(saved=false){if(!receiving)channel?.postMessage({profileId:window.workbenchRuntime?.profileId,value:{...lastDetails,theme:preference,themePreset:preset,accent},saved});}
+  function publish(saved=false){if(!receiving)channel?.postMessage({profileId:window.workbenchRuntime?.profileId,value:{...lastDetails,theme:preference,themePreset:preset,accent,interfaceStyle:material},saved});}
   try {
     const saved =
       localStorage.getItem("zcode-theme") || localStorage.getItem("wb-theme");
@@ -132,6 +136,8 @@ import {accentColors} from '../../src/shared/accent-colors';
   window.workbenchAppearance = {
     get preset(){return preset;},
     presets:themePresets,
+    styles:interfaceStyles,
+    get style(){return material;},
     previewPreset(value,origin){if(!themePresets.some(p=>p.id===value))return;preset=value;accent='preset';apply(preference,origin);},
     get theme() {
       return preference;
@@ -188,6 +194,7 @@ import {accentColors} from '../../src/shared/accent-colors';
       lastDetails={...lastDetails,...value};
       value=lastDetails;
       if(value.themePreset&&themePresets.some(p=>p.id===value.themePreset))preset=value.themePreset;
+      if ('interfaceStyle' in value) material=interfaceStyle(value.interfaceStyle);
       accent=value.accent||'preset';
       document.documentElement.dataset.motion = value.reduceMotion
         ? "reduced"

@@ -27,7 +27,7 @@
     dialog.id = "command-dialog";
     dialog.setAttribute("aria-label", "搜索与跳转");
     dialog.innerHTML =
-      '<input id="command-input" type="search" autocomplete="off" placeholder="搜索页面、项目或待办" aria-label="搜索页面、项目或待办"><div class="command-results" id="command-results" role="listbox" aria-label="搜索结果"></div><div class="command-footer"><span>↑ ↓ 选择 · Enter 打开</span><span>Esc 关闭</span></div>';
+      '<input id="command-input" type="search" autocomplete="off" placeholder="搜索页面、项目或待办" aria-label="搜索页面、项目或待办"><div class="command-results" id="command-results" role="listbox" aria-label="搜索结果"></div><div class="empty" role="status" hidden></div><div class="command-footer"><span>↑ ↓ 选择 · Enter 打开</span><span>Esc 关闭</span></div>';
     document.body.appendChild(dialog);
     const input = dialog.querySelector("input"),
       list = dialog.querySelector(".command-results");
@@ -49,12 +49,15 @@
       });
     };
     const highlight = () => {
-      [...list.children].forEach((el, i) => {
+      const options = list.querySelectorAll('[role="option"]');
+      options.forEach((el, i) => {
         el.setAttribute("aria-selected", String(i === selected));
         el.id = "command-option-" + i;
       });
-      input.setAttribute("aria-activedescendant", "command-option-" + selected);
-      list.children[selected]?.scrollIntoView({ block: "nearest" });
+      const active = options[selected];
+      if (!active) { input.removeAttribute("aria-activedescendant"); return; }
+      input.setAttribute("aria-activedescendant", active.id);
+      active.scrollIntoView({ block: "nearest" });
     };
     const draw = () => {
       const query = input.value.trim().toLocaleLowerCase();
@@ -88,6 +91,7 @@
         const button = document.createElement("button");
         button.type = "button";
         button.className = "command-result";
+        button.tabIndex = -1;
         button.setAttribute("role", "option");
         const label = document.createElement("span");
         label.textContent = item.title;
@@ -97,21 +101,19 @@
         button.onclick = () => choose(i);
         list.append(button);
       });
-      if (!matches.length) {
-        const empty = document.createElement("div");
-        empty.className = "empty";
-        empty.textContent = "没有匹配结果，试试其他关键词";
-        list.append(empty);
-        input.removeAttribute("aria-activedescendant");
-      } else highlight();
+      const empty = dialog.querySelector('[role="status"]');
+      empty.hidden = matches.length > 0;
+      empty.textContent = matches.length ? "" : "没有匹配结果，试试其他关键词";
+      highlight();
     };
     input.setAttribute("role", "combobox");
     input.setAttribute("aria-controls", "command-results");
     input.setAttribute("aria-autocomplete", "list");
-    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-expanded", "false");
     const open = () => {
       if (!snapshot.user || dialog.open) return;
       returnFocus = document.activeElement;
+      input.setAttribute("aria-expanded", "true");
       dialog.showModal();
       input.value = "";
       draw();
@@ -122,11 +124,15 @@
     mobileTrigger.className = "mobile-command-trigger";
     mobileTrigger.textContent = "⌕";
     mobileTrigger.setAttribute("aria-label", "搜索与跳转");
+    mobileTrigger.setAttribute("aria-controls", dialog.id);
+    mobileTrigger.setAttribute("aria-haspopup", "dialog");
+    mobileTrigger.disabled = !snapshot.user;
     mobileTrigger.onclick = open;
     document.querySelector(".shell-heading").prepend(mobileTrigger);
     window.WorkbenchCommands={open};
     input.oninput = draw;
     input.onkeydown = (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "Escape") {
         e.preventDefault();
         dialog.close();
@@ -146,6 +152,7 @@
       }
     };
     dialog.addEventListener("close", () => {
+      input.setAttribute("aria-expanded", "false");
       if (returnFocus?.isConnected) returnFocus.focus();
     });
     dialog.onclick = (e) => {
@@ -162,7 +169,7 @@
     };
     window.addEventListener("workbench:state", (e) => {
       snapshot = e.detail;
-      trigger.disabled = !snapshot.user;
+      trigger.disabled = mobileTrigger.disabled = !snapshot.user;
       if (!snapshot.user && dialog.open) dialog.close();
     });
     window.addEventListener("workbench:preferences", (e) => {

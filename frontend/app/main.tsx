@@ -119,12 +119,12 @@ function Menus() {
     event.currentTarget.closest("details")?.removeAttribute("open");
   };
   return (
-    <div className="workbench-menubar">
+    <div className="workbench-menubar" role="group" aria-label="工作台菜单">
       <details name="lingxi-title-menu" className="workbench-menu-compact">
         <summary aria-label="应用菜单">菜单</summary>
         <div className="workbench-menu">
           <strong>文件</strong><a href="#/prompts">提示词库</a><a href="#/settings/data">数据与备份</a>
-          <strong>编辑</strong><button onClick={(e)=>action('search',e)}>搜索与跳转</button>
+          <strong>编辑</strong><button aria-haspopup="dialog" aria-controls="command-dialog" onClick={(e)=>action('search',e)}>搜索与跳转</button>
           <strong>视图</strong><button onClick={(e)=>action('sidebar',e)}>收起 / 展开侧边栏</button><button onClick={(e)=>action('theme',e)}>切换主题</button><button onClick={(e)=>action('zoom-reset',e)}>实际大小</button>
           <strong>帮助</strong><a href="#/settings/shortcuts">快捷键</a><button type="button" data-resource-manager>资源管理器</button><a href="preview.html">设计预览</a><a href="git-timeline.html">Git 时间轴</a>
         </div>
@@ -139,7 +139,7 @@ function Menus() {
       <details name="lingxi-title-menu">
         <summary>编辑</summary>
         <div className="workbench-menu">
-          <button data-menu="search" onClick={(e) => action("search", e)}>
+          <button aria-haspopup="dialog" aria-controls="command-dialog" data-menu="search" onClick={(e) => action("search", e)}>
             搜索与跳转
           </button>
           <a href="#/skills">本地技能</a>
@@ -210,6 +210,7 @@ function App() {
         <div className="shell-heading">
           <button
             id="sidebar-toggle"
+            aria-controls="nav"
             type="button"
             aria-label="收起侧边栏"
             aria-expanded="true"
@@ -243,6 +244,7 @@ function App() {
         <button
           className="brand workbench-brand"
           id="workbench-brand"
+          aria-controls="nav"
           type="button"
           aria-label="灵犀工作坊，收起侧边栏"
           aria-expanded="true"
@@ -268,7 +270,7 @@ function App() {
         <div className="hello" id="side-hello">
           专注今天
         </div>
-        <nav id="nav">
+        <nav id="nav" aria-label="主导航">
           {routes.map(([view, label, icon]) => (
             <a
               id={
@@ -278,6 +280,8 @@ function App() {
               }
               href={"#/" + view}
               data-view={view}
+              aria-label={label}
+              aria-current={route === view ? "page" : undefined}
               className={"nav-item" + (route === view ? " on active" : "")}
               key={view}
             >
@@ -297,7 +301,7 @@ function App() {
         </div>
       </aside>
       <div className="main-shell">
-        <main id="main">
+        <main id="main" tabIndex={-1} aria-label={routes.find(([view]) => view === route)?.[1] ?? (route === "settings" ? "设置" : "工作台")}>
           <PageView ready={ready} />
         </main>
       </div>

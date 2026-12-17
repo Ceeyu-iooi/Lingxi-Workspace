@@ -3,28 +3,45 @@
 (() => {
   let popup = null,
     owner = null, releaseOverlay = null;
+  let nextId = 0;
+  const caption = (select) => {
+    const refs = (select.getAttribute("aria-labelledby") || "").trim().split(/\s+/);
+    const named = refs.map(id => id && document.getElementById(id)?.textContent?.trim()).filter(Boolean).join(" ");
+    if (named || select.getAttribute("aria-label")) return named || select.getAttribute("aria-label");
+    // A wrapping label can also contain the select, its generated trigger and all options.
+    // Only its own text belongs in the control's name.
+    return [...select.labels || []].map(label => {
+      const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+      const parts = [];
+      while (walker.nextNode()) {
+        const text = walker.currentNode;
+        if (!text.parentElement?.closest("select,button,[aria-hidden=true]")) parts.push(text.textContent);
+      }
+      return parts.join(" ").trim().replace(/\s+/g, " ");
+    }).filter(Boolean).join(" ");
+  };
   const updateButton = (select, button) => {
     let label = button.querySelector(".wb-select-label");
     if (!label) {
       button.innerHTML =
         '<span class="wb-select-label"></span><svg class="wb-select-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       label = button.firstElementChild;
+      label.id = "wb-select-value-" + (++nextId);
     }
     const text = select.selectedOptions[0]?.textContent || "请选择";
     if (label.textContent !== text) label.textContent = text;
     if (button.disabled !== select.disabled) button.disabled = select.disabled;
-    button.setAttribute(
-      "aria-label",
-      select.getAttribute("aria-label") ||
-        select.closest("label")?.childNodes[0]?.textContent?.trim() ||
-        text,
-    );
+    const name = caption(select);
+    button.setAttribute("aria-label", name || text);
+    if (name && name !== text) button.setAttribute("aria-describedby", label.id);
+    else button.removeAttribute("aria-describedby");
   };
   const close = (focus) => {
     releaseOverlay?.();releaseOverlay=null;popup?.remove();
     popup = null;
     if (owner) {
       owner.setAttribute("aria-expanded", "false");
+      owner.removeAttribute("aria-controls");
       if (focus) owner.focus();
     }
     owner = null;
@@ -48,7 +65,13 @@
     button.setAttribute("aria-haspopup", "listbox");
     button.setAttribute("aria-expanded", "false");
     wrapper.append(button);
+    // Keep the form control as the source of truth; only its usable replacement is exposed.
     select.tabIndex = -1;
+    const forwardFocus = () => button.focus({ preventScroll: true });
+    select.addEventListener("focus", forwardFocus);
+    if (document.activeElement === select) forwardFocus();
+    select.setAttribute("aria-hidden", "true");
+    const popupId = "wb-select-list-" + (++nextId);
     const paint = () => updateButton(select, button);
     paint();
     select.addEventListener("change", paint);
@@ -60,12 +83,15 @@
       owner = button;
       button.setAttribute("aria-expanded", "true");
       popup = document.createElement("div");
+      popup.id = popupId;
+      button.setAttribute("aria-controls", popupId);
       popup.className = "wb-select-popover";
       popup.setAttribute("role", "listbox");
       popup.setAttribute("aria-label", button.getAttribute("aria-label"));
       [...select.options].forEach((option, index) => {
         const item = document.createElement("button");
         item.type = "button";
+        item.tabIndex = -1;
         item.textContent = option.textContent;
         item.disabled = option.disabled || option.parentElement.disabled;
         item.setAttribute("role", "option");
@@ -87,7 +113,10 @@
           i = items.indexOf(document.activeElement);
         if (e.key === "Escape") {
           e.preventDefault();
+          e.stopPropagation();
           close(true);
+        } else if (e.key === "Tab") {
+          close(true); // Native Tab continues from the trigger, not the end of the portal.
         } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
           e.preventDefault();
           items[
@@ -100,6 +129,12 @@
           ]?.focus();
         }
       };
+    };
+    button.onkeydown = (e) => {
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        if (owner !== button) button.click();
+      }
     };
   }
   const scan = () => {
