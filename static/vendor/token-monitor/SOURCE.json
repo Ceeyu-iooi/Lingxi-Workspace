@@ -4,6 +4,7 @@
   "path": "src/electron/renderer/dashboard/activitySkyline3d.js",
   "license": "MIT",
   "adaptations": [
-    "Lingxi semantic palette, unknown-cell hatch"
+    "Lingxi semantic palette, unknown-cell hatch",
+    "Date-keyed orthographic heatmap to perspective skyline transition, interruptible camera and accessible motion preference"
   ]
 }

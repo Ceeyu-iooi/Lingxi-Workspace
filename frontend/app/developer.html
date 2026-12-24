@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>开发者中心 · 灵犀工作坊</title>
+    <link rel="stylesheet" href="/theme.css" />
+    <link rel="stylesheet" href="/design-tokens.css" />
+    <link rel="stylesheet" href="/shell/window-controls.css" />
+  </head>
+  <body class="dev-center">
+    <main id="developer">
+      <header class="dev-mast">
+        <a href="index.html" class="dev-brand"
+          ><img
+            src="/assets/lingxi-logo.svg"
+            width="32"
+            height="32"
+            alt=""
+          /><strong>灵犀工作坊</strong></a
+        ><a class="dev-back" href="index.html"
+          >返回工作台 <span aria-hidden="true">↗</span></a
+        >
+      </header>
+      <div class="dev-intro">
+        <div>
+          <p class="dev-eyebrow" lang="en">WORKBENCH / LAB</p>
+          <h1>开发者中心<span>.</span></h1>
+        </div>
+        <div class="dev-edition" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i>
+        </div>
+      </div>
+      <nav class="dev-nav" aria-label="开发者中心栏目"></nav>
+      <section id="dev-content" aria-live="off"></section>
+    </main>
+    <dialog id="dev-detail" aria-labelledby="dev-detail-title">
+      <div class="dev-dialog-top">
+        <p class="dev-eyebrow">RELEASE NOTES</p>
+        <button type="button" class="dev-close" aria-label="关闭">×</button>
+      </div>
+      <div id="dev-detail-body"></div>
+    </dialog>
+    <script type="module" src="/developer.ts"></script>
+    <script src="/shell/window-controls.js"></script>
+  </body>
+</html>

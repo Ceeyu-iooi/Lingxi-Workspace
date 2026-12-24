@@ -1,0 +1,31 @@
+html[data-lingxi-material="brutalist"] .toolbar,
+html[data-lingxi-material="brutalist"] .toolbar button,
+html[data-lingxi-material="brutalist"] .preset-menu {
+  border: 2px solid currentColor !important;
+  border-radius: 4px !important;
+  box-shadow: 3px 3px 0 color-mix(in srgb, currentColor 75%, transparent) !important;
+  background-image: none !important;
+}
+html[data-lingxi-material="glass"] .toolbar,
+html[data-lingxi-material="glass"] .preset-menu {
+  border-radius: 19px !important;
+  background: color-mix(
+    in srgb,
+    var(--bg, #efeff9) 80%,
+    transparent
+  ) !important;
+  box-shadow:
+    0 8px 30px #536f9b24,
+    inset 0 1px #ffffff70 !important;
+}
+@supports (backdrop-filter: blur(8px)) {
+  html[data-lingxi-material="glass"] .toolbar {
+    backdrop-filter: blur(9px);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  html[data-lingxi-material="glass"] .toolbar {
+    backdrop-filter: none;
+    background: Canvas !important;
+  }
+}

@@ -198,3 +198,7 @@ THE SOFTWARE.
 ## Token Monitor activity skyline
 
 The 3D activity renderer is adapted from [Javis603/token-monitor](https://github.com/Javis603/token-monitor), commit 077889572f738a7dedd26f0cc05165f7207e3952. Copyright (c) 2026 Javis. MIT license and source record are included in static/vendor/token-monitor.
+
+## Archify
+
+开发者中心的两个交互图表由 Archify 3.2.0 生成，包含其离线查看器。版权、许可证和第三方声明保存在 static/developer/licenses/（随网页源码和桌面安装包分发）。图内架构与工作流数据由本项目编写。

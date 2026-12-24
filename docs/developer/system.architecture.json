@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "灵犀工作坊 · 系统架构",
+    "locale": "zh-CN",
+    "output": "system.html",
+    "visual_preset": "signal-flow"
+  },
+  "components": [
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "网页工作台",
+      "sublabel": "React · TypeScript",
+      "pos": [
+        45,
+        200
+      ],
+      "size": [
+        170,
+        68
+      ]
+    },
+    {
+      "id": "desktop",
+      "type": "frontend",
+      "label": "桌面工作台",
+      "sublabel": "Electron · Chromium",
+      "pos": [
+        45,
+        378
+      ],
+      "size": [
+        170,
+        68
+      ]
+    },
+    {
+      "id": "http",
+      "type": "backend",
+      "label": "本机服务",
+      "sublabel": "Fastify · Node.js",
+      "pos": [
+        305,
+        290
+      ],
+      "size": [
+        170,
+        68
+      ]
+    },
+    {
+      "id": "collector",
+      "type": "backend",
+      "label": "采集与归并",
+      "sublabel": "增量读取 · 去重",
+      "pos": [
+        573,
+        80
+      ],
+      "size": [
+        170,
+        68
+      ]
+    },
+    {
+      "id": "domain",
+      "type": "backend",
+      "label": "业务与统计",
+      "sublabel": "检索 · 聚合 · 计价",
+      "pos": [
+        573,
+        290
+      ],
+      "size": [
+        170,
+        68
+      ]
+    },
+    {
+      "id": "storage",
+      "type": "database",
+      "label": "资料数据库",
+      "sublabel": "SQLite · 索引",
+      "pos": [
+        858,
+        290
+      ],
+      "size": [
+        170,
+        68
+      ]
+    },
+    {
+      "id": "archive",
+      "type": "database",
+      "label": "备份文件",
+      "sublabel": "按需导出 · 恢复",
+      "pos": [
+        858,
+        475
+      ],
+      "size": [
+        170,
+        68
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "web",
+      "to": "http",
+      "label": "HTTP"
+    },
+    {
+      "from": "desktop",
+      "to": "http",
+      "label": "回环请求"
+    },
+    {
+      "from": "http",
+      "to": "domain",
+      "label": "路由"
+    },
+    {
+      "from": "collector",
+      "to": "storage",
+      "label": "增量写入"
+    },
+    {
+      "from": "domain",
+      "to": "storage",
+      "label": "读写"
+    },
+    {
+      "from": "storage",
+      "to": "archive",
+      "label": "一致性备份",
+      "labelDy": 24
+    }
+  ]
+}

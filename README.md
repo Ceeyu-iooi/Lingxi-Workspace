@@ -28,6 +28,8 @@
 
 **统计口径**：启用相应的本机日志采集后，才统计 Codex 明确记录的技能加载和 Claude Code 的技能请求。共享技能是 Codex 加载记录的子集，不再累加。聊天提及和普通文件读取不计入；有记录不代表执行成功。
 
+**开发者中心**　帮助 → 开发者中心，可查设计规范、系统架构、Git 时间轴、版本流程与按标签归档的更新画册。
+
 ### 用量、排期与收支
 
 [![AI 用量趋势：同一时间范围内逐日对比 Token 消耗](docs/images/workbench/usage-trend.webp)](docs/images/workbench/usage-trend.webp)
