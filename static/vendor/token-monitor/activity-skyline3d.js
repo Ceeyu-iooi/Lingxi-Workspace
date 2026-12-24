@@ -694,6 +694,7 @@
         if (!nextDates.has(date)) towerStateByDate.delete(date);
       }
       activeTowers = nextList;
+      if (morph) morph.boxes=null;
       scene = null;
       lastPaintedTargets = [];
       clearHover();
@@ -827,11 +828,101 @@
       return scene;
     }
 
+    // Date-keyed projection transition. Flat DOM and 3D share one fixed viewport.
+    // viewFraction survives reversal; there is no cloned grid or second bitmap.
+    let viewFraction = 1;
+    let morph = null;
+    const smooth = t => t*t*(3-2*t);
+    function morphView(space, fresh, immediate, layout, onPose) {
+      if (destroyed) return;
+      const end = space ? 1 : 0;
+      if (fresh) viewFraction = 0;
+      velYaw = velPitch = 0;
+      if (dragMode) finishDrag();
+      clearHover();
+      if (immediate || reducedMotion || !activeTowers.length || Math.abs(viewFraction-end)<0.0001) {
+        morph = null; viewFraction = end;
+        if (space) { syncCanvasSize(); drawFrame(); }
+        onPose(space ? 'space' : 'plane');
+        return;
+      }
+      // Cache source geometry once. Reads are in one batch and never interleaved
+      // with writes. Geometry invalidates on stage/DPR or data changes.
+      morph = { start:viewFraction, end, elapsed:0, previous:null,
+        duration:Math.max(120,560*Math.abs(viewFraction-end)), layout, boxes:null, onPose };
+      lastPaintedTargets = [];
+      requestFrame();
+    }
+
+    function paintMorph(m, t) {
+      if (!m.boxes) {
+        const boxes = m.layout();
+        m.boxes = sceneForView().sorted.map(tower => {
+          const box=boxes.get(tower.date);
+          if (!box) return null;
+          const rgb=tower.targetRgb;
+          const material=CRYSTAL_LEVELS[tower.level] || CRYSTAL_LEVELS[1];
+          // Approximate each face's gradient midpoint during motion. Blend its
+          // opacity toward the full-resolution crystal so the landing does not flash.
+          const light=themeCache.isLight, pad=light?[100,115,135]:[255,255,255];
+          return {tower,box,cap:box.color||rgba(rgb),
+            capAlpha:tower.active?(material.topA+material.topB)/2:(light?.085:.045),
+            sideX:tower.active?rgba(scaleRgb(rgb,.75),(material.xA+material.xB)/2):rgba(pad,light?.028:.015),
+            sideZ:tower.active?rgba(scaleRgb(rgb,.91),(material.zA+material.zB)/2):rgba(pad,light?.045:.024)};
+
+        }).filter(Boolean);
+      }
+      // A short top-down landing segment precedes rotation. In reverse the
+      // camera looks perpendicular to the calendar before the last grid snap.
+      const angle = smooth(clamp((t-.10)/.90,0,1));
+      const lift = smooth(clamp((t-.16)/.84,0,1));
+      const cam = {...camera, yaw:normalizeYaw(camera.yaw)*angle,pitch:Math.PI/2+(camera.pitch-Math.PI/2)*angle};
+      const project = createProjection(width,height,weeks,cam), faces=visibleSideFaces(cam.yaw);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.clearRect(0,0,width,height);
+      const finish=smooth(clamp((t-.84)/.16,0,1)), sceneEnd=sceneForView(), palette=themeCache;
+      if(finish>0) {
+        ctx.globalAlpha=finish;
+        fillPoly(sceneEnd.topPts,palette.isLight?'rgba(18,24,38,.028)':'rgba(255,255,255,.022)',rgba(palette.lineRgb,.09));
+        ctx.globalAlpha=1;
+      }
+      const px = [0,0,0,0,0,0,0,0], py=px.slice();
+      const highX=[0,1,1,0], highZ=[0,0,1,1];
+      // Local grid points stay attached to the same date. The eased footprint
+      // interpolates from exact CSS boxes (including mobile scroll) to 3D.
+      function quad(a,b,c,d,color) {
+        ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(px[a],py[a]);ctx.lineTo(px[b],py[b]);
+        ctx.lineTo(px[c],py[c]);ctx.lineTo(px[d],py[d]);ctx.closePath();ctx.fill();
+      }
+      for (const {tower,box,cap,capAlpha,sideX,sideZ} of m.boxes) {
+        for (let i=0;i<4;i++) {
+          const x=tower.wx+(highX[i]?HALF_S:-HALF_S), z=tower.wz+(highZ[i]?HALF_S:-HALF_S);
+          const flatX=box.x+highX[i]*box.w, flatY=box.y+highZ[i]*box.h;
+          const base=project(x,0,z),roof=project(x,tower.currentH*lift,z);
+          px[i]=flatX+(base.x-flatX)*t;py[i]=flatY+(base.y-flatY)*t;
+          px[i+4]=flatX+(roof.x-flatX)*t;py[i+4]=flatY+(roof.y-flatY)*t;
+        }
+        if (lift>.01) {
+          if(faces.zFace==='+z') quad(7,6,2,3,sideZ);else quad(4,5,1,0,sideZ);
+          if(faces.xFace==='+x') quad(5,6,2,1,sideX);else quad(4,7,3,0,sideX);
+        }
+        ctx.globalAlpha=1+(capAlpha-1)*angle;
+        quad(4,5,6,7,cap);
+        ctx.globalAlpha=1;
+      }
+      if(finish>0) {
+        ctx.globalAlpha=finish;
+        drawAxes(sceneEnd,palette,null);
+        ctx.globalAlpha=1;
+      }
+    }
+
     function drawFrame() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
-      const { project, topPts, grid, origin, axes, ticks, months, faces, sorted } = sceneForView();
+      const frameScene=sceneForView();
+      const { project, topPts, grid, faces, sorted } = frameScene;
       const palette = themeCache;
       const hasHover = Boolean(hoveredDate && towerStateByDate.has(hoveredDate));
       const hoveredTower = hasHover ? towerStateByDate.get(hoveredDate) : null;
@@ -1025,6 +1116,10 @@
 
       lastPaintedTargets = paintedTargets;
 
+      drawAxes(frameScene,palette,hoveredTower);
+    }
+
+    function drawAxes({origin,axes,ticks,months},palette,hoveredTower) {
       // Three axes use the exact projection and camera used by the bars.
       const occupied = [];
       /** @param {string} text @param {number} x @param {number} y @param {CanvasTextAlign} [align] */
@@ -1074,6 +1169,22 @@
       frameId = 0;
       if (!visible() || !hostEl.clientWidth || !hostEl.clientHeight) return;
       const resized = syncCanvasSize();
+      if (morph) {
+        const m=morph;
+        if (resized) m.boxes=null;
+        if(m.previous!=null) m.elapsed+=Math.max(0,ts-m.previous);
+        m.previous=ts;
+        const time=clamp(m.elapsed/m.duration,0,1);
+        viewFraction=m.start+(m.end-m.start)*smooth(time);
+        if(time<1 && !reducedMotion) {
+          paintMorph(m,viewFraction);
+          if(!m.shown){m.shown=true;m.onPose('morph');}
+          requestFrame();return;
+        }
+        morph=null;viewFraction=m.end;
+        if(m.end===0){ m.onPose('plane');return; }
+        m.onPose('space');dirty=true;
+      }
       if (pendingHover) {
         const pointer = pendingHover;
         pendingHover = null;
@@ -1398,7 +1509,7 @@
       visibility?.disconnect();
       doc.removeEventListener('visibilitychange', updateVisibility);
       if (dragMode) finishDrag();
-      pendingHover = scene = null;
+      pendingHover = scene = morph = null;
       towerStateByDate.clear();
       activeTowers = lastPaintedTargets = monthLabels = [];
       canvas.width = canvas.height = 0;
@@ -1421,13 +1532,14 @@
 
     return {
       setData,
+      morphView,
       setPreset,
       zoomBy,
       resetCamera,
       refreshTheme,
       resize,
       destroy,
-      getState: () => ({ camera: { ...camera }, hoveredDate, colorMode, metric, weeks })
+      getState: () => ({ camera: { ...camera }, hoveredDate, colorMode, metric, weeks, viewFraction })
     };
   }
 

@@ -38,7 +38,7 @@ export type State = {
   origin?: {x:number;y:number};
   collapsed: boolean;
   visible: boolean;
-  appearance: { theme: string; preset: string };
+  appearance: { theme: string; preset: string; interfaceStyle?: "classic" | "brutalist" | "glass" | "bento" };
   material: string;
   helperError: string;
   revealTarget?: number;

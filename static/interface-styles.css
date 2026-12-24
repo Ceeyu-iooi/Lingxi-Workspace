@@ -1,101 +1,388 @@
-/* Opt-in materials. The existing six colour palettes, charts and semantic
-   status colours are not overridden. No body selector matches classic. */
-:root[data-interface-style="brutalist"][data-theme] {
-  --mat-stroke: color-mix(in srgb, var(--ds-ink) 85%, var(--ds-line));
-  --mat-paper: color-mix(in srgb, var(--ds-canvas) 96%, #af9752);
-  --radius-control: 5px; --radius-card: 6px; --radius-popover: 8px;
-  --elevation-card: 3px 3px 0 var(--mat-stroke);
-  --elevation-card-hover: 4px 4px 0 var(--mat-stroke);
-  --elevation-rail: 2px 2px 0 var(--mat-stroke);
-}
-:root[data-interface-style="glass"][data-theme] {
-  --mat-mist: color-mix(in srgb, var(--ds-surface) 88%, transparent);
-  --mat-glint: color-mix(in srgb, white 60%, transparent);
-  --mat-stroke: color-mix(in srgb, var(--ds-ink) 18%, var(--ds-surface));
-  --radius-card: 16px; --radius-popover: 14px;
-  --elevation-card: inset 0 1px 0 var(--mat-glint), 0 7px 22px -13px rgb(22 44 85 / .33);
-  --elevation-card-hover: inset 0 1px 0 var(--mat-glint), 0 13px 27px -12px rgb(22 44 85 / .4);
-}
-:root[data-interface-style="glass"][data-theme="dark"] {
-  --mat-mist: color-mix(in srgb, var(--ds-surface) 92%, transparent);
-  --mat-glint: rgb(255 255 255 / .09);
-}
+/* Material is optional and independent of a user's colour palette. Classic
+   has no data-interface-style attribute. The Bento skin is kept separate. */
 :root[data-interface-style="bento"][data-theme] {
-  --radius-card: 19px; --radius-control: 10px;
-  --mat-stroke: color-mix(in srgb, var(--ds-ink) 15%, var(--ds-surface));
-  --elevation-card: 0 2px 5px -3px rgb(16 34 48 / .2);
-}
-:root[data-interface-style="brutalist"] .layout > .main-shell > #main {
-  background: var(--mat-paper) !important;
-}
-:root[data-interface-style="glass"] .layout > .main-shell > #main {
-  background: radial-gradient(ellipse at 10% 0%, color-mix(in srgb,var(--accent) 13%,transparent), transparent 53%),
-    radial-gradient(ellipse at 100% 48%,color-mix(in srgb,var(--ds-success) 9%,transparent),transparent 55%),
-    var(--ds-canvas) !important;
+  --radius-card:19px;--radius-control:10px;
+  --mat-stroke:color-mix(in srgb,var(--ds-ink) 15%,var(--ds-surface));
+  --elevation-card:0 2px 5px -3px rgb(16 34 48 / .2);
 }
 :root[data-interface-style="bento"] .layout > .main-shell > #main {
-  background: color-mix(in srgb, var(--ds-canvas) 80%, var(--ds-line)) !important;
+  background:color-mix(in srgb,var(--ds-canvas) 80%,var(--ds-line))!important;
 }
-/* Semantic surfaces only: no boxed table rows, individual chart marks,
-   blanket transforms, blur filters on hundreds of rows, or navigation reorder. */
-:root[data-interface-style] :is(.layout,.settings-page,.settings-dialog)
-  :is(.ob-module,.ob-focus,.ob-insights > section,.ob-index,.card,.ob-panel,.sum-card,
-      .usage-table-panel,.usage-summary,.usage-lifetime,.skm-card,.skm-ws-card,
-      .skm-prompt-reader,.skm-panel,.wb-library-card,.hot-card,.appearance-mode-card) {
-  border-color: var(--mat-stroke);
-  border-radius: var(--radius-card);
-  box-shadow: var(--elevation-card);
+:root[data-interface-style="bento"] :is(.layout,.settings-page,.settings-dialog)
+ :is(.ob-module,.ob-focus,.ob-insights>section,.ob-index,.card,.ob-panel,.sum-card,
+ .usage-table-panel,.usage-summary,.usage-lifetime,.skm-card,.skm-ws-card,.skm-prompt-reader,
+ .skm-panel,.wb-library-card,.hot-card,.appearance-mode-card) {
+  border-color:var(--mat-stroke);border-radius:var(--radius-card);box-shadow:var(--elevation-card);
 }
-:root[data-interface-style="brutalist"] :is(.layout,.settings-page)
-  :is(.ob-module,.ob-focus,.ob-insights > section,.ob-index,.card,.usage-table-panel,
-      .skm-card,.skm-ws-card,.wb-library-card,.hot-card,.appearance-mode-card) {
-  border: 2px solid var(--mat-stroke);
+:root[data-interface-style="bento"] .layout :is(.ob-module,.ob-focus,.skm-card,.skm-panel,.skm-ws-card,.card,.hot-card){background:var(--ds-surface)}
+:root[data-interface-style="bento"] .layout .ob-index{background:color-mix(in srgb,var(--tone,var(--accent)) 9%,var(--ds-surface))}
+@container agenda (min-width:900px){
+  :root[data-interface-style="bento"] .ob-indices{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr))}
+  :root[data-interface-style="bento"] .ob-report-summary{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
 }
-:root[data-interface-style="brutalist"] .layout :is(.ob-card-heading h3,.section-title,.skm-card-title) {
-  font-weight: 700;
+@media(hover:hover){:root[data-interface-style="bento"] .layout :is(a.ob-index,.skm-card,.wb-library-card,a.skm-ws-card):hover{box-shadow:var(--elevation-card-hover)}}
+:root[data-interface-style="bento"] :is(.layout,.settings-dialog) :is(a,button,input,select,textarea,[tabindex="0"]):focus-visible{
+ outline:2px solid var(--field-focus,var(--accent-text));outline-offset:2px;
 }
-:root[data-interface-style="glass"] .layout :is(.ob-module,.ob-focus,.ob-insights > section,.card,
-  .usage-table-panel,.skm-card,.skm-ws-card,.skm-prompt-reader,.wb-library-card,.hot-card) {
-  background: var(--mat-mist);
+@media(forced-colors:active){
+ :root[data-interface-style="bento"][data-theme]{--mat-stroke:CanvasText;--elevation-card:none;--elevation-card-hover:none;}
+ :root[data-interface-style="bento"] .layout>.main-shell>#main,:root[data-interface-style="bento"] .layout .lingxi-module-bar{background:Canvas!important;backdrop-filter:none}
+ :root[data-interface-style="bento"] :is(.layout,.settings-dialog) :focus-visible{outline-color:Highlight}
 }
-:root[data-interface-style="glass"] .layout .lingxi-module-bar {
-  background: var(--mat-mist) !important;
-  backdrop-filter: blur(9px);
+
+/* Global material surfaces. These roles are intentionally scoped to the two
+   opt-in skins, including body-level portals and independent HTML documents.
+   Mark a new ordinary panel data-material-surface="card"; data ink, chart
+   fills, accessibility state and preset accents remain owned by the component. */
+:root[data-interface-style="brutalist"] {
+  --mx-stroke: color-mix(in srgb,var(--ds-ink) 86%,var(--ds-canvas));
+  --mx-line: color-mix(in srgb,var(--ds-ink) 35%,var(--ds-surface));
+  --mx-rock: color-mix(in srgb,var(--ds-ink) 90%,var(--ds-canvas));
+  --mx-paper: color-mix(in srgb,var(--ds-canvas) 93%,#e4bf67);
+  --mx-panel: var(--ds-surface); --mx-chrome: var(--mx-paper);
+  --mx-panel-border: 2px solid var(--mx-stroke); --mx-control-border: 1.5px solid var(--mx-stroke);
+  --mx-r: 5px; --mx-control-r: 4px;
+  --mx-lift: 3px 3px 0 var(--mx-rock); --mx-press: 2px 2px 0 var(--mx-rock);
+  --mx-topline: var(--mx-panel-border); --mx-glass: none;
+  --mx-pop: var(--ds-surface); --mx-pop-shadow: 5px 5px 0 var(--mx-rock);
+  --mx-selected: var(--ds-ink); --mx-selected-text: var(--ds-canvas);
+  --mx-readout: color-mix(in srgb,var(--accent) 10%,var(--ds-surface));
+  --mx-hover: color-mix(in srgb,var(--accent) 11%,var(--ds-surface));
 }
-:root[data-interface-style="bento"] .layout :is(.ob-module,.ob-focus,.skm-card,.skm-panel,.skm-ws-card,.card,.hot-card) {
-  background: var(--ds-surface);
+:root[data-interface-style="brutalist"][data-theme="dark"] {
+  --mx-rock: #080b10;
+  --mx-stroke: color-mix(in srgb,var(--ds-ink) 70%,var(--ds-surface));
+  --mx-paper: color-mix(in srgb,var(--ds-canvas) 96%,#b79857);
 }
-:root[data-interface-style="bento"] .layout .ob-index {
-  background: color-mix(in srgb,var(--tone,var(--accent)) 9%,var(--ds-surface));
+:root[data-interface-style="glass"] {
+  --mx-stroke: color-mix(in srgb,var(--ds-ink) 19%,var(--ds-surface));
+  --mx-line: color-mix(in srgb,var(--ds-ink) 15%,var(--ds-surface));
+  --mx-paper: var(--ds-canvas);
+  --mx-panel: color-mix(in srgb,var(--ds-surface) 80%,transparent);
+  --mx-chrome: color-mix(in srgb,var(--ds-surface) 86%,transparent);
+  --mx-panel-border: 1px solid var(--mx-stroke); --mx-control-border: 1px solid var(--mx-stroke);
+  --mx-r: 16px; --mx-control-r: 9px;
+  --mx-glint: rgb(255 255 255/.87); --mx-ambient: rgb(30 62 108/.17);
+  --mx-lift: inset 0 1px 0 var(--mx-glint),0 8px 22px -14px var(--mx-ambient);
+  --mx-press: inset 0 1px 0 var(--mx-glint),0 2px 5px -3px var(--mx-ambient);
+  --mx-topline: 1px solid var(--mx-line); --mx-glass: saturate(128%) blur(14px);
+  --mx-pop: color-mix(in srgb,var(--ds-surface) 93%,transparent);
+  --mx-pop-shadow: inset 0 1px 0 var(--mx-glint),0 14px 36px -13px var(--mx-ambient);
+  --mx-selected: var(--accent-text); --mx-selected-text: var(--ds-canvas);
+  --mx-readout: color-mix(in srgb,var(--accent) 7%,var(--ds-surface));
+  --mx-hover: color-mix(in srgb,var(--accent) 10%,var(--ds-surface));
 }
-@container agenda (min-width: 900px) {
-  :root[data-interface-style="bento"] .ob-indices {
-    grid-template-columns: minmax(0,1.35fr) repeat(3,minmax(0,1fr));
-  }
-  :root[data-interface-style="bento"] .ob-report-summary {
-    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
-  }
+:root[data-interface-style="glass"][data-theme="dark"] {
+  --mx-glint: rgb(255 255 255/.12); --mx-ambient: rgb(0 0 0/.58);
+  --mx-panel: color-mix(in srgb,var(--ds-surface) 88%,transparent);
+}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) {
+  --radius-card: var(--mx-r); --radius-popover: var(--mx-r); --radius-control: var(--mx-control-r);
+  --field-surface: var(--mx-panel); --elevation-card: var(--mx-lift);
+  --dialog-elevation: var(--mx-pop-shadow); --elevation-popover: var(--mx-pop-shadow);
+  --field-focus: var(--accent-text);
+}
+/* Shell and top-level routes share one canvas. The sheet never paints over
+   chart SVG/canvas, drag regions or navigation hit targets. */
+:root[data-interface-style="glass"] body:not(.lingxi-preview,.floating-host), :root[data-interface-style="glass"] .layout > .main-shell > #main {
+  background: radial-gradient(ellipse at 3% 6%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 52%),
+    radial-gradient(ellipse at 98% 64%,color-mix(in srgb,var(--ds-success) 10%,transparent),transparent 52%),
+    var(--ds-canvas) !important;
+}
+:root[data-interface-style="brutalist"] body:not(.floating-host), :root[data-interface-style="brutalist"] .layout > .main-shell > #main {
+  background: var(--mx-paper) !important;
+}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(.layout .shell-bar,.layout .side,.layout .lingxi-module-bar,.settings-sidebar,.dev-nav) {
+  background: var(--mx-chrome) !important; border-color:var(--mx-line) !important;
+}
+:root[data-interface-style="brutalist"] .layout .side {border-inline-end:var(--mx-panel-border)!important}
+:root[data-interface-style="brutalist"] .layout .shell-bar {border-block-end:var(--mx-panel-border)!important}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(.nav-item,.settings-nav-item,.skm-nav-chip,.wb-filter-section button) {
+  border-radius:var(--mx-control-r)!important;
+}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) .side :not([data-rail]) > .nav-item:is(.on,.active,[aria-current="page"]) {
+  background:var(--mx-selected)!important; color:var(--mx-selected-text)!important; box-shadow:var(--mx-press)!important;
+}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(
+  [data-material-surface="card"],.ob-module,.ob-focus,.ob-insights>section,.ob-index,.ob-panel,.card,.wb-panel,.sum-card,
+  .usage-stat-card,.usage-summary,.usage-table-panel,.usage-lifetime,.account-card,.hot-card,.finance-card,
+  .task-gantt,.skm-card,.skm-ws-card,.skm-panel,.skm-setup-card,.skm-agent-card,.skm-prompt-reader,.wb-library-card,
+  .settings-card,.appearance-mode-card,.dsh-key-add-card,.lingxi-value-card,.lingxi-reset-card,.tps-card,
+  .git-commit-card,.git-change-panel,.wb-fx-card,.onboarding-card,.login-card,.preview-card,.dev-card) {
+  background:var(--mx-panel)!important; border:var(--mx-panel-border)!important; border-radius:var(--mx-r)!important;
+  box-shadow:var(--mx-lift)!important;
+}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(
+  dialog,.lingxi-dialog,.control-dialog,.wb-editor-dialog,.settings-dialog,.bill-dialog,.command-dialog,
+  .usage-value-dialog,.usage-model-popover,.usage-date-popover,.wb-select-popover,
+  .supplier-key-menu,.workbench-menu,[data-material-surface="popover"]) {
+  background:var(--mx-pop)!important; border:var(--mx-panel-border)!important; border-radius:var(--mx-r)!important;
+  box-shadow:var(--mx-pop-shadow)!important;
+}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(
+  .control-dialog-head,.wb-dialog-head,.settings-center-head,.lingxi-dialog-head,.skm-topbar,.control-dialog-actions,.dialog-actions) {
+  background:var(--mx-chrome)!important; border-color:var(--mx-line)!important;
+}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(
+  .onboarding-action,.skm-btn,.wb-button,.control-button,.chip-select,.wb-select-trigger,.tps-form select,
+  .control-field :is(input:not([type]),input:is([type="text"],[type="number"],[type="email"],[type="password"],[type="url"],[type="search"]),select,textarea),
+  input:is([type="text"],[type="search"],[type="password"],[type="email"],[type="date"],[type="number"]),textarea) {
+  border-radius:var(--mx-control-r)!important; border:var(--mx-control-border)!important;
+}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(.onboarding-action,.skm-btn,.control-button,.wb-button,.wb-select-trigger):not(:disabled) {
+  box-shadow:var(--mx-press)!important;
+}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(
+  .usage-table-panel,.skm-panel,.ob-module,.wb-panel,.settings-panel,.dev-center,.git-change-panel) :is(th,thead) {
+  background:var(--mx-readout)!important; border-color:var(--mx-line)!important;
+}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(.usage-table-panel,.skm-panel,.wb-panel,.dev-center) td {border-color:var(--mx-line)!important}
+:root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(button,a,summary,input,textarea,select,[tabindex="0"]):focus-visible {
+  outline:2px solid var(--field-focus)!important;outline-offset:2px;
+}
+:root[data-interface-style="glass"] :is(.layout .shell-bar,.layout .lingxi-module-bar,dialog[open],.workbench-menu,.usage-model-popover,.usage-date-popover,.wb-select-popover) {
+  backdrop-filter:var(--mx-glass);
 }
 @media (hover:hover) {
-  :root[data-interface-style] .layout :is(a.ob-index,.skm-card,.wb-library-card,a.skm-ws-card):hover {
-    box-shadow: var(--elevation-card-hover);
+  :root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) :is(.workbench-menu,.wb-select-popover,[role="menu"]) :is(button,a):not(:disabled):hover,
+  :root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) .side .nav-item:not(.on):not(.active):hover {
+    background:var(--mx-hover)!important;color:var(--ds-ink)!important;
   }
 }
-:root[data-interface-style] :is(.layout,.settings-dialog) :is(a,button,input,select,textarea,[tabindex="0"]):focus-visible {
-  outline: 2px solid var(--field-focus,var(--accent-text));
-  outline-offset: 2px;
-}
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-interface-style="glass"][data-theme] { --mat-mist: var(--ds-surface); }
-  :root[data-interface-style="glass"] .layout > .main-shell > #main { background: var(--ds-canvas) !important; }
-  :root[data-interface-style="glass"] .layout .lingxi-module-bar { backdrop-filter: none; }
+  :root[data-interface-style="glass"] { --mx-chrome:var(--ds-surface);--mx-panel:var(--ds-surface);--mx-pop:var(--ds-surface);--mx-glass:none; }
+  :root[data-interface-style="glass"] body:not(.lingxi-preview,.floating-host), :root[data-interface-style="glass"] .layout > .main-shell > #main {background:var(--ds-canvas)!important}
 }
 @media (forced-colors: active) {
-  :root[data-interface-style][data-theme] { --mat-stroke: CanvasText; --elevation-card: none; --elevation-card-hover: none; }
-  :root[data-interface-style] .layout > .main-shell > #main,
-  :root[data-interface-style] .layout .lingxi-module-bar { background: Canvas !important; backdrop-filter: none; }
-  :root[data-interface-style] :is(.layout,.settings-dialog) :focus-visible { outline-color: Highlight; }
+  :root:is([data-interface-style="glass"],[data-interface-style="brutalist"]) {
+    --mx-paper:Canvas;--mx-panel:Canvas;--mx-pop:Canvas;--mx-chrome:Canvas;--mx-selected:Highlight;
+    --mx-selected-text:HighlightText;--mx-stroke:CanvasText;--mx-line:CanvasText;--mx-readout:Canvas;--mx-hover:Canvas;
+    --mx-glass:none;--mx-lift:none;--mx-press:none;--mx-pop-shadow:none;--field-focus:Highlight;
+  }
+  :root[data-interface-style="glass"] body:not(.lingxi-preview,.floating-host), :root[data-interface-style="glass"] .layout > .main-shell > #main {background:Canvas!important}
 }
+/* Keep the actual moving indicator (not a second background on its button).
+   No geometry, scroll positions, transforms or pointer targets are changed. */
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"]) :is(#nav,.module-rail,.usage-tab-list)[data-rail]::before {
+  background:var(--mx-selected)!important; border-radius:var(--mx-control-r)!important;box-shadow:var(--mx-press)!important;
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"]) :is(#nav,.module-rail,.usage-tab-list)[data-rail] :is(.on,.active,[aria-selected="true"]) {
+  color:var(--mx-selected-text)!important; background:transparent!important;
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"]) :is(.module-rail,.usage-tab-list)[role="tablist"]{
+  border:var(--mx-control-border)!important;background:var(--mx-chrome)!important;border-radius:calc(var(--mx-control-r) + 4px)!important;
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"]) :is(.module-rail,.usage-tab-list)[role="tablist"]>[role="tab"] {border-radius:var(--mx-control-r)!important}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"]) :is(.ob-agenda,.ob-choices,.task-toolbar,.gantt-toolbar,.wb-rich-toolbar,.git-context-bar,.tps-form,.settings-row) {
+  border-color:var(--mx-line);
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"]) :is(.task-list-row,.settings-row,.gantt-row,.ob-task-row) {
+  border-color:var(--mx-line)!important;
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"]) :is(.task-editor,.wb-rich-editor,.wb-editor-preview,.task-unscheduled,.resource-summary) {
+  background:var(--mx-panel)!important;border:var(--mx-control-border)!important;border-radius:var(--mx-r)!important;
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"]) :is(.preview-top,.preview-module-tabs) {
+  background:var(--mx-chrome)!important;border-color:var(--mx-line)!important;
+}
+/* Use a static, locally-lit edge on card-sized surfaces instead of a
+   compositor blur per chart/table row. Real optical blur is reserved for chrome. */
+:root[data-interface-style="glass"] :is([data-material-surface="card"],.ob-module,.ob-focus,.ob-index,.skm-card,.skm-panel,.dev-card,.settings-card,.usage-stat-card,.usage-table-panel) {
+  background-image:linear-gradient(143deg,color-mix(in srgb,var(--mx-glint) 55%,transparent),transparent 27%,transparent 82%,color-mix(in srgb,var(--accent) 4%,transparent))!important;
+}
+:root[data-interface-style="brutalist"] :is(.ob-card-heading h3,.section-title,.skm-card-title,.dev-card h2,.settings-content-header h2) {font-weight:700}
+@media(hover:hover){
+  :root[data-interface-style="brutalist"] :is(a.ob-index,a.skm-card,a.wb-library-card,a[data-material-surface="card"]):hover {box-shadow:4px 4px 0 var(--mx-rock)!important}
+  :root[data-interface-style="glass"] :is(a.ob-index,a.skm-card,a.wb-library-card,a[data-material-surface="card"]):hover {border-color:var(--accent-text)!important}
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  :root[data-interface-style="glass"] :is([data-material-surface="card"],.ob-module,.ob-focus,.ob-index,.skm-card,.skm-panel,.dev-card,.settings-card,.usage-stat-card,.usage-table-panel){background-image:none!important}
+}
+/* The workbench shell is part of each material, not a neutral frame around it.
+   The existing rail still measures real tabs and the window controls keep
+   their native hit-boxes. No width, row height or navigation order changes. */
+:root[data-interface-style="brutalist"][data-theme] {
+  --mx-shell-fill:color-mix(in srgb,var(--ds-canvas) 83%,#e6c466);
+  --mx-shell-rim:var(--mx-stroke);
+  --mx-side-tile:var(--ds-surface);
+  --mx-side-selected:var(--ds-ink);
+  --mx-sidebar-accent:color-mix(in srgb,var(--accent) 11%,var(--ds-surface));
+}
+:root[data-interface-style="brutalist"][data-theme="dark"] {
+  --mx-shell-fill:color-mix(in srgb,var(--ds-canvas) 90%,#b39966);
+}
+:root[data-interface-style="glass"][data-theme] {
+  --mx-shell-fill:linear-gradient(158deg,color-mix(in srgb,var(--accent) 20%,var(--ds-surface)) 0%,color-mix(in srgb,var(--ds-surface) 91%,var(--accent)) 36%,color-mix(in srgb,var(--ds-success) 10%,var(--ds-surface)) 100%);
+  --mx-shell-rim:color-mix(in srgb,var(--accent) 22%,var(--mx-line));
+  --mx-side-tile:color-mix(in srgb,var(--ds-surface) 58%,transparent);
+  --mx-side-selected:linear-gradient(120deg,var(--accent-text),color-mix(in srgb,var(--accent-text) 75%,#6656b9));
+  --mx-sidebar-accent:color-mix(in srgb,var(--ds-surface) 76%,var(--accent));
+}
+:root[data-interface-style="glass"][data-theme="dark"] {
+  --mx-shell-fill:linear-gradient(160deg,color-mix(in srgb,var(--accent) 15%,var(--ds-canvas)),color-mix(in srgb,var(--ds-surface) 93%,var(--accent)) 47%,color-mix(in srgb,var(--ds-success) 10%,var(--ds-canvas)));
+  --mx-side-tile:color-mix(in srgb,#fff 6%,transparent);
+  --mx-sidebar-accent:color-mix(in srgb,var(--ds-surface) 82%,var(--accent));
+}
+/* Chrome surfaces and hierarchy */
+:root[data-interface-style="brutalist"][data-theme] .layout>.side {
+  background:var(--mx-shell-fill)!important;
+  border-inline-end:2px solid var(--mx-shell-rim)!important;
+}
+:root[data-interface-style="brutalist"][data-theme] .layout>.shell-bar {
+  background:var(--mx-shell-fill)!important;
+  border-block-end:2px solid var(--mx-shell-rim)!important;
+  box-shadow:0 2px 0 var(--mx-rock);
+}
+:root[data-interface-style="brutalist"][data-theme] .layout>.main-shell {
+  background:var(--mx-paper)!important;
+  border-radius:4px!important;border:1px solid var(--mx-line)!important;
+}
+:root[data-interface-style="glass"][data-theme] .layout>.side {
+  background:var(--mx-shell-fill)!important;
+  border-inline-end:1px solid var(--mx-shell-rim)!important;
+  box-shadow:inset 1px 0 0 var(--mx-glint),inset -1px 0 0 var(--mx-glint),6px 0 25px -19px var(--mx-ambient);
+}
+:root[data-interface-style="glass"][data-theme] .layout>.shell-bar {
+  background:linear-gradient(105deg,color-mix(in srgb,var(--accent) 15%,var(--ds-surface)),var(--mx-chrome) 57%,color-mix(in srgb,var(--ds-success) 9%,var(--ds-surface)))!important;
+  border-block-end:1px solid var(--mx-shell-rim)!important;
+  box-shadow:inset 0 1px 0 var(--mx-glint),0 5px 16px -10px var(--mx-ambient);
+}
+:root[data-interface-style="glass"][data-theme] .layout>.main-shell {
+  background:transparent!important;border-radius:16px!important;
+  border:1px solid var(--mx-shell-rim)!important;
+}
+/* The same original mark is framed differently, not replaced or distorted. */
+:root[data-interface-style="brutalist"][data-theme] .layout>.side .workbench-brand {
+  background:var(--mx-side-tile)!important;border-radius:4px!important;
+  box-shadow:inset 0 0 0 2px var(--mx-stroke),2px 2px 0 var(--mx-rock)!important;
+  color:var(--ds-ink)!important;
+}
+:root[data-interface-style="brutalist"][data-theme] .layout>.side .workbench-brand .brand-knot{
+  background:var(--mx-sidebar-accent);border-radius:2px;
+  box-shadow:0 0 0 1px var(--mx-stroke),2px 2px 0 var(--mx-rock);
+}
+:root[data-interface-style="glass"][data-theme] .layout>.side .workbench-brand{
+  background:linear-gradient(132deg,var(--mx-side-tile),color-mix(in srgb,var(--ds-surface) 40%,transparent))!important;
+  color:var(--ds-ink)!important;border-radius:14px!important;
+  box-shadow:inset 0 0 0 1px var(--mx-glint),0 6px 14px -10px var(--mx-ambient)!important;
+}
+:root[data-interface-style="glass"][data-theme] .layout>.side .workbench-brand .brand-knot{
+  background:var(--mx-side-tile);border-radius:50%;box-shadow:0 0 0 1px var(--mx-glint),0 3px 12px -4px var(--accent);
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"])[data-theme] .layout>.side .brand-name {
+  color:var(--ds-ink)!important;text-shadow:none;
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"])[data-theme] .layout>.side .workbench-brand:hover {
+  background:var(--mx-sidebar-accent)!important;
+}
+/* Sidebar rows: equal geometry, different tactile response and group boundary. */
+:root[data-interface-style="brutalist"][data-theme] .layout>.side #nav .nav-item {
+  color:var(--ds-ink)!important;
+  border-radius:4px!important;
+  box-shadow:inset 0 0 0 1px var(--mx-line)!important;
+  background:var(--mx-side-tile)!important;
+}
+:root[data-interface-style="brutalist"][data-theme] .layout>.side #nav .nav-item .nav-label {font-weight:650}
+:root[data-interface-style="brutalist"][data-theme] .layout>.side #nav .nav-item:is(.on,.active,[aria-current="page"]) {
+  background:transparent!important;color:var(--mx-selected-text)!important;
+  box-shadow:inset 0 -2px 0 var(--mx-rock)!important;
+}
+:root[data-interface-style="brutalist"][data-theme] .layout>.side #nav:not([data-rail]) .nav-item:is(.on,.active,[aria-current="page"]) {background:var(--mx-side-selected)!important}
+:root[data-interface-style="brutalist"][data-theme] #nav[data-rail]::before {background:var(--mx-side-selected)!important;border-radius:4px!important;box-shadow:inset 0 0 0 2px var(--mx-stroke)!important}
+:root[data-interface-style="glass"][data-theme] .layout>.side #nav .nav-item{
+  color:var(--ds-ink)!important;border-radius:12px!important;background:var(--mx-side-tile)!important;
+  box-shadow: inset 0 1px 0 var(--mx-glint),inset 0 0 0 1px color-mix(in srgb,var(--mx-shell-rim) 45%,transparent)!important;
+}
+:root[data-interface-style="glass"][data-theme] .layout>.side #nav .nav-item:is(.on,.active,[aria-current="page"]){
+  color:var(--mx-selected-text)!important;background:transparent!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.30),inset 0 -1px 0 rgb(12 31 68/.20)!important;
+}
+:root[data-interface-style="glass"][data-theme] .layout>.side #nav:not([data-rail]) .nav-item:is(.on,.active,[aria-current="page"]) {background:var(--mx-side-selected)!important}
+:root[data-interface-style="glass"][data-theme] #nav[data-rail]::before{
+  background:var(--mx-side-selected)!important;border-radius:12px!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.42), inset 0 -1px 0 rgb(12 31 68/.14)!important;
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"])[data-theme] .layout>.side #nav .nav-item svg{color:inherit!important}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"])[data-theme] .layout>.side #nav .nav-item:not(.on):not(.active):hover{background:var(--mx-sidebar-accent)!important;color:var(--ds-ink)!important}
+:root[data-interface-style="brutalist"][data-theme] .layout>.side .side-foot{border-top:2px solid var(--mx-stroke)!important}
+:root[data-interface-style="glass"][data-theme] .layout>.side .side-foot{border-top:1px solid var(--mx-shell-rim)!important;box-shadow:inset 0 1px 0 var(--mx-glint)}
+:root[data-interface-style="brutalist"][data-theme] .layout>.side #control-profile{
+  background:var(--mx-side-tile)!important;border-radius:4px!important;box-shadow:inset 0 0 0 2px var(--mx-stroke),2px 2px 0 var(--mx-rock);
+}
+:root[data-interface-style="glass"][data-theme] .layout>.side #control-profile{
+  background:var(--mx-side-tile)!important;border-radius:12px!important;box-shadow:inset 0 1px 0 var(--mx-glint),inset 0 0 0 1px var(--mx-shell-rim);
+}
+:root[data-interface-style="brutalist"][data-theme] .layout>.side .account-avatar{
+  border-radius:4px!important;border:1px solid var(--mx-stroke)!important;background:var(--mx-sidebar-accent)!important;
+}
+:root[data-interface-style="brutalist"][data-theme] .layout>.side .account-avatar img{border-radius:3px}
+:root[data-interface-style="glass"][data-theme] .layout>.side .account-avatar{
+  background:var(--mx-sidebar-accent)!important;border-color:var(--mx-shell-rim)!important;box-shadow:inset 0 1px 0 var(--mx-glint);
+}
+/* Small window actions use shared baseline geometry, not a page-action border
+   that can move the bar or reduce native drag areas. */
+:root[data-interface-style="brutalist"][data-theme] .layout>.shell-bar :is(#sidebar-toggle,.shell-history,.theme-toggle,.workbench-menubar>details>summary) {
+  border-radius:3px!important;background:var(--mx-side-tile)!important;
+  color:var(--ds-ink)!important;box-shadow:inset 0 0 0 1px var(--mx-stroke)!important;
+}
+:root[data-interface-style="brutalist"][data-theme] .layout>.shell-bar .workbench-menubar>details>summary{font-weight:650!important}
+:root[data-interface-style="glass"][data-theme] .layout>.shell-bar :is(#sidebar-toggle,.shell-history,.theme-toggle,.workbench-menubar>details>summary) {
+  border-radius:9px!important;background:var(--mx-side-tile)!important;
+  color:var(--ds-ink)!important;box-shadow:inset 0 1px 0 var(--mx-glint),inset 0 0 0 1px var(--mx-shell-rim)!important;
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"])[data-theme] .layout>.shell-bar :is(.workbench-menubar>details[open]>summary,#sidebar-toggle:hover,.theme-toggle:hover,.shell-history:not(:disabled):hover) {
+  background:var(--mx-sidebar-accent)!important;
+}
+:root[data-interface-style="brutalist"][data-theme] .lingxi-window-controls button:not([data-window-action=close]) {
+  border-inline-start:1px solid var(--mx-stroke)!important;background:var(--mx-side-tile)!important;
+}
+:root[data-interface-style="glass"][data-theme] .lingxi-window-controls button:not([data-window-action=close]) {
+  background:var(--mx-side-tile)!important;box-shadow:inset 1px 0 0 var(--mx-shell-rim)!important;
+}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"])[data-theme] .lingxi-window-controls button:not([data-window-action=close]):hover{background:var(--mx-sidebar-accent)!important}
+:root:is([data-interface-style="brutalist"],[data-interface-style="glass"])[data-theme] #lingxi-profile-menu{
+  background:var(--mx-pop)!important;border:var(--mx-panel-border)!important;border-radius:var(--mx-r)!important;box-shadow:var(--mx-pop-shadow)!important;
+}
+/* Secondary navigation and title bars use the material on every route;
+   leave the date/model filter's established business behavior unchanged. */
+:root[data-interface-style="brutalist"][data-theme] .layout .main-shell>.lingxi-module-bar,
+:root[data-interface-style="brutalist"][data-theme] :is(.settings-nav,.settings-sidebar,.dev-nav,.preview-top,.wb-standalone-header) {
+  background:var(--mx-shell-fill)!important;border-color:var(--mx-stroke)!important;border-radius:4px!important;
+}
+:root[data-interface-style="glass"][data-theme] .layout .main-shell>.lingxi-module-bar,
+:root[data-interface-style="glass"][data-theme] :is(.settings-nav,.settings-sidebar,.dev-nav,.preview-top,.wb-standalone-header){
+  background:var(--mx-shell-fill)!important;border-color:var(--mx-shell-rim)!important;
+  box-shadow:inset 0 1px 0 var(--mx-glint);border-radius:12px!important;
+}
+:root[data-interface-style="brutalist"][data-theme] :is(.layout .module-rail,.layout .usage-tab-list,.skm-subnav-track) {
+  background:var(--mx-side-tile)!important;border:1.5px solid var(--mx-stroke)!important;
+  border-radius:5px!important;box-shadow:2px 2px 0 var(--mx-rock)!important;
+}
+:root[data-interface-style="glass"][data-theme] :is(.layout .module-rail,.layout .usage-tab-list,.skm-subnav-track){
+  background:linear-gradient(125deg,var(--mx-side-tile),var(--mx-chrome))!important;
+  border:1px solid var(--mx-shell-rim)!important;border-radius:12px!important;
+  box-shadow:inset 0 1px 0 var(--mx-glint),0 4px 12px -9px var(--mx-ambient)!important;
+}
+:root[data-interface-style="brutalist"][data-theme] :is(.settings-nav-item,.skm-subnav .skm-nav-chip,.dev-nav a) {
+  border-radius:4px!important;
+}
+:root[data-interface-style="glass"][data-theme] :is(.settings-nav-item,.skm-subnav .skm-nav-chip,.dev-nav a) {
+  border-radius:10px!important;
+}
+/* Native system high-contrast and reduced transparency still get ordinary
+   opaque touchable controls and genuine focus outlines. */
+@media(prefers-reduced-transparency:reduce){
+  :root[data-interface-style="glass"][data-theme] {--mx-shell-fill:var(--ds-surface);--mx-side-tile:var(--ds-surface);--mx-side-selected:var(--mx-selected)}
+  :root[data-interface-style="glass"][data-theme] .layout>.shell-bar{background:var(--ds-surface)!important}
+}
+@media(forced-colors:active){
+  :root:is([data-interface-style="brutalist"],[data-interface-style="glass"])[data-theme] {
+    --mx-shell-fill:Canvas;--mx-shell-rim:CanvasText;--mx-side-tile:Canvas;--mx-side-selected:Highlight;--mx-sidebar-accent:Canvas;--mx-glint:transparent;--mx-rock:transparent;
+  }
+  :root:is([data-interface-style="brutalist"],[data-interface-style="glass"])[data-theme] .layout>.shell-bar{background:Canvas!important}
+  :root:is([data-interface-style="brutalist"],[data-interface-style="glass"])[data-theme] .layout>.side #nav .nav-item:is(.on,.active,[aria-current="page"]){outline:2px solid Highlight;outline-offset:-2px;color:HighlightText!important;background:Highlight!important}
+}
+
 /* Four self-contained specimens on the shared light/dark design reference. */
 .material-gallery { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;margin-block:20px 4px; }
 .material-study { min-width:0;margin:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface); }

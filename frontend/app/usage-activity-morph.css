@@ -1,0 +1,13 @@
+/* The same stage contains both projections: neither controls the page height. */
+.usage-dashboard .usage-activity-stage {
+  position:relative; isolation:isolate; display:grid; align-items:center;
+  block-size:clamp(210px, 23cqw, 320px); min-inline-size:0;
+}
+.usage-dashboard .usage-activity-stage>.usage-activity-flat {grid-area:1/1; min-inline-size:0;inline-size:100%;}
+.usage-dashboard .usage-activity-stage>.usage-skyline {position:absolute;inset:0;block-size:100%;inline-size:100%;}
+.usage-dashboard .usage-activity-stage[data-pose="space"]>.usage-activity-flat,
+.usage-dashboard .usage-activity-stage[data-pose="morph"] .usage-activity-flat .usage-heatmap {visibility:hidden;}
+.usage-dashboard .usage-activity-stage[data-pose="morph"] .usage-heat-months {opacity:0;}
+.usage-dashboard .usage-activity-stage:not([data-pose="space"]) .usage-skyline {pointer-events:none;}
+.usage-dashboard .usage-activity-stage .usage-skyline-reset {inset-block-end:2px;inset-inline-end:4px;}
+.usage-dashboard .usage-activity-stage .usage-skyline-reset[hidden] {display:none;}

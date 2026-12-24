@@ -1,0 +1,29 @@
+[data-usage-sessions] .session-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;justify-content:space-between}
+.session-view-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+[data-usage-sessions] .session-view-switch{display:inline-grid;position:relative;isolation:isolate;grid-template-columns:1fr 1fr;background:var(--surface-soft,#f3f4f6);border:1px solid var(--line,#e1e4ea);padding:3px;border-radius:var(--radius-pill,32px)}
+.session-view-switch::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc((100% - 6px)/2);border-radius:inherit;background:var(--ink,#191c29);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.session-view-switch[data-mode=flow]::before{transform:translateX(100%)}
+.session-view-switch button{z-index:1;appearance:none;border:0;background:transparent;color:var(--ink-2,#454b59);border-radius:inherit;padding:5px 11px;min-height:29px;font:inherit;font-size:var(--text-caption,12px);cursor:pointer;white-space:nowrap}
+.session-view-switch button[aria-checked=true]{color:var(--surface,#fff)}
+.session-view-switch button:focus-visible,.session-flow-scroll:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}
+[data-usage-sessions] [hidden]{display:none!important}
+.session-flow{position:relative;background:var(--surface,#fff);border:1px solid var(--line,#e1e4ea);border-radius:var(--radius-card,12px);padding:clamp(8px,1.7vw,20px);color:var(--ink,#191c29)}
+.session-flow-meta{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;font-size:13px;font-weight:600}
+.session-flow-meta>span{display:inline-flex;align-items:center;gap:7px}
+.session-flow-meta i{width:8px;height:8px;border-radius:50%;background:var(--accent,#2563eb)}
+.session-flow-meta strong{font-variant-numeric:tabular-nums}.session-flow-meta small,.session-flow-columns,.session-flow-note{font-weight:400;color:var(--ink-3,#646b7a);font-size:12px}
+.session-flow-scroll{max-width:100%;overflow:auto;overscroll-behavior-inline:contain;scrollbar-width:thin}
+.session-flow-inner{min-width:600px}
+.session-flow-columns{display:grid;grid-template-columns:34.2% 36.4% auto;margin:0 1.46% 8px;padding-bottom:7px;border-bottom:1px solid var(--line,#e1e4ea)}
+.session-flow-svg{display:block;inline-size:100%;block-size:auto;max-inline-size:100%;touch-action:pan-x pan-y}
+.session-flow-svg text{fill:var(--ink,#191c29);font:500 12px/1.3 system-ui,sans-serif;pointer-events:none;paint-order:stroke;stroke:var(--surface,#fff);stroke-width:2.5px;stroke-linejoin:round}
+.session-flow-hit{fill:transparent;stroke:transparent}
+.session-flow-node,.session-flow-band{cursor:pointer;transition:opacity 145ms ease}
+.session-flow-node:focus{outline:none}.session-flow-node:focus-visible .session-flow-hit{stroke:var(--accent,#2563eb)}
+.session-flow-band{opacity:.41}.session-flow-band.lit{opacity:.76}.session-flow-band.muted{opacity:.075}.session-flow-node.muted{opacity:.38}
+.session-flow-tip{pointer-events:none;position:absolute;z-index:3;max-width:min(260px,90%);display:grid;gap:5px;padding:11px 14px;border:1px solid var(--line,#e1e4ea);border-radius:var(--radius-control,8px);box-shadow:0 4px 22px #33415520;background:var(--surface,#fff);font-size:12px;overflow-wrap:anywhere}
+.session-flow-tip b{font-size:14px;font-variant-numeric:tabular-nums}.session-flow-tip small,.session-flow-tip span{color:var(--ink-2,#454b59)}.session-flow-note{margin:10px 0 0}
+.session-flow-empty{min-height:100px;display:grid;align-content:center;justify-items:center;gap:5px;color:var(--ink-2,#454b59);font-size:13px}
+@media(prefers-reduced-motion:reduce){.session-flow-node,.session-flow-band,.session-view-switch::before{transition:none}}
+[data-motion=reduced] :is(.session-flow-node,.session-flow-band),[data-motion=reduced] .session-view-switch::before{transition:none}
+@media(forced-colors:active){.session-view-switch button[aria-checked=true]{outline:2px solid Highlight}.session-flow-band{fill:LinkText;opacity:.5}.session-flow-node>rect:not(.session-flow-hit){fill:CanvasText}.session-flow-svg text{fill:CanvasText;stroke:Canvas}}

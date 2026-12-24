@@ -1,0 +1,153 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "灵犀工作坊 · 版本管理",
+    "locale": "zh-CN",
+    "output": "gitflow.html"
+  },
+  "lanes": [
+    {
+      "id": "feature",
+      "label": "功能与集成"
+    },
+    {
+      "id": "release",
+      "label": "发布与核验"
+    },
+    {
+      "id": "distribution",
+      "label": "版本分发"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "develop",
+      "lane": "feature",
+      "col": 0,
+      "type": "backend",
+      "label": "develop",
+      "sublabel": "最新集成基线"
+    },
+    {
+      "id": "change",
+      "lane": "feature",
+      "col": 1,
+      "type": "backend",
+      "label": "feature/*",
+      "sublabel": "独立开发"
+    },
+    {
+      "id": "pr",
+      "lane": "feature",
+      "col": 2,
+      "type": "security",
+      "label": "功能 PR",
+      "sublabel": "检查后回 develop"
+    },
+    {
+      "id": "branch",
+      "lane": "release",
+      "col": 2,
+      "type": "backend",
+      "label": "release/X.Y.Z",
+      "sublabel": "准备安装包"
+    },
+    {
+      "id": "verify",
+      "lane": "release",
+      "col": 3,
+      "type": "security",
+      "label": "版本验收",
+      "sublabel": "安装 · 更新 · 卸载"
+    },
+    {
+      "id": "master",
+      "lane": "release",
+      "col": 4,
+      "type": "backend",
+      "label": "master",
+      "sublabel": "合并并回 develop"
+    },
+    {
+      "id": "tag",
+      "lane": "distribution",
+      "col": 4,
+      "type": "messagebus",
+      "label": "版本标签",
+      "sublabel": "对应验收提交"
+    },
+    {
+      "id": "public",
+      "lane": "distribution",
+      "col": 5,
+      "type": "external",
+      "label": "GitHub Release",
+      "sublabel": "安装包 · 摘要"
+    }
+  ],
+  "edges": [
+    {
+      "from": "develop",
+      "to": "change"
+    },
+    {
+      "from": "change",
+      "to": "pr"
+    },
+    {
+      "from": "pr",
+      "to": "branch",
+      "route": "drop",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "emphasis"
+    },
+    {
+      "from": "branch",
+      "to": "verify"
+    },
+    {
+      "from": "verify",
+      "to": "master"
+    },
+    {
+      "from": "master",
+      "to": "tag",
+      "route": "drop",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "emphasis"
+    },
+    {
+      "from": "tag",
+      "to": "public"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "开发集成",
+      "items": [
+        "功能分支从最新 develop 建立。",
+        "通过必要检查后，以合并提交保留 PR 历史。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "发行分发",
+      "items": [
+        "release 分支先合并 master，再回合并 develop。",
+        "公开 Release 对应安装包、更新元数据和文件摘要。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "紧急修复",
+      "items": [
+        "hotfix 从 master 创建。",
+        "修复需同步 master、develop 以及仍活动的 release 分支。"
+      ]
+    }
+  ]
+}

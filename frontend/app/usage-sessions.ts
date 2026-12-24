@@ -1,3 +1,4 @@
+import { renderSessionSankey } from './usage-session-sankey';
 import { helpButton } from './help';
 import { modelBrand } from '../../src/shared/model-brand';
 import { formatCount, formatRate, tokenCountTitle, type SessionUsageResult, type ProjectSession } from '../../src/shared/session-usage';
@@ -40,11 +41,16 @@ export function sortableHeaders(section: HTMLElement, labels: string[], column: 
 
 export function sessionShell() {
   return `<section class="control-section usage-table-panel" data-usage-sessions hidden>
-    <div class="section-title"><h3>会话<span class="usage-session-count"></span></h3><button class="session-fold" type="button" disabled>全部收起</button></div>
+    <div class="section-title session-heading"><h3>会话<span class="usage-session-count"></span></h3><div class="session-view-actions">
+      <div class="session-view-switch" role="radiogroup" aria-label="会话呈现形式" hidden>
+        <button type="button" role="radio" aria-checked="true" data-view="table">手风琴表格</button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-view="flow">桑基图</button>
+      </div><button class="session-fold" type="button" disabled>全部收起</button></div></div>
     <p data-session-status role="status"></p>
     <div class="control-table-wrap" tabindex="0" role="region" aria-label="按项目查看会话" hidden>
       <table class="control-table" aria-label="项目与会话用量"><thead><tr></tr></thead><tbody></tbody></table>
     </div>
+    <div class="session-flow" aria-label="会话 Token 流向" hidden></div>
   </section>`;
 }
 
@@ -63,6 +69,13 @@ export function resetSessionTree(section: HTMLElement, message = '') {
   tbody.replaceChildren();
   const fold = section.querySelector<HTMLButtonElement>('.session-fold')!;
   fold.onclick = null;
+  const switcher = section.querySelector<HTMLElement>('.session-view-switch')!;
+  switcher.onclick = switcher.onkeydown = null;
+  switcher.hidden = true;
+  fold.hidden = false;
+  const flow = section.querySelector<HTMLElement>('.session-flow')!;
+  flow.hidden = true;
+  flow.replaceChildren();
   fold.disabled = true;
   section.querySelector<HTMLElement>('.control-table-wrap')!.hidden = true;
   section.querySelector('.usage-session-count')!.textContent = '';
@@ -260,6 +273,34 @@ export function mountSessionTree(section: HTMLElement, projects: Group[], loadMo
     wrap.scrollTop = 0;
     wrap.querySelector<HTMLButtonElement>('tbody button')?.focus({preventScroll:true});
   };
-  wrap.hidden = false;
+  const switcher = section.querySelector<HTMLElement>('.session-view-switch')!;
+  const flow = section.querySelector<HTMLElement>('.session-flow')!;
+  const choices = [...switcher.querySelectorAll<HTMLButtonElement>('[data-view]')];
+  function setView(next: string) {
+    const showFlow = next === 'flow';
+    switcher.dataset.mode = showFlow ? 'flow' : 'table';
+    for (const b of choices) {
+      const selected = b.dataset.view === switcher.dataset.mode;
+      b.setAttribute('aria-checked', String(selected));
+      b.tabIndex = selected ? 0 : -1;
+    }
+    wrap.hidden = fold.hidden = showFlow;
+    flow.hidden = !showFlow;
+    if (showFlow && !flow.firstChild) renderSessionSankey(flow, projects);
+  }
+  switcher.onclick = e => {
+    const view = (e.target as Element).closest<HTMLButtonElement>('[data-view]')?.dataset.view;
+    if (view) setView(view);
+  };
+  switcher.onkeydown = e => {
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const i = choices.findIndex(b => b === document.activeElement);
+    const next = choices[e.key === 'Home' ? 0 : e.key === 'End' ? choices.length-1 : (i+1)%choices.length];
+    setView(next.dataset.view!);
+    next.focus();
+  };
+  switcher.hidden = false;
   render();
+  setView(switcher.dataset.mode || 'table');
 }

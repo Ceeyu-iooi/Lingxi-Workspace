@@ -103,7 +103,7 @@
   "refinements": {
     "themePresets": 6,
     "interfaceStyles": ["classic", "brutalist", "glass", "bento"],
-    "styleScope": "profile-owned material, separate from colour presets and semantic data; previews never persist a material",
+    "styleScope": "Profile-owned global material covers shell, rails, controls, cards, tables, dialogs/portals, settings, developer pages, taskbar detail and its context menu. Native ring and semantic data inks are preserved. Previews never persist a material.",
     "carouselSchemes": [
       "rail"
     ],

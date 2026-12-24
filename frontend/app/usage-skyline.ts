@@ -4,6 +4,7 @@ type ActivityRow = { date: string; total: number | string | null };
 type Hit = { cell: { original: ActivityRow }; pointer: { x: number; y: number } };
 type Controller = {
   setData(data: Record<string, unknown>): void;
+  morphView(toSpace: boolean, fresh: boolean, reduced: boolean, layout: () => Map<string,{x:number;y:number;w:number;h:number;color:string}>, onPose:(pose:"plane"|"morph"|"space")=>void): void;
   resize(): void;
   resetCamera(): void;
   refreshTheme(): void;
@@ -85,7 +86,7 @@ function update(state: ChartState, rows: ActivityRow[], axisChanged = false) {
   state.theme = theme;
   state.reducedMotion = reducedMotion;
   const pad = (new Date(rows[0]?.date + "T00:00:00Z").getUTCDay() + 6) % 7 || 0;
-  const max = rows.reduce((high, row) => Math.max(high, Number(row.total) || 0), 1);
+  const max = rows.reduce((high, row) => Math.max(high, Number(row.total) || 0), Number.EPSILON);
   const cells = state.rows.map((row, i) => {
     const cost = Math.max(0, Number(row.total) || 0);
     return {

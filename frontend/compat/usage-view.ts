@@ -2,7 +2,7 @@
 import {helpButton} from "../app/help";
 import { designPalette } from "../../src/shared/design-palette";
 import { animateCount, animateExactCount } from "../app/count-motion";
-import { mountUsageSkyline, disposeUsageSkyline } from "../app/usage-skyline";
+import { presentActivity } from "../app/usage-activity-morph";
 import { compareTable, sortableHeaders, sessionShell, mountSessionTree, resetSessionTree, cancelSessionDetails } from "../app/usage-sessions";
 import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
 // Compatibility controller: retain the validated interactions during the React migration.
@@ -148,7 +148,7 @@ import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
       '缓存 Token':'M4 6a8 3 0 1016 0 8 3 0 10-16 0M4 6v6a8 3 0 0016 0V6M4 12v6a8 3 0 0016 0v-6'
     };
     const card=(label,slot,extra='')=>`<article class="usage-stat-card"><span class="usage-stat-label">${symbols[label] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[label]}"/></svg>` : ''}${label}</span><strong ${slot}>—</strong><small class="usage-unit">${extra}</small></article>`;
-    root.innerHTML=`<div class="usage-dashboard-cards"><div class="usage-metric-grid usage-metric-primary">${card('预估费用','data-summary-cost')} ${['总 Token','非缓存输入','输出 Token','缓存 Token'].map((label,i)=>card(label,'data-summary="'+i+'"')).join('')}</div><div class="usage-metric-grid usage-metric-secondary">${card('记录活跃时长','data-stat="active"')}${card('AI 工时','data-stat="work"')}${card('会话数','data-stat="sessions"')}${card('请求数','data-summary="4"')}${card('活跃天数','data-stat="days"')}</div></div><div class="usage-overview-extras" hidden><div class="usage-account-layout"><section class="control-section usage-quota-daily"><div class="section-title"><h3>周额度每日消耗</h3><div data-quota-period></div></div><div data-quota-bars></div></section></div><div class="usage-agent-distributions"></div></div><section class="control-section usage-activity"><div class="section-title"><h3 title="截至今天的近一年每日活动">每日活动</h3><div class="usage-heat-modes" role="group" aria-label="活动统计方式"></div></div><div class="usage-activity-flat"><div class="usage-heat-months"></div><div class="usage-heatmap"></div></div><div class="usage-skyline" hidden></div><button type="button" class="btn ghost usage-skyline-reset" hidden>重置视角</button><div class="usage-axis"><span data-heat-start></span><span class="usage-heat-legend">少 <i class="usage-heat-gradient" aria-hidden="true"></i> 多</span><span data-heat-end></span></div></section><div class="usage-charts"><section class="control-section"><div class="section-title usage-chart-heading"><button class="btn ghost usage-chart-mode" data-chart-mode="line" aria-label="切换为柱状图" title="切换为柱状图" aria-pressed="false">${chartIcon('line')}</button><h3>每日 Token 趋势</h3></div>${window.usageCharts.trend([])}<div class="usage-axis"><span data-trend-start></span><span data-trend-peak></span><span data-trend-end></span></div></section><section class="control-section"><h3>模型用量占比</h3><div class="usage-pie-layout usage-interactive-pie" data-models="[]"><div class="usage-donut interactive"><svg viewBox="0 0 200 200" role="group" aria-label="模型 Token 占比"></svg><strong>—</strong></div><div class="usage-legend"></div><div class="usage-pie-empty">暂无模型用量</div></div></section></div>${tableShell(0)}${sessionShell()}${tableShell(1)}<div class="usage-updated"></div>`;
+    root.innerHTML=`<div class="usage-dashboard-cards"><div class="usage-metric-grid usage-metric-primary">${card('预估费用','data-summary-cost')} ${['总 Token','非缓存输入','输出 Token','缓存 Token'].map((label,i)=>card(label,'data-summary="'+i+'"')).join('')}</div><div class="usage-metric-grid usage-metric-secondary">${card('记录活跃时长','data-stat="active"')}${card('AI 工时','data-stat="work"')}${card('会话数','data-stat="sessions"')}${card('请求数','data-summary="4"')}${card('活跃天数','data-stat="days"')}</div></div><div class="usage-overview-extras" hidden><div class="usage-account-layout"><section class="control-section usage-quota-daily"><div class="section-title"><h3>周额度每日消耗</h3><div data-quota-period></div></div><div data-quota-bars></div></section></div><div class="usage-agent-distributions"></div></div><section class="control-section usage-activity"><div class="section-title"><h3 title="截至今天的近一年每日活动">每日活动</h3><div class="usage-heat-modes" role="group" aria-label="活动统计方式"></div></div><div class="usage-activity-stage" data-pose="plane"><div class="usage-activity-flat"><div class="usage-heat-months"></div><div class="usage-heatmap"></div></div><div class="usage-skyline" hidden></div><button type="button" class="btn ghost usage-skyline-reset" hidden>重置视角</button></div><div class="usage-axis"><span data-heat-start></span><span class="usage-heat-legend">少 <i class="usage-heat-gradient" aria-hidden="true"></i> 多</span><span data-heat-end></span></div></section><div class="usage-charts"><section class="control-section"><div class="section-title usage-chart-heading"><button class="btn ghost usage-chart-mode" data-chart-mode="line" aria-label="切换为柱状图" title="切换为柱状图" aria-pressed="false">${chartIcon('line')}</button><h3>每日 Token 趋势</h3></div>${window.usageCharts.trend([])}<div class="usage-axis"><span data-trend-start></span><span data-trend-peak></span><span data-trend-end></span></div></section><section class="control-section"><h3>模型用量占比</h3><div class="usage-pie-layout usage-interactive-pie" data-models="[]"><div class="usage-donut interactive"><svg viewBox="0 0 200 200" role="group" aria-label="模型 Token 占比"></svg><strong>—</strong></div><div class="usage-legend"></div><div class="usage-pie-empty">暂无模型用量</div></div></section></div>${tableShell(0)}${sessionShell()}${tableShell(1)}<div class="usage-updated"></div>`;
     const toolbar = root.parentElement.querySelector(".usage-toolbar");
     if (toolbar) root.prepend(toolbar);
     const accountSlot = root.parentElement.querySelector(".usage-account-slot");
@@ -276,19 +276,9 @@ import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
       max = Math.max(Number.EPSILON, ...activity.map((r) => r.total || 0));
     q('.usage-activity h3',root).textContent=duration?'每日记录时长':cash?'每日预估费用':'每日 Token 活动';
     root.dataset.activityMetric=state.activityMetric;root.dataset.activityView=state.activityView;
-    const skyline=q('.usage-skyline',root),flat=q('.usage-activity-flat',root),reset=q('.usage-skyline-reset',root);
     const durationText=ms=>ms==null?'未报告时长':ms<60000?(ms/1000).toFixed(1)+' 秒':Math.floor(ms/3600000)+'h '+Math.floor(ms%3600000/60000)+'m';
     const activityLabel=row=>row.date+'\n'+(row.total==null?(duration?'未报告时长':cash?'费用未知':'用量未知'):duration?durationText(row.total):cash?money(row.total):formatCount(row.total)+' Token');
     q('.usage-heat-legend',root).dataset.unknown=String(state.activityView==='3d'&&activity.some(row=>row.total==null));
-    const switched=skyline.hidden!==(state.activityView!=='3d');
-    let previousLayer=null;
-    if(switched&&!quiet()){const outgoing=skyline.hidden?flat:skyline;previousLayer=outgoing.cloneNode(true);previousLayer.inert=true;previousLayer.setAttribute('aria-hidden','true');previousLayer.style.cssText='position:absolute;pointer-events:none;z-index:1;left:'+outgoing.offsetLeft+'px;top:'+outgoing.offsetTop+'px;width:'+outgoing.offsetWidth+'px;height:'+outgoing.offsetHeight+'px';const before=outgoing.querySelector('canvas'),after=previousLayer.querySelector('canvas');if(before&&after)after.getContext('2d')?.drawImage(before,0,0);q('.usage-activity',root).append(previousLayer);previousLayer.animate([{opacity:1},{opacity:0}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'}).finished.catch(()=>{}).finally(()=>previousLayer.remove());}
-    skyline.hidden=state.activityView!=='3d';flat.hidden=!skyline.hidden;reset.hidden=skyline.hidden;
-    if(switched&&!quiet()){const visible=skyline.hidden?flat:skyline;visible.getAnimations().forEach(a=>a.cancel());visible.animate([{opacity:0,transform:'scale(.985)'},{opacity:1,transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'});}
-
-    if(!skyline.hidden){const controller=mountUsageSkyline(skyline,activity,activityLabel,duration?'时长（小时）':cash?currency:'Token',value=>duration?(value/3600000).toFixed(1):cash?money(value):fmt(Math.round(value)));reset.onclick=()=>controller.resetCamera();q('[data-heat-start]',root).textContent=activity[0]?.date||'—';q('[data-heat-end]',root).textContent=activity.at(-1)?.date||'—';window.usageRadios?.sync(root);return;}
-    reset.onclick = null;
-    disposeUsageSkyline(skyline);
     all("[data-heat-mode]", root).forEach((b) => {
       const selected = b.dataset.heatMode === state.heat;
       b.classList.toggle("selected", selected);
@@ -299,7 +289,7 @@ import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
     if (state.signatures.heatDates !== dateKey) {
       const padding =
         (new Date(activity[0]?.date + "T00:00:00Z").getUTCDay() + 6) % 7 || 0;
-      if (!map.children.length) {
+      if (!map.children.length || map.querySelectorAll(".usage-cell").length !== activity.length) {
         map.innerHTML =
           Array.from(
             { length: padding },
@@ -408,7 +398,7 @@ import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
     if (animate || state.signatures.heatValues !== key) {
       cancel();
       state.signatures.heatValues = key;
-      if (quiet()) state.heatFinish();
+      if (quiet() || state.activityView==="3d") state.heatFinish();
       else {
         cells.forEach((cell, i) => {
           if (!activity[i]) return;
@@ -428,15 +418,11 @@ import { formatCount, tokenCountTitle } from "../../src/shared/session-usage";
         .map(n => heatColor(n) + " " + n * 100 + "%")
         .join(", ") +
       ")";
-    legend.title =
-      "0 — " +
-      (cash
-        ? money(Math.max(0, ...activity.map((r) => r.total || 0)))
-        : fmt(Math.max(0, ...activity.map((r) => r.total || 0))) + " Token");
-    q(".usage-heat-legend", root).setAttribute(
-      "aria-label",
-      (cash ? "费用" : "Token") + "活动颜色：从少到多",
-    );
+    const valueLabel = value => duration ? durationText(value) : cash ? money(value) : fmt(Math.round(value)) + " Token";
+    legend.title = "0 — " + valueLabel(Math.max(0,...activity.map(r=>r.total||0)));
+    q(".usage-heat-legend", root).setAttribute("aria-label", (duration?"时长":cash?"费用":"Token")+"活动颜色：从少到多");
+    presentActivity(q(".usage-activity-stage",root),state.activityView==="3d",activity,activityLabel,
+      duration?"时长（小时）":cash?currency:"Token",value=>duration?(value/3600000).toFixed(1):cash?money(value):fmt(Math.round(value)),quiet());
     q("[data-heat-start]", root).textContent = activity[0]?.date || "—";
     q("[data-heat-end]", root).textContent = activity.at(-1)?.date || "—";
     window.usageRadios?.sync(root);
